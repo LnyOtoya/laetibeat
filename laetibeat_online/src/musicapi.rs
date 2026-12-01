@@ -423,6 +423,7 @@ impl OnlineClient {
             url: data.url,
             quality: data.quality,
             ext: data.ext,
+            is_preview: data.is_preview,
         })
     }
 

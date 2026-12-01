@@ -666,15 +666,18 @@ class UiOnlineResolvedAudio {
   final String url;
   final String quality;
   final String ext;
+  final bool isPreview;
 
   const UiOnlineResolvedAudio({
     required this.url,
     required this.quality,
     required this.ext,
+    required this.isPreview,
   });
 
   @override
-  int get hashCode => url.hashCode ^ quality.hashCode ^ ext.hashCode;
+  int get hashCode =>
+      url.hashCode ^ quality.hashCode ^ ext.hashCode ^ isPreview.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -683,7 +686,8 @@ class UiOnlineResolvedAudio {
           runtimeType == other.runtimeType &&
           url == other.url &&
           quality == other.quality &&
-          ext == other.ext;
+          ext == other.ext &&
+          isPreview == other.isPreview;
 }
 
 class UiOnlineStatus {

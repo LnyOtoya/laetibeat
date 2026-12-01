@@ -5269,10 +5269,12 @@ impl SseDecode for crate::api::online::UiOnlineResolvedAudio {
         let mut var_url = <String>::sse_decode(deserializer);
         let mut var_quality = <String>::sse_decode(deserializer);
         let mut var_ext = <String>::sse_decode(deserializer);
+        let mut var_isPreview = <bool>::sse_decode(deserializer);
         return crate::api::online::UiOnlineResolvedAudio {
             url: var_url,
             quality: var_quality,
             ext: var_ext,
+            is_preview: var_isPreview,
         };
     }
 }
@@ -6760,6 +6762,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::online::UiOnlineResolvedAudio
             self.url.into_into_dart().into_dart(),
             self.quality.into_into_dart().into_dart(),
             self.ext.into_into_dart().into_dart(),
+            self.is_preview.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8098,6 +8101,7 @@ impl SseEncode for crate::api::online::UiOnlineResolvedAudio {
         <String>::sse_encode(self.url, serializer);
         <String>::sse_encode(self.quality, serializer);
         <String>::sse_encode(self.ext, serializer);
+        <bool>::sse_encode(self.is_preview, serializer);
     }
 }
 

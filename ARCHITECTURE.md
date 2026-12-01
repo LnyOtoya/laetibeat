@@ -124,8 +124,9 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 `lib/widgets/player/player_provider.dart`：
 
 1. `source == netease/qq` → `onlineResolveAudio`
-2. 失败且开启 LX 后备 → `onlineLxPlatform(source)` 映射 `wy` / `tx`，调用 LX 解析
-3. 返回 `PlaybackTrack(uri, headers, enforceHttps: true)`
+2. 在线 URL 解析失败且非登录错误时，开启 LX 后备则按 `onlineLxPlatform(source)` 映射 `wy` / `tx` 并调用 LX 解析。
+3. 网易云 URL 响应带 `is_preview` 时，开启 LX 后备则优先解析完整音源；后备失败会报错，不播放试听片段。关闭后备时保留试听 URL，并把试听状态传给播放器。
+4. 返回 `PlaybackTrack(uri, headers, enforceHttps: true)`；完整在线音源与试听状态随响应传递。
 
 音频 URL 经 `lib/core/playback/online_audio_https_proxy.dart`：
 

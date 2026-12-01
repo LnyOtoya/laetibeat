@@ -84,7 +84,18 @@ GET /api/v1/music/url?id=3404293607&quality=high|standard|lossless|hires
 ```
 
 先尝试 `song_url_v1`；失败时回退到旧的 `br=999000` 接口。返回值中包含实际
-`quality` 和 `url`；网易云返回的 URL 通常为 HTTP，由 App 的 HTTPS-only 转发器处理。
+`quality`、`url` 和 `is_preview`。`is_preview` 根据网易云响应中的非空
+`freeTrialInfo` 标记试听片段；网易云返回的 URL 通常为 HTTP，由 App 的
+HTTPS-only 转发器处理。
+
+### 心动模式推荐
+
+```http
+GET /api/v1/recommend/intelligence?id=3404293607&pid=123&sid=3404293607&count=10
+```
+
+网易云响应中的推荐项将歌曲元数据包装在 `songInfo` 中。Host 会先提取
+`songInfo`，再转换为统一歌曲字段；若嵌套对象没有歌曲 ID，则使用外层推荐项的 ID。
 
 ### 歌词
 
@@ -114,6 +125,7 @@ N4 起，现有 `laetibeat_online` 客户端可直接指向本 host。兼容端�
 GET    /api/v1/music/search?q=&type=song|playlist|album&sources=netease&limit=&offset=
 GET    /api/v1/music/url?source=netease&id=&quality=
 GET    /api/v1/music/lyric?source=netease&id=
+GET    /api/v1/recommend/intelligence?source=netease&id=&pid=&sid=&count=
 GET    /api/v1/music/qualities
 GET    /api/v1/playlist/detail?source=netease&id=
 GET    /api/v1/album/detail?source=netease&id=

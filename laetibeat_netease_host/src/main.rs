@@ -357,6 +357,11 @@ struct UrlParams {
     quality: Option<String>,
 }
 
+fn has_free_trial_info(item: &Value) -> bool {
+    item.get("freeTrialInfo")
+        .is_some_and(|info| !info.is_null())
+}
+
 async fn song_url(State(state): State<SharedState>, Query(params): Query<UrlParams>) -> ApiResult {
     let requested = params.quality.as_deref().unwrap_or("standard");
     let level = match requested {
@@ -414,6 +419,7 @@ async fn song_url(State(state): State<SharedState>, Query(params): Query<UrlPara
             "br": item.get("br").cloned().unwrap_or(Value::Null),
             "size": item.get("size").cloned().unwrap_or(Value::Null),
             "ext": item.get("type").and_then(Value::as_str).unwrap_or(""),
+            "is_preview": has_free_trial_info(item),
             "source": "netease",
         }
     })))
@@ -779,7 +785,7 @@ async fn intelligence(
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
-        "data": { "songs": songs.into_iter().map(|item| map_ne_song(&item)).collect::<Vec<_>>() }
+        "data": { "songs": songs.into_iter().map(|item| map_ne_intelligence_song(&item)).collect::<Vec<_>>() }
     })))
 }
 
@@ -1803,6 +1809,25 @@ fn map_ne_song(song: &Value) -> Value {
     })
 }
 
+fn map_ne_intelligence_song(item: &Value) -> Value {
+    let Some(mut song_info) = item.get("songInfo").and_then(Value::as_object).cloned() else {
+        return map_ne_song(item);
+    };
+
+    if song_info
+        .get("id")
+        .map(value_string)
+        .unwrap_or_default()
+        .is_empty()
+    {
+        if let Some(id) = item.get("id") {
+            song_info.insert("id".to_string(), id.clone());
+        }
+    }
+
+    map_ne_song(&Value::Object(song_info))
+}
+
 fn map_ne_playlist(item: &Value) -> Value {
     json!({
         "id": first_string(item, &["id"]),
@@ -2122,5 +2147,45 @@ mod tests {
             "https://example.com/cover.jpg"
         );
         assert_eq!(mapped["blocks"][0]["items"][0]["play_count"], 42);
+    }
+
+    #[test]
+    fn detects_preview_urls_from_free_trial_info() {
+        assert!(has_free_trial_info(
+            &json!({"freeTrialInfo": {"start": 0, "end": 30000}})
+        ));
+        assert!(!has_free_trial_info(&json!({"freeTrialInfo": null})));
+        assert!(!has_free_trial_info(
+            &json!({"url": "https://example.com/song.mp3"})
+        ));
+    }
+
+    #[test]
+    fn maps_intelligence_song_info_metadata_and_wrapper_id() {
+        let item = json!({
+            "id": 123,
+            "alg": "intelligence",
+            "songInfo": {
+                "name": "Song",
+                "ar": [{"name": "Artist"}],
+                "al": {
+                    "id": 456,
+                    "name": "Album",
+                    "picUrl": "http://example.com/cover.jpg"
+                },
+                "dt": 180000
+            }
+        });
+
+        let mapped = map_ne_intelligence_song(&item);
+
+        assert_eq!(mapped["id"], "123");
+        assert_eq!(mapped["name"], "Song");
+        assert_eq!(mapped["artist"], "Artist");
+        assert_eq!(mapped["album"], "Album");
+        assert_eq!(mapped["album_id"], "456");
+        assert_eq!(mapped["cover"], "https://example.com/cover.jpg");
+        assert_eq!(mapped["duration"], 180);
+        assert_eq!(mapped["extra"]["platformId"], "123");
     }
 }

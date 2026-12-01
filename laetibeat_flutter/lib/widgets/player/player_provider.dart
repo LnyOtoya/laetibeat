@@ -755,28 +755,36 @@ class PlayerNotifier extends Notifier<PlayerState> {
       }
       final token = await ref.read(onlineTokenProvider.future);
       final quality = ref.read(onlineDefaultQualityProvider);
+      final allowLxFallback = ref.read(onlineAllowLxFallbackProvider);
+      late final rust_online.UiOnlineResolvedAudio resolved;
       try {
-        final resolved = await rust_online.onlineResolveAudio(
+        resolved = await rust_online.onlineResolveAudio(
           baseUrl: baseUrl,
           token: token,
           source: t.source,
           trackId: onlinePlatformId(t),
           quality: quality,
         );
-        return PlaybackTrack(
-          uri: resolved.url,
-          headers: _onlineHeaders(t.source),
-          fallbackDuration: _durationOf(t),
-          enforceHttps: true,
-        );
       } catch (error) {
         if (error.toString().contains('需要登录')) rethrow;
-        if (ref.read(onlineAllowLxFallbackProvider)) {
+        if (allowLxFallback) {
           final fallback = await _resolveOnlineLxFallback(t);
           if (fallback != null) return fallback;
         }
         rethrow;
       }
+      if (resolved.isPreview && allowLxFallback) {
+        final fallback = await _resolveOnlineLxFallback(t);
+        if (fallback != null) return fallback;
+        throw StateError('网易云返回试听音源，但洛雪后备未能解析完整音源');
+      }
+      return PlaybackTrack(
+        uri: resolved.url,
+        headers: _onlineHeaders(t.source),
+        fallbackDuration: _durationOf(t),
+        isPreview: resolved.isPreview,
+        enforceHttps: true,
+      );
     }
     if (t.source == 'lx' && t.sourceId.isNotEmpty) {
       final music = lxMusicInfoFromTrack(t);

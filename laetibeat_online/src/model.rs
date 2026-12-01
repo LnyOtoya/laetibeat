@@ -110,6 +110,8 @@ pub struct ApiUrlData {
     pub quality: String,
     #[serde(default)]
     pub ext: String,
+    #[serde(default)]
+    pub is_preview: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -201,6 +203,7 @@ pub struct OnlineResolvedAudio {
     pub url: String,
     pub quality: String,
     pub ext: String,
+    pub is_preview: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -476,6 +479,20 @@ fn https_url(value: String) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn url_preview_flag_defaults_false_and_parses() {
+        let legacy: ApiUrlData = serde_json::from_str(
+            r#"{"url":"https://example.com/full.mp3","quality":"high","ext":"mp3"}"#,
+        )
+        .unwrap();
+        assert!(!legacy.is_preview);
+
+        let preview: ApiUrlData =
+            serde_json::from_str(r#"{"url":"https://example.com/preview.mp3","is_preview":true}"#)
+                .unwrap();
+        assert!(preview.is_preview);
+    }
 
     #[test]
     fn maps_nulls_and_extra() {

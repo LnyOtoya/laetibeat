@@ -5446,12 +5446,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UiOnlineResolvedAudio dco_decode_ui_online_resolved_audio(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return UiOnlineResolvedAudio(
       url: dco_decode_String(arr[0]),
       quality: dco_decode_String(arr[1]),
       ext: dco_decode_String(arr[2]),
+      isPreview: dco_decode_bool(arr[3]),
     );
   }
 
@@ -7031,10 +7032,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_url = sse_decode_String(deserializer);
     var var_quality = sse_decode_String(deserializer);
     var var_ext = sse_decode_String(deserializer);
+    var var_isPreview = sse_decode_bool(deserializer);
     return UiOnlineResolvedAudio(
       url: var_url,
       quality: var_quality,
       ext: var_ext,
+      isPreview: var_isPreview,
     );
   }
 
@@ -8498,6 +8501,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.url, serializer);
     sse_encode_String(self.quality, serializer);
     sse_encode_String(self.ext, serializer);
+    sse_encode_bool(self.isPreview, serializer);
   }
 
   @protected

@@ -52,6 +52,7 @@ pub struct UiOnlineResolvedAudio {
     pub url: String,
     pub quality: String,
     pub ext: String,
+    pub is_preview: bool,
 }
 
 #[frb(non_opaque)]
@@ -409,6 +410,7 @@ pub fn online_resolve_audio(
         url: resolved.url,
         quality: resolved.quality,
         ext: resolved.ext,
+        is_preview: resolved.is_preview,
     })
 }
 
