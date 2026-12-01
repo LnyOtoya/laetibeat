@@ -461,7 +461,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fadeInOutSupporting =>
-      'Smoothly adjust volume when playing, pausing, and changing tracks';
+      'Fade out near the end and fade in when a track starts';
 
   @override
   String get fadeIn => 'Fade in';

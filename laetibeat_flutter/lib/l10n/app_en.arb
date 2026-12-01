@@ -188,7 +188,7 @@
   "equalizerSupporting": "Adjust the gain of each frequency band",
   "equalizerReset": "Reset equalizer",
   "fadeInOut": "Fade in/out",
-  "fadeInOutSupporting": "Smoothly adjust volume when playing, pausing, and changing tracks",
+  "fadeInOutSupporting": "Fade out near the end and fade in when a track starts",
   "fadeIn": "Fade in",
   "fadeOut": "Fade out",
   "lyricsGroup": "Lyrics",

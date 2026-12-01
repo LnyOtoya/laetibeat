@@ -1,6 +1,6 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-11-27
+> 最后更新：2026-12-01
 > 当前阶段：native 分支启动。`gomusic` 分支保留 go-music-api 实现；`native` 分支改用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar，并做本地 / Subsonic / QQ / 网易云独立模式。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」的条目是历史记录；`main` / `gomusic` 已移除旧 Node 实现。native 分支设计见 `docs/native-modes-migration.md`。
@@ -21,7 +21,9 @@
 - [x] 一级导航按模式动态变化
 - [x] 网易云首页动态 feed（block / refresh / cursor）
 - [ ] QQ 首页动态 feed
-- [ ] 媒体库 / 统计页面内容按模式区分
+- [x] 网易云移动端媒体库与最近播放接入账号数据
+- [ ] QQ 在线媒体库与最近播放
+- [ ] 在线账号云端统计（当前统计页使用 Laetibeat 本地播放记录）
 - [x] Android / Linux 打包两个 Rust host
 - [x] CI 增加 Rust host 矩阵
 - [x] 删除 go-music-api 与 Go 打包链
@@ -60,7 +62,7 @@
 - 跨平台：Linux 桌面可用；Android UI 已解耦，audio_service 后台/锁屏/通知已验证；Windows/macOS 打包未开始
 - LX 音源：QuickJS、inited、HTTP、AES/RSA、setTimeout、SourceStore、SourceManager、FRB facade、移动端管理 UI、五平台独立搜索、`musicUrl` / `lyric` / `pic` 播放链路已打通
 - LX 剩余重点：脚本执行安全与中断、源生命周期与懒加载、异步 request broker、真实源联调
-- 主要功能缺口：收藏/歌单编辑/队列编辑/下载、移动端 SAF、MPRIS 迁移、高级 DSP/响度归一、真实电台内容
+- 主要功能缺口：收藏/歌单编辑/队列编辑/下载、网易云艺人主页与详情信息子页、热搜/搜索建议、在线账号统计、移动端 SAF、MPRIS 迁移、高级 DSP/响度归一、真实电台内容
 - 音频后端：桌面 media_kit；Android 使用 just_audio + audio_service；音频效果第一版已接入
 - 设计系统：新增 `lib/design/`（颜色/字体/间距/圆角/尺寸/动效/断点 token、Material You 官方取色、`AppArtwork` / `AppText` / `AppMediaRow` 等基础组件）；页面级左右 gutter 统一为 `AppLayout.pageGutter` + `AppPageBody`；具体页面尚未全部迁移
 - 新 UI 方向：继续 Flutter；`m3e_core` / `material_3_expressive` 只作组件库；Shell、路由、主题与取色自管；MiniPlayer + NavBar 为悬浮 BottomOverlay；移动端所有页面（含 Full Player）共用 root Navigator，Tab 是 Shell 状态（2026-11-28）

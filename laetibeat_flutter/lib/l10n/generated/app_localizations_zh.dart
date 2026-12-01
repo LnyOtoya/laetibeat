@@ -450,7 +450,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fadeInOut => '淡入淡出';
 
   @override
-  String get fadeInOutSupporting => '播放、暂停和切歌时平滑调整音量';
+  String get fadeInOutSupporting => '曲目结束前渐出，新曲起播时渐入';
 
   @override
   String get fadeIn => '淡入';

@@ -6,6 +6,8 @@ import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
+
+import '../../core/playback/playback_fade_controller.dart';
 import '../../core/providers/playback_backend_provider.dart';
 import '../settings/persistence.dart';
 import '../settings/subsonic_provider.dart';
@@ -174,15 +176,17 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   // 每次打开曲目递增;异步解析远端 URL 时用于丢弃过期结果
   int _openGeneration = 0;
+  int _fadeCommandGeneration = 0;
+  int? _fadeOutTrackGeneration;
+  Completer<bool>? _playbackProgressWaiter;
+  bool _wantsPlayback = false;
 
   bool _savingQueue = false;
   bool _queueSavePending = false;
   bool _savingState = false;
   bool _stateSavePending = false;
 
-  Timer? _fadeTimer;
-  int _fadeGeneration = 0;
-  double _currentVolume = 1.0;
+  late final PlaybackFadeController _fadeController;
 
   /// 最近一次落盘的队列指纹,避免同一队列(如整库)每次点歌都重写大文件
   int? _lastSavedQueueSignature;
@@ -190,6 +194,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   @override
   PlayerState build() {
     _backend = ref.read(playbackBackendProvider);
+    _fadeController = PlaybackFadeController(_backend.setVolume);
     _sessionTracker = PlaybackSessionTracker(
       // 直接从持久化设置读取当前音乐库目录,启动恢复时也不会拿到空 sourceId
       sourceId: () =>
@@ -253,11 +258,17 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
 
     ref.onDispose(() {
+      _fadeCommandGeneration++;
+      _wantsPlayback = false;
+      _cancelFade();
       for (final s in _subs) {
         s.cancel();
       }
       _subs.clear();
-      _backend.dispose();
+      unawaited(() async {
+        await _fadeController.flush();
+        await _backend.dispose();
+      }());
     });
 
     // 启动恢复:有上次播放快照则恢复队列/当前曲/进度/模式,但保持暂停。
@@ -292,10 +303,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final clamped = (total > Duration.zero && p > total) ? total : p;
     state = state.copyWith(position: clamped);
     _sessionTracker.onPosition(clamped);
+    _maybeFadeOutAtTrackEnd(clamped, total);
   }
 
   void _onDuration(Duration d) {
     state = state.copyWith(duration: d);
+    _maybeFadeOutAtTrackEnd(state.position, d);
   }
 
   void _onPlaying(bool on) {
@@ -376,7 +389,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<void> toggle() async {
     if (state.queue.isEmpty) return;
     if (state.isPlaying) {
-      await _fadeOutAndPause();
+      await _pauseImmediately();
       return;
     }
     // 启动恢复的队列尚未装载:先懒加载到上次进度再播放
@@ -389,24 +402,25 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _backend.seek(Duration.zero);
       _pendingPosition = Duration.zero;
     }
-    await _playWithFadeIn();
+    await _playImmediately();
   }
 
   //供外部(如 MPRIS)强制暂停
   Future<void> pause() async {
-    if (state.queue.isEmpty || !_mediaLoaded) return;
-    await _fadeOutAndPause();
+    if (state.queue.isEmpty || (!_mediaLoaded && !state.isPlaying)) return;
+    await _pauseImmediately();
   }
 
   /// 供系统媒体服务停止播放；队列保留，下次播放重新装载。
   Future<void> stop() async {
     if (state.queue.isEmpty) return;
+    _fadeCommandGeneration++;
+    _wantsPlayback = false;
     _cancelFade();
     await _backend.stop();
     _mediaLoaded = false;
     _pendingPosition = Duration.zero;
-    _currentVolume = 1;
-    unawaited(_backend.setVolume(1));
+    await _fadeController.setVolume(1);
     state = state.copyWith(
       isPlaying: false,
       position: Duration.zero,
@@ -425,7 +439,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _loadPendingAndPlay();
       return;
     }
-    await _playWithFadeIn();
+    await _playImmediately();
   }
 
   /// 恢复后首次播放:先把当前曲目以暂停状态装载,seek 到首次播放位置后再播放。
@@ -470,7 +484,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         _currentNeteaseScrobbleEligible,
       );
       _sessionTracker.onSeek(resumeAt);
-      await _playWithFadeIn();
+      await _playImmediately();
       _reportNowPlaying(track);
       _pendingPosition = Duration.zero;
     } catch (e) {
@@ -595,6 +609,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// 用 generation 防止快速切歌时旧请求覆盖新曲目。
   Future<void> _openResolved(rust.UiTrack track, {int attempt = 0}) async {
     final generation = ++_openGeneration;
+    _cancelFade();
+    _fadeOutTrackGeneration = null;
+    final fadeCommandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = true;
+    _mediaLoaded = false;
     try {
       // 远端要先解析 stream URL;期间暂停旧音频,避免旧曲继续出声
       if (track.source == 'opensubsonic' ||
@@ -607,18 +626,38 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       final playbackTrack = await _resolveTrack(track, refreshLx: attempt > 0);
       if (generation != _openGeneration) return;
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        _mediaLoaded = false;
+        return;
+      }
+      await _backend.pause();
+      if (generation != _openGeneration) return;
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        _mediaLoaded = false;
+        return;
+      }
       _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
       _sessionTracker.setNeteaseScrobbleEligible(
         _currentNeteaseScrobbleEligible,
       );
       await _prepareVolumeForOpen();
-      await _backend.open(playbackTrack);
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        _mediaLoaded = false;
+        return;
+      }
+      await _backend.open(playbackTrack, play: false);
+      if (generation != _openGeneration) return;
+      _mediaLoaded = true;
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        await _backend.pause();
+        return;
+      }
       state = state.copyWith(
         isPreview: playbackTrack.isPreview,
         errorMessage: null,
       );
       _reportNowPlaying(track);
-      await _fadeAfterOpen();
+      await _fadeAfterOpen(fadeCommandGeneration);
     } catch (e) {
       if (generation != _openGeneration) return;
       if (track.source == 'lx' && attempt < 1) {
@@ -664,91 +703,147 @@ class PlayerNotifier extends Notifier<PlayerState> {
   FadeSettings get _fadeSettings => ref.read(fadeSettingsProvider);
 
   void _cancelFade() {
-    _fadeGeneration++;
-    _fadeTimer?.cancel();
-    _fadeTimer = null;
+    _fadeController.cancel();
+    final waiter = _playbackProgressWaiter;
+    _playbackProgressWaiter = null;
+    if (waiter != null && !waiter.isCompleted) waiter.complete(false);
   }
 
   /// 播放前先把音量降到 0，避免引擎起播瞬间先以满音量响一下。
   Future<void> _prepareVolumeForOpen() async {
     _cancelFade();
     final fade = _fadeSettings;
-    _currentVolume = fade.enabled && fade.fadeInSeconds > 0 ? 0 : 1;
-    await _backend.setVolume(_currentVolume);
+    await _fadeController.setVolume(
+      fade.enabled && fade.fadeInSeconds > 0 ? 0 : 1,
+    );
   }
 
-  Future<void> _fadeAfterOpen() async {
+  Future<void> _fadeAfterOpen(int commandGeneration) async {
+    if (!_isCurrentPlaybackIntent(commandGeneration)) return;
     final fade = _fadeSettings;
     if (!fade.enabled || fade.fadeInSeconds <= 0) {
-      _currentVolume = 1;
-      await _backend.setVolume(1);
+      await _fadeController.setVolume(1);
+      if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+      await _backend.play();
+      if (!_isCurrentPlaybackIntent(commandGeneration) && !_wantsPlayback) {
+        await _backend.pause();
+      }
       return;
     }
-    await _fadeTo(1, fade.fadeInSeconds);
+    if (!await _playAndWaitForProgress(commandGeneration)) return;
+    await _fadeController.fadeTo(1, fade.fadeInSeconds);
+  }
+
+  Future<void> _playImmediately() async {
+    final commandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = true;
+    _fadeOutTrackGeneration = null;
+    _cancelFade();
+    await _fadeController.setVolume(1);
+    if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+    await _backend.play();
   }
 
   Future<void> _playWithFadeIn() async {
+    final commandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = true;
     final fade = _fadeSettings;
     if (!fade.enabled || fade.fadeInSeconds <= 0) {
-      _cancelFade();
-      _currentVolume = 1;
-      await _backend.setVolume(1);
+      await _fadeController.setVolume(1);
+      if (!_isCurrentPlaybackIntent(commandGeneration)) return;
       await _backend.play();
+      if (!_isCurrentPlaybackIntent(commandGeneration) && !_wantsPlayback) {
+        await _backend.pause();
+      }
       return;
     }
 
-    _cancelFade();
-    _currentVolume = 0;
-    await _backend.setVolume(0);
-    await _backend.play();
-    await _fadeTo(1, fade.fadeInSeconds);
+    await _fadeController.setVolume(0);
+    if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+    if (!await _playAndWaitForProgress(commandGeneration)) return;
+    await _fadeController.fadeTo(1, fade.fadeInSeconds);
   }
 
-  Future<void> _fadeOutAndPause() async {
-    _backend.onPauseRequested();
-    final fade = _fadeSettings;
-    if (!fade.enabled || fade.fadeOutSeconds <= 0) {
+  Future<bool> _playAndWaitForProgress(int commandGeneration) async {
+    final progressFuture = _waitForPlaybackProgress(commandGeneration);
+    try {
+      await _backend.play();
+    } on Object {
       _cancelFade();
-      await _backend.pause();
-      return;
+      rethrow;
     }
-    await _fadeTo(0, fade.fadeOutSeconds);
-    await _backend.pause();
+    if (!_isCurrentPlaybackIntent(commandGeneration)) {
+      _cancelFade();
+      return false;
+    }
+    return (await progressFuture) &&
+        _isCurrentPlaybackIntent(commandGeneration);
   }
 
-  Future<void> _fadeTo(double target, double seconds) async {
+  Future<bool> _waitForPlaybackProgress(int commandGeneration) async {
+    final waiter = Completer<bool>();
+    _playbackProgressWaiter = waiter;
+    final subscription = _backend.positionStream.listen(
+      (position) {
+        if (position > Duration.zero && !waiter.isCompleted) {
+          waiter.complete(true);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!waiter.isCompleted) waiter.completeError(error, stackTrace);
+      },
+      onDone: () {
+        if (!waiter.isCompleted) waiter.complete(false);
+      },
+    );
+    if (!_isCurrentPlaybackIntent(commandGeneration)) {
+      waiter.complete(false);
+    }
+    try {
+      return await waiter.future;
+    } finally {
+      await subscription.cancel();
+      if (identical(_playbackProgressWaiter, waiter)) {
+        _playbackProgressWaiter = null;
+      }
+    }
+  }
+
+  Future<void> _pauseImmediately() async {
+    final commandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = false;
+    _fadeOutTrackGeneration = null;
+    _backend.onPauseRequested();
     _cancelFade();
-    final generation = _fadeGeneration;
-    final start = _currentVolume;
-    final steps = (seconds * 1000 / 40).round().clamp(1, 250);
-    if (steps <= 1 || (start - target).abs() < 0.001) {
-      _currentVolume = target;
-      await _backend.setVolume(target);
-      return;
-    }
-
-    final completer = Completer<void>();
-    var step = 0;
-    _fadeTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
-      if (generation != _fadeGeneration) {
-        timer.cancel();
-        if (!completer.isCompleted) completer.complete();
-        return;
-      }
-      step++;
-      final t = (step / steps).clamp(0.0, 1.0);
-      final volume = start + (target - start) * t;
-      _currentVolume = volume;
-      unawaited(_backend.setVolume(volume));
-      if (step >= steps) {
-        timer.cancel();
-        _fadeTimer = null;
-        _currentVolume = target;
-        if (!completer.isCompleted) completer.complete();
-      }
-    });
-    await completer.future;
+    await _backend.pause();
+    if (commandGeneration != _fadeCommandGeneration) return;
+    await _fadeController.setVolume(1);
   }
+
+  void _maybeFadeOutAtTrackEnd(Duration position, Duration duration) {
+    if (!_mediaLoaded || !state.isPlaying || duration <= Duration.zero) return;
+    final fade = _fadeSettings;
+    if (!fade.enabled || fade.fadeOutSeconds <= 0) return;
+
+    final remaining = duration - position;
+    final remainingMs = remaining.inMilliseconds.clamp(0, 1 << 31);
+    if (remainingMs > (fade.fadeOutSeconds * 1000).round()) return;
+    if (_fadeOutTrackGeneration == _openGeneration) return;
+
+    _fadeOutTrackGeneration = _openGeneration;
+    unawaited(_fadeOutOver(remainingMs / 1000));
+  }
+
+  Future<void> _fadeOutOver(double seconds) async {
+    try {
+      await _fadeController.fadeTo(0, seconds);
+    } catch (error) {
+      debugPrint('歌曲结束前淡出失败: $error');
+    }
+  }
+
+  bool _isCurrentPlaybackIntent(int commandGeneration) =>
+      commandGeneration == _fadeCommandGeneration && _wantsPlayback;
 
   String _lxUrlCacheKey(rust.UiTrack track, String quality) {
     return '${track.sourceId}\u0000${track.id}\u0000$quality';
@@ -998,6 +1093,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final target = Duration(milliseconds: ms);
     state = state.copyWith(position: target);
     _sessionTracker.onSeek(target);
+    final fade = _fadeSettings;
+    if (_fadeOutTrackGeneration == _openGeneration &&
+        state.duration - target >
+            Duration(milliseconds: (fade.fadeOutSeconds * 1000).round())) {
+      _fadeOutTrackGeneration = null;
+      _cancelFade();
+      unawaited(_restoreFullVolume());
+    }
 
     if (!_mediaLoaded) {
       // 引擎尚未装载:只记录首次播放时的起播位置
@@ -1005,6 +1108,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
     _backend.seek(target);
+  }
+
+  Future<void> _restoreFullVolume() async {
+    try {
+      await _fadeController.setVolume(1);
+    } catch (error) {
+      debugPrint('恢复播放音量失败: $error');
+    }
   }
 
   //手动"下一首":随机模式下随机选曲(避开当前曲),否则顺序下一首并首尾循环。
@@ -1110,6 +1221,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _sessionTracker.onTrackChanged(state.current);
     _sessionTracker.setNeteaseScrobbleEligible(_currentNeteaseScrobbleEligible);
     state = state.copyWith(position: Duration.zero, isPlaying: true);
+    _fadeOutTrackGeneration = null;
     _backend.seek(Duration.zero);
     unawaited(_playWithFadeIn());
     _reportNowPlaying(state.current);

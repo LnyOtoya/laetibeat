@@ -36,29 +36,51 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
 
   List<ja.AndroidEqualizerBand>? _equalizerBands;
   bool _equalizerEnabled = false;
-  final List<double> _equalizerGains = List<double>.filled(5, 0);
+  List<double> _equalizerGains = List<double>.filled(5, 0);
 
   Future<void> _prepareEqualizer() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final parameters = await _equalizer.parameters;
       _equalizerBands = parameters.bands;
+      final previousGains = _equalizerGains;
+      _equalizerGains = List<double>.generate(
+        parameters.bands.length,
+        (index) => index < previousGains.length ? previousGains[index] : 0,
+      );
       await _equalizer.setEnabled(_equalizerEnabled);
       for (
         var i = 0;
-        i < _equalizerBands!.length && i < _equalizerGains.length;
+        i < _equalizerBands!.length;
         i++
       ) {
         await _equalizerBands![i].setGain(_equalizerGains[i]);
       }
     } catch (e) {
-      // 部分设备或非 Android 平台没有系统均衡器。
+      // Some Android devices may not expose an equalizer.
       debugPrint('初始化均衡器失败: $e');
     }
   }
 
   @override
+  Future<List<EqualizerBandInfo>> getEqualizerBands() async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return const <EqualizerBandInfo>[];
+    }
+    final parameters = await _equalizer.parameters;
+    return parameters.bands
+        .map(
+          (band) => EqualizerBandInfo(
+            centerFrequencyHz: band.centerFrequency,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  @override
   Future<void> setEqualizerEnabled(bool enabled) async {
     _equalizerEnabled = enabled;
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _equalizer.setEnabled(enabled);
     } catch (e) {
@@ -70,6 +92,7 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
   Future<void> setEqualizerBandGain(int index, double gain) async {
     if (index < 0 || index >= _equalizerGains.length) return;
     _equalizerGains[index] = gain;
+    if (defaultTargetPlatform != TargetPlatform.android) return;
     final bands = _equalizerBands;
     if (bands == null || index >= bands.length) return;
     try {
@@ -202,14 +225,20 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
     _activeProxyUrl = proxyUrl;
     _audioProxy.release(previousProxyUrl);
     if (play) {
-      await _player.play();
+      await this.play();
     }
   }
 
   @override
   Future<void> play() {
     _interruptionResumeIntent.userRequestedPlay();
-    return _player.play();
+    // just_audio's play future completes when playback is paused or stopped,
+    // not when playback starts. Keep it observed for errors without blocking
+    // the caller's fade-in sequence for the duration of the track.
+    return JustAudioBackend.launchJustAudioPlayback(
+      _player.play,
+      onError: (error) => debugPrint('启动音频播放失败: $error'),
+    );
   }
 
   @override
@@ -245,6 +274,19 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
       _audioProxy.release(_activeProxyUrl);
       _activeProxyUrl = null;
     }
+  }
+
+  @visibleForTesting
+  static Future<void> launchJustAudioPlayback(
+    Future<void> Function() startPlayback, {
+    required void Function(Object error) onError,
+  }) {
+    unawaited(
+      startPlayback().catchError((Object error) {
+        onError(error);
+      }),
+    );
+    return Future<void>.value();
   }
 
   @override

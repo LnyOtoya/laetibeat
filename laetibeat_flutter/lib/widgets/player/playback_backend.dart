@@ -103,6 +103,8 @@ abstract class PlaybackBackend {
   /// 装载一首曲目。[play] 为 false 时只加载不播放(用于恢复上次进度)。
   Future<void> open(PlaybackTrack track, {bool play = true});
 
+  /// Requests playback; completes when the command is issued, not when the
+  /// track finishes.
   Future<void> play();
 
   /// Called as soon as the user requests pause, before any fade-out delay.

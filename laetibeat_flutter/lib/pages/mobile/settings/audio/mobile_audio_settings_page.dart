@@ -10,7 +10,7 @@ import '../mobile_settings_section.dart';
 
 /// 移动端“播放器与音频”设置页。
 ///
-/// 第一版使用 just_audio 的 AndroidEqualizer，显示 5 个常见频段。
+/// 使用 just_audio 的 AndroidEqualizer，并显示设备实际提供的频段。
 class MobileAudioSettingsPage extends ConsumerWidget {
   const MobileAudioSettingsPage({super.key});
 
@@ -61,10 +61,10 @@ class MobileAudioSettingsPage extends ConsumerWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (var i = 0; i < kEqualizerFrequencies.length; i++)
+                        for (var i = 0; i < settings.gains.length; i++)
                           Expanded(
                             child: _EqualizerBandSlider(
-                              frequency: kEqualizerFrequencies[i],
+                              frequency: settings.frequencies[i],
                               gain: settings.gains[i],
                               enabled: settings.enabled,
                               onChanged: (value) => ref

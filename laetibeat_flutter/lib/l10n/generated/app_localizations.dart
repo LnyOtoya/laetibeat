@@ -959,7 +959,7 @@ abstract class AppLocalizations {
   /// No description provided for @fadeInOutSupporting.
   ///
   /// In en, this message translates to:
-  /// **'Smoothly adjust volume when playing, pausing, and changing tracks'**
+  /// **'Fade out near the end and fade in when a track starts'**
   String get fadeInOutSupporting;
 
   /// No description provided for @fadeIn.
