@@ -51,7 +51,19 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
       infoText: description.isEmpty ? '来说说创建歌单的理由吧~' : description,
       onInfoTap: () => pushMobileRootPage(
         context,
-        const _OnlineInfoPlaceholderPage(title: '歌单简介'),
+        _OnlineInfoPage(
+          title: '歌单简介',
+          name: playlist.name,
+          coverUrl: playlist.coverUrl,
+          details: <String>[
+            if (playlist.creator?.trim().isNotEmpty == true)
+              '创建者：${playlist.creator}',
+            if (playlist.trackCount > 0) '歌曲：${playlist.trackCount} 首',
+            if (playlist.playCount > BigInt.zero) '播放：${playlist.playCount} 次',
+            onlineSourceLabel(playlist.source),
+          ],
+          description: description,
+        ),
         name: MobileRoutes.libraryPlaylists,
       ),
     );
@@ -100,7 +112,7 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
       infoText: description.isEmpty ? '查看专辑详情' : description,
       onInfoTap: () => pushMobileRootPage(
         context,
-        const _OnlineInfoPlaceholderPage(title: '专辑详情'),
+        _OnlineAlbumInfoPage(album: album),
         name: MobileRoutes.libraryAlbums,
       ),
     );
@@ -693,7 +705,7 @@ class OnlineLikedSongsPage extends ConsumerWidget {
           playCount: playlist.playCount.toInt(),
           onCreatorTap: () => pushMobileRootPage(
             context,
-            _OnlineCreatorPlaceholderPage(name: creatorName),
+            _OnlineCreatorProfilePage(fallbackName: creatorName),
             name: MobileRoutes.libraryArtists,
           ),
         );
@@ -841,9 +853,7 @@ class _OnlineTracksScaffoldState extends ConsumerState<_OnlineTracksScaffold> {
     final contentColor = detailContentColor(scheme);
 
     return M3ETheme(
-      data: AppTheme.withDetailTextEmphasis(
-        baseTheme.withColorScheme(scheme),
-      ),
+      data: AppTheme.withDetailTextEmphasis(baseTheme.withColorScheme(scheme)),
       child: Scaffold(
         backgroundColor: contentColor,
         extendBodyBehindAppBar: true,
@@ -1395,10 +1405,20 @@ class _OnlineInfoBox extends StatelessWidget {
   }
 }
 
-class _OnlineInfoPlaceholderPage extends StatelessWidget {
-  const _OnlineInfoPlaceholderPage({required this.title});
+class _OnlineInfoPage extends StatelessWidget {
+  const _OnlineInfoPage({
+    required this.title,
+    required this.name,
+    required this.coverUrl,
+    required this.details,
+    required this.description,
+  });
 
   final String title;
+  final String name;
+  final String? coverUrl;
+  final List<String> details;
+  final String description;
 
   @override
   Widget build(BuildContext context) {
@@ -1406,7 +1426,147 @@ class _OnlineInfoPlaceholderPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppPageBar.detail(),
-      body: Center(child: Text('$title 将在后续接入')),
+      body: _OnlineInfoContent(
+        sectionTitle: title,
+        name: name,
+        coverUrl: coverUrl,
+        details: details,
+        description: description,
+      ),
+    );
+  }
+}
+
+class _OnlineAlbumInfoPage extends ConsumerWidget {
+  const _OnlineAlbumInfoPage({required this.album});
+
+  final rust_online.UiOnlineAlbum album;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = M3ETheme.of(context);
+    final metadata = ref.watch(onlineAlbumMetaProvider(album.id));
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      appBar: AppPageBar.detail(),
+      body: metadata.when(
+        data: (meta) {
+          final artist = meta.artist.trim().isNotEmpty
+              ? meta.artist
+              : (album.artist ?? '').trim();
+          return _OnlineInfoContent(
+            sectionTitle: '专辑详情',
+            name: meta.name.trim().isNotEmpty ? meta.name : album.name,
+            coverUrl: meta.coverUrl ?? album.coverUrl,
+            details: <String>[
+              if (artist.isNotEmpty) '歌手：$artist',
+              if (meta.publishTime > 0)
+                '发行时间：${_formatReleaseDate(meta.publishTime)}',
+              if (meta.company.trim().isNotEmpty) '发行公司：${meta.company}',
+              if (album.trackCount > 0) '歌曲：${album.trackCount} 首',
+              onlineSourceLabel(album.source),
+            ],
+            description: meta.description.trim(),
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  '专辑详情加载失败：$error',
+                  textAlign: TextAlign.center,
+                  style: theme.typeScale.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                M3EButton(
+                  style: M3EButtonStyle.tonal,
+                  onPressed: () =>
+                      ref.invalidate(onlineAlbumMetaProvider(album.id)),
+                  child: const Text('重试'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OnlineInfoContent extends StatelessWidget {
+  const _OnlineInfoContent({
+    required this.sectionTitle,
+    required this.name,
+    required this.coverUrl,
+    required this.details,
+    required this.description,
+  });
+
+  final String sectionTitle;
+  final String name;
+  final String? coverUrl;
+  final List<String> details;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final visibleDescription = description.isEmpty ? '暂无简介' : description;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      children: <Widget>[
+        Text(
+          sectionTitle,
+          style: theme.typeScale.titleSmall.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Center(child: OnlineCover(url: coverUrl, size: 176)),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          name,
+          textAlign: TextAlign.center,
+          style: theme.typeScale.headlineSmall.copyWith(
+            color: scheme.onSurface,
+          ),
+        ),
+        if (details.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            details.join(' · '),
+            textAlign: TextAlign.center,
+            style: theme.typeScale.bodyMedium.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        Divider(color: scheme.outlineVariant),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          '简介',
+          style: theme.typeScale.titleMedium.copyWith(color: scheme.onSurface),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SelectableText(
+          visibleDescription,
+          style: theme.typeScale.bodyMedium.copyWith(
+            color: scheme.onSurfaceVariant,
+            height: 1.6,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1417,18 +1577,158 @@ String _formatReleaseDate(int milliseconds) {
   return '${date.year}-${two(date.month)}-${two(date.day)}';
 }
 
-class _OnlineCreatorPlaceholderPage extends StatelessWidget {
-  const _OnlineCreatorPlaceholderPage({required this.name});
+class _OnlineCreatorProfilePage extends ConsumerWidget {
+  const _OnlineCreatorProfilePage({required this.fallbackName});
 
-  final String name;
+  final String fallbackName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = M3ETheme.of(context);
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      appBar: AppPageBar.detail(),
+      body: ref
+          .watch(onlineUserProfileProvider)
+          .when(
+            data: (profile) {
+              final name = profile.nickname.trim().isNotEmpty
+                  ? profile.nickname
+                  : fallbackName;
+              final signature = profile.signature.trim();
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                ),
+                children: <Widget>[
+                  Center(
+                    child: M3EShapeContainer.circle(
+                      width: 104,
+                      height: 104,
+                      child: OnlineCover(url: profile.avatarUrl, size: 104),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    name,
+                    textAlign: TextAlign.center,
+                    style: theme.typeScale.headlineSmall.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    signature.isEmpty ? '还没有填写个人简介' : signature,
+                    textAlign: TextAlign.center,
+                    style: theme.typeScale.bodyMedium.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'UID ${profile.uid} · Lv.${profile.level} · 注册 ${profile.createDays} 天',
+                    textAlign: TextAlign.center,
+                    style: theme.typeScale.bodySmall.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Divider(color: theme.colorScheme.outlineVariant),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    '听歌记录',
+                    style: theme.typeScale.titleMedium.copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: AppSpacing.lg,
+                    runSpacing: AppSpacing.md,
+                    children: <Widget>[
+                      _OnlineProfileMetric(
+                        label: '听歌数量',
+                        value: '${profile.listenSongs}',
+                      ),
+                      _OnlineProfileMetric(
+                        label: '听歌时长',
+                        value: '${profile.listenHours} 小时',
+                      ),
+                      _OnlineProfileMetric(
+                        label: '关注',
+                        value: '${profile.follows}',
+                      ),
+                      _OnlineProfileMetric(
+                        label: '粉丝',
+                        value: '${profile.followeds}',
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stackTrace) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      '用户资料加载失败：$error',
+                      textAlign: TextAlign.center,
+                      style: theme.typeScale.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    M3EButton(
+                      style: M3EButtonStyle.tonal,
+                      onPressed: () =>
+                          ref.invalidate(onlineUserProfileProvider),
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+    );
+  }
+}
+
+class _OnlineProfileMetric extends StatelessWidget {
+  const _OnlineProfileMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = M3ETheme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: scheme.surface,
-      appBar: AppPageBar.detail(),
-      body: Center(child: Text('$name 的主页将在后续接入')),
+    final theme = M3ETheme.of(context);
+    return SizedBox(
+      width: 120,
+      child: Column(
+        children: <Widget>[
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            style: theme.typeScale.titleLarge.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: theme.typeScale.bodySmall.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
