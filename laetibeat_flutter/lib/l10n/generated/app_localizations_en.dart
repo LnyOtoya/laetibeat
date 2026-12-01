@@ -469,6 +469,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsPrioritySupporting => 'Reorder lyrics sources by preference';
 
   @override
+  String get lyricsDisplayMode => 'Lyrics display';
+
+  @override
+  String get lyricsDisplayOriginalOnly => 'Original only';
+
+  @override
+  String get lyricsDisplayTranslationOnly => 'Translation only';
+
+  @override
+  String get lyricsDisplayOriginalTranslation => 'Original + translation';
+
+  @override
+  String get lyricsDisplayOriginalRomanization => 'Original + romanization';
+
+  @override
+  String get lyricsDisplayTranslationRomanization =>
+      'Translation + romanization';
+
+  @override
   String get syncScanGroup => 'Sync & scan';
 
   @override

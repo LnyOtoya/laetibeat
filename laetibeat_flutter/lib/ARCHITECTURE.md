@@ -1,6 +1,6 @@
 # Laetibeat 前端结构说明
 
-> 最后更新：2026-10-31
+> 最后更新：2026-12-01
 
 本文档说明 `lib/` 的目录组成、桌面端/移动端入口、共享层边界，以及新增页面时的放置位置。
 
@@ -144,7 +144,9 @@ lib/pages/mobile/
 lib/widgets/player/player_provider.dart
 lib/widgets/player/cover_provider.dart
 lib/widgets/player/lyric_provider.dart
+lib/widgets/player/lyrics_view.dart
 lib/widgets/player/playback_backend.dart
+lib/core/playback/laetibeat_audio_handler.dart
 
 lib/widgets/settings/music_library_provider.dart
 lib/widgets/settings/subsonic_provider.dart
@@ -174,6 +176,8 @@ lib/widgets/history_section.dart
 
 这些组件目前主要供桌面端使用，但保留在共享目录，方便移动端后续复用或提取。
 
+歌词数据由 `lyric_provider.dart` 汇总各来源；网易云歌词包含原词、翻译和可选罗马音，LX 来源也会提供其翻译与罗马音字段。内容设置中的歌词显示模式持久化保存，可选仅原词、仅翻译、原词 + 翻译、原词 + 罗马音或翻译 + 罗马音，默认原词 + 翻译。缺少所选翻译时回退到原词；缺少副歌词时只显示主歌词。纯文本歌词也会显示选定的副歌词。
+
 ### 4.3 共享布局契约
 
 ```text
@@ -195,10 +199,13 @@ lib/core/services/window_service.dart
 |---|---|---|
 | DirectoryPicker | Rust `rfd` 目录选择 | 返回 null，待接 SAF / READ_MEDIA_AUDIO |
 | WindowService | `window_manager` | `NoopWindowService` |
-| MediaSessionService | 当前 Noop（MPRIS 暂停用） | 当前 Noop，待接 audio_service / MediaSession |
-| PlaybackBackend | `MediaKitBackend` | 目前同样注入 `MediaKitBackend` |
+| MediaSessionService | 当前 Noop（MPRIS 暂停用） | 当前仍为 Noop；Android 系统媒体会话由下方的 `audio_service` 独立承接 |
+| PlaybackBackend | `MediaKitBackend` | `JustAudioBackend`（Android / iOS） |
+| Android 系统媒体 | 不适用 | Android 使用 `AudioService.init` + `LaetibeatAudioHandler` 发布通知、队列、播放状态和媒体控制 |
 
 服务选择统一在 `lib/app/bootstrap.dart` 完成，页面不直接创建具体平台实现。
+
+Android 媒体通知封面通过曲目封面 Provider 解析，并写入临时文件后发布为系统媒体项的 `artUri`；切换曲目、来源或引擎时长变化时刷新媒体项。音频焦点中断由 `JustAudioBackend` 处理：中断期间用户手动暂停会清除自动恢复意图，显式播放则保留恢复意图。iOS 使用 `JustAudioBackend`，但当前未初始化 Android `audio_service`。
 
 ## 6. 主题
 
@@ -256,7 +263,7 @@ core           -> pages
 - `lib/pages/tmp.dart.bak` 是旧备份文件，不参与编译；确认不再需要后可删除。
 - 移动端 Shell、播放器、音乐库、搜索和设置页面已接入；模式页面的具体能力与待办以 `docs/mode-pages.md` 和 `TODO.md` 为准。
 - `MobileDirectoryPicker` 仍返回 null，移动端本地音乐目录选择尚未接入。
-- `MediaSessionService` 仍为 Noop，Android 后台播放与媒体通知尚未接入。
+- `MediaSessionService` 抽象仍为 Noop；Android 媒体通知和系统播放控制由 `audio_service` 单独提供，桌面端 MPRIS 集成仍未接入。
 
 ## 10. 验证命令
 

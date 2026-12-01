@@ -24,6 +24,9 @@ class PlaybackTrack {
   /// 当前 URL 是否只是试听片段。
   final bool isPreview;
 
+  /// 网易云曲目是否通过网易云完整音源播放，而非试听或后备音源。
+  final bool isNeteaseScrobbleEligible;
+
   /// 在线音源需要随请求携带的头部（Referer / User-Agent 等）。
   final Map<String, String> headers;
 
@@ -34,6 +37,7 @@ class PlaybackTrack {
     required this.uri,
     this.fallbackDuration = Duration.zero,
     this.isPreview = false,
+    this.isNeteaseScrobbleEligible = false,
     this.headers = const <String, String>{},
     this.enforceHttps = false,
   });
@@ -100,6 +104,9 @@ abstract class PlaybackBackend {
   Future<void> open(PlaybackTrack track, {bool play = true});
 
   Future<void> play();
+
+  /// Called as soon as the user requests pause, before any fade-out delay.
+  void onPauseRequested();
 
   Future<void> pause();
 
@@ -210,6 +217,9 @@ class MediaKitBackend implements PlaybackBackend {
 
   @override
   Future<void> play() => _player.play();
+
+  @override
+  void onPauseRequested() {}
 
   @override
   Future<void> pause() => _player.pause();

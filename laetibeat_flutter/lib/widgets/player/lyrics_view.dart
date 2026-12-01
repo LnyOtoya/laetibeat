@@ -9,6 +9,7 @@ import '../../l10n/generated/app_localizations.dart';
 
 import 'lyric_provider.dart';
 import 'player_provider.dart';
+import '../settings/lyrics_settings.dart';
 
 /// 歌词渲染视图(可复用):供播放面板内联展示使用。
 /// 同步歌词由 flutter_lyric 的 [LyricView] 渲染(Apple Music 预设);
@@ -161,14 +162,20 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     );
 
     final lyricsAsync = ref.watch(lyricsProvider);
-    final raw = lyricsAsync.value?.rawText;
-    final translation = lyricsAsync.value?.translation;
-    final timedText = lyricsAsync.value?.timedText;
+    final displayMode = ref.watch(lyricsDisplayModeProvider);
+    final currentLyrics = lyricsAsync.value;
+    final presentation = currentLyrics == null
+        ? null
+        : lyricsPresentation(currentLyrics, displayMode);
 
     // 文档同步放到帧后:loadDocument/clear 会通知各视图,不能发生在 build 中。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _syncDocument(raw, translation, timedText);
+      _syncDocument(
+        presentation?.rawText,
+        presentation?.secondaryText,
+        presentation?.timedText,
+      );
     });
 
     return lyricsAsync.when(
@@ -182,13 +189,24 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
       ),
       error: (e, _) => _empty(theme, l10n.lyricsLoadFailed, e.toString()),
       data: (lyrics) {
-        final text = lyrics?.rawText ?? '';
+        final display = lyrics == null
+            ? null
+            : lyricsPresentation(lyrics, displayMode);
+        final text = display?.rawText ?? '';
         if (text.trim().isEmpty) {
           return _empty(theme, l10n.lyricsEmptyTitle, l10n.lyricsEmptySubtitle);
         }
-        final doc = _documentFor(text, lyrics?.translation, lyrics?.timedText);
+        final doc = _documentFor(
+          text,
+          display?.secondaryText,
+          display?.timedText,
+        );
         if (doc == null || doc.lines.isEmpty) {
-          return _plainLyrics(theme, text.trim());
+          return _plainLyrics(
+            theme,
+            text.trim(),
+            secondaryText: display?.secondaryText,
+          );
         }
         final hasWordTiming = doc.lines.any(
           (LyricLine line) =>
@@ -299,19 +317,38 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
   }
 
   // 纯文本歌词:整段展示,可滚动
-  Widget _plainLyrics(M3EThemeData theme, String text) {
+  Widget _plainLyrics(
+    M3EThemeData theme,
+    String text, {
+    String? secondaryText,
+  }) {
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
         horizontal: theme.spacing.xl,
         vertical: theme.spacing.lg,
       ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: theme.typeScale.bodyLarge.copyWith(
-          color: theme.colorScheme.onSurface,
-          height: 1.8,
-        ),
+      child: Column(
+        children: [
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: theme.typeScale.bodyLarge.copyWith(
+              color: theme.colorScheme.onSurface,
+              height: 1.8,
+            ),
+          ),
+          if (secondaryText != null && secondaryText.trim().isNotEmpty) ...[
+            SizedBox(height: theme.spacing.md),
+            Text(
+              secondaryText.trim(),
+              textAlign: TextAlign.center,
+              style: theme.typeScale.bodyMedium.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.8,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

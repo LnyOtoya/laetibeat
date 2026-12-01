@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_destination.dart';
 import '../../app/app_mode.dart';
 import '../../design/design.dart';
+import '../../widgets/player/player_provider.dart';
+import '../../widgets/settings/online_provider.dart';
+import 'library/online/online_widgets.dart';
 import 'routes.dart';
 
 final mobileSelectedDestinationProvider =
@@ -88,12 +92,13 @@ List<Widget> mobileTabBarActions(BuildContext context) {
   ];
 }
 
-class MobileRecentPage extends StatelessWidget {
+class MobileRecentPage extends ConsumerWidget {
   const MobileRecentPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = M3ETheme.of(context).colorScheme;
+    final mode = ref.watch(appModeProvider);
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppPageBar.subpage(
@@ -102,6 +107,14 @@ class MobileRecentPage extends StatelessWidget {
         showLayout: false,
         backgroundColor: scheme.surface,
         actions: <Widget>[
+          if (mode == AppMode.netease)
+            M3EIconButton(
+              variant: M3EIconButtonVariant.standard,
+              size: M3EIconButtonSize.sm,
+              icon: const Icon(M3EIcons.refresh),
+              tooltip: '刷新',
+              onPressed: () => ref.invalidate(onlineNeteaseRecentSongsProvider),
+            ),
           M3EIconButton(
             variant: M3EIconButtonVariant.standard,
             size: M3EIconButtonSize.sm,
@@ -111,7 +124,72 @@ class MobileRecentPage extends StatelessWidget {
           ),
         ],
       ),
-      body: const Center(child: Text('最近播放 将在后续接入')),
+      body: switch (mode) {
+        AppMode.netease => const _NeteaseRecentSongsBody(),
+        _ => Center(child: Text('${mode.label}最近播放暂未接入')),
+      },
+    );
+  }
+}
+
+class _NeteaseRecentSongsBody extends ConsumerWidget {
+  const _NeteaseRecentSongsBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final songs = ref.watch(onlineNeteaseRecentSongsProvider);
+    return songs.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Text('网易云最近播放加载失败'),
+              const SizedBox(height: AppSpacing.sm),
+              Text(error.toString(), textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                onPressed: () =>
+                    ref.invalidate(onlineNeteaseRecentSongsProvider),
+                child: const Text('重试'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      data: (tracks) {
+        if (tracks.isEmpty) {
+          return const Center(child: Text('网易云暂无最近播放歌曲'));
+        }
+        return m3e_core.M3ESegmentedList.builder(
+          itemCount: tracks.length,
+          listPadding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(),
+          onTap: (int index) => ref
+              .read(playerProvider.notifier)
+              .load(tracks, index, source: '网易云最近播放'),
+          decoration: const m3e_core.M3ESegmentedListDecoration(
+            outerRadius: 24,
+            innerRadius: 16,
+            pressedRadius: 8,
+            pressedScale: 0.98,
+            hoveredRadius: 16,
+            gap: 6,
+            padding: EdgeInsets.all(4),
+            margin: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          ),
+          itemBuilder: (BuildContext context, int index) {
+            final track = tracks[index];
+            return m3e_core.M3EListItem(
+              headline: Text(track.title),
+              supportingText: Text(track.artist),
+              leading: OnlineCover(url: track.coverId, size: 48),
+            );
+          },
+        );
+      },
     );
   }
 }

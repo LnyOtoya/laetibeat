@@ -126,6 +126,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/album/meta", get(album_meta))
         .route("/api/v1/album/sublist", get(album_sublist))
         .route("/api/v1/user/profile", get(user_profile))
+        .route("/api/v1/user/recent/songs", get(recent_songs))
+        .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
@@ -256,6 +258,7 @@ fn should_cache_request(method: &Method, path: &str) -> bool {
         && path.starts_with("/api/v1/")
         && path != "/api/v1/image"
         && path != "/api/v1/music/url"
+        && path != "/api/v1/user/recent/songs"
         && !path.starts_with("/api/v1/login/")
         && !path.starts_with("/api/v1/system/")
 }
@@ -357,6 +360,11 @@ struct UrlParams {
     quality: Option<String>,
 }
 
+fn has_free_trial_info(item: &Value) -> bool {
+    item.get("freeTrialInfo")
+        .is_some_and(|info| !info.is_null())
+}
+
 async fn song_url(State(state): State<SharedState>, Query(params): Query<UrlParams>) -> ApiResult {
     let requested = params.quality.as_deref().unwrap_or("standard");
     let level = match requested {
@@ -414,6 +422,7 @@ async fn song_url(State(state): State<SharedState>, Query(params): Query<UrlPara
             "br": item.get("br").cloned().unwrap_or(Value::Null),
             "size": item.get("size").cloned().unwrap_or(Value::Null),
             "ext": item.get("type").and_then(Value::as_str).unwrap_or(""),
+            "is_preview": has_free_trial_info(item),
             "source": "netease",
         }
     })))
@@ -438,12 +447,18 @@ async fn lyric(State(state): State<SharedState>, Query(params): Query<LyricParam
         .pointer("/tlyric/lyric")
         .and_then(Value::as_str)
         .unwrap_or("");
+    let roma = response
+        .body
+        .pointer("/romalrc/lyric")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
         "data": {
             "lyric": lyric,
             "trans": trans,
+            "roma": roma,
             "source": "netease",
         }
     })))
@@ -779,7 +794,7 @@ async fn intelligence(
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
-        "data": { "songs": songs.into_iter().map(|item| map_ne_song(&item)).collect::<Vec<_>>() }
+        "data": { "songs": songs.into_iter().map(|item| map_ne_intelligence_song(&item)).collect::<Vec<_>>() }
     })))
 }
 
@@ -1539,6 +1554,141 @@ async fn user_profile(State(state): State<SharedState>) -> ApiResult {
     })))
 }
 
+async fn recent_songs(
+    State(state): State<SharedState>,
+    Query(params): Query<ListParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(100).clamp(1, 100).to_string();
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .record_recent_song(&NcmQuery::new().param("limit", &limit))
+        .await
+        .map_err(ncm_error)?;
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "songs": map_recent_songs(&response.body) }
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct ScrobbleParams {
+    id: String,
+    time: u32,
+}
+
+async fn user_scrobble(
+    State(state): State<SharedState>,
+    Query(params): Query<ScrobbleParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() || params.time == 0 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌曲 ID 和有效的收听时长为必填项",
+        ));
+    }
+
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let cookie = fs::read_to_string(&state.cookie_path).map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("读取网易云登录凭证失败: {error}"),
+        )
+    })?;
+    let mut scrobble_client = (*client).clone();
+    drop(client);
+    scrobble_client.set_cookie(force_osx_cookie(&cookie));
+
+    let options = RequestOption {
+        crypto: CryptoType::Eapi,
+        domain: Some("https://clientlog.music.163.com".to_string()),
+        ..RequestOption::default()
+    };
+
+    let startplay_logs = json!([{
+        "action": "startplay",
+        "json": {
+            "id": id,
+            "type": "song",
+            "mainsite": "1",
+            "mainsiteWeb": "1",
+            "content": format!("id={id}")
+        }
+    }]);
+    let startplay_response = scrobble_client
+        .request(
+            "/api/feedback/weblog",
+            json!({ "logs": startplay_logs.to_string() }),
+            options.clone(),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&startplay_response.body) {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+
+    let play_logs = json!([{
+        "action": "play",
+        "json": {
+            "download": 0,
+            "end": "playend",
+            "id": id,
+            "sourceId": id,
+            "time": params.time,
+            "type": "song",
+            "wifi": 0,
+            "source": "list",
+            "mainsite": "1",
+            "mainsiteWeb": "1",
+            "content": format!("id={id}")
+        }
+    }]);
+    let play_response = scrobble_client
+        .request(
+            "/api/feedback/weblog",
+            json!({ "logs": play_logs.to_string() }),
+            options,
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&play_response.body) {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "submitted": true }
+    })))
+}
+
+fn force_osx_cookie(cookie: &str) -> String {
+    let mut has_os = false;
+    let mut pairs = cookie
+        .split(';')
+        .map(str::trim)
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            if pair
+                .split_once('=')
+                .is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case("os"))
+            {
+                has_os = true;
+                "os=osx".to_string()
+            } else {
+                pair.to_string()
+            }
+        })
+        .collect::<Vec<_>>();
+    if !has_os {
+        pairs.push("os=osx".to_string());
+    }
+    pairs.join("; ")
+}
+
 async fn user_playlists(
     State(state): State<SharedState>,
     Query(params): Query<ListParams>,
@@ -1803,6 +1953,42 @@ fn map_ne_song(song: &Value) -> Value {
     })
 }
 
+fn map_ne_intelligence_song(item: &Value) -> Value {
+    let Some(mut song_info) = item.get("songInfo").and_then(Value::as_object).cloned() else {
+        return map_ne_song(item);
+    };
+
+    if song_info
+        .get("id")
+        .map(value_string)
+        .unwrap_or_default()
+        .is_empty()
+    {
+        if let Some(id) = item.get("id") {
+            song_info.insert("id".to_string(), id.clone());
+        }
+    }
+
+    map_ne_song(&Value::Object(song_info))
+}
+
+fn map_recent_songs(body: &Value) -> Vec<Value> {
+    songs_at(
+        body,
+        &["/data/list", "/data/songs", "/list", "/songs", "/data"],
+    )
+    .into_iter()
+    .map(|entry| {
+        let song = entry
+            .get("song")
+            .or_else(|| entry.get("songInfo"))
+            .or_else(|| entry.get("data"))
+            .unwrap_or(&entry);
+        map_ne_song(song)
+    })
+    .collect()
+}
+
 fn map_ne_playlist(item: &Value) -> Value {
     json!({
         "id": first_string(item, &["id"]),
@@ -1985,6 +2171,19 @@ fn ncm_error(error: NcmError) -> (StatusCode, Json<Value>) {
     }
 }
 
+fn ncm_failure_message(body: &Value) -> Option<String> {
+    let code = body.get("code")?.as_i64()?;
+    if code == 200 {
+        return None;
+    }
+    Some(
+        body.get("msg")
+            .and_then(Value::as_str)
+            .unwrap_or("网易云未接受听歌记录")
+            .to_string(),
+    )
+}
+
 async fn authorize(
     State(state): State<SharedState>,
     request: axum::extract::Request,
@@ -2122,5 +2321,108 @@ mod tests {
             "https://example.com/cover.jpg"
         );
         assert_eq!(mapped["blocks"][0]["items"][0]["play_count"], 42);
+    }
+
+    #[test]
+    fn detects_preview_urls_from_free_trial_info() {
+        assert!(has_free_trial_info(
+            &json!({"freeTrialInfo": {"start": 0, "end": 30000}})
+        ));
+        assert!(!has_free_trial_info(&json!({"freeTrialInfo": null})));
+        assert!(!has_free_trial_info(
+            &json!({"url": "https://example.com/song.mp3"})
+        ));
+    }
+
+    #[test]
+    fn maps_intelligence_song_info_metadata_and_wrapper_id() {
+        let item = json!({
+            "id": 123,
+            "alg": "intelligence",
+            "songInfo": {
+                "name": "Song",
+                "ar": [{"name": "Artist"}],
+                "al": {
+                    "id": 456,
+                    "name": "Album",
+                    "picUrl": "http://example.com/cover.jpg"
+                },
+                "dt": 180000
+            }
+        });
+
+        let mapped = map_ne_intelligence_song(&item);
+
+        assert_eq!(mapped["id"], "123");
+        assert_eq!(mapped["name"], "Song");
+        assert_eq!(mapped["artist"], "Artist");
+        assert_eq!(mapped["album"], "Album");
+        assert_eq!(mapped["album_id"], "456");
+        assert_eq!(mapped["cover"], "https://example.com/cover.jpg");
+        assert_eq!(mapped["duration"], 180);
+        assert_eq!(mapped["extra"]["platformId"], "123");
+    }
+
+    #[test]
+    fn maps_recent_song_list_entries() {
+        let body = json!({
+            "code": 200,
+            "data": {
+                "list": [{
+                    "playTime": 1730000000000_i64,
+                    "data": {
+                        "id": 789,
+                        "name": "Recently Played",
+                        "ar": [{"name": "Artist"}],
+                        "al": {
+                            "id": 321,
+                            "name": "Album",
+                            "picUrl": "https://example.com/cover.jpg"
+                        },
+                        "dt": 210000
+                    }
+                }]
+            }
+        });
+
+        let songs = map_recent_songs(&body);
+
+        assert_eq!(songs.len(), 1);
+        assert_eq!(songs[0]["id"], "789");
+        assert_eq!(songs[0]["name"], "Recently Played");
+        assert_eq!(songs[0]["artist"], "Artist");
+        assert_eq!(songs[0]["album"], "Album");
+        assert_eq!(songs[0]["cover"], "https://example.com/cover.jpg");
+    }
+
+    #[test]
+    fn account_recent_songs_are_not_cached() {
+        assert!(!should_cache_request(
+            &Method::GET,
+            "/api/v1/user/recent/songs"
+        ));
+        assert!(should_cache_request(&Method::GET, "/api/v1/music/lyric"));
+    }
+
+    #[test]
+    fn reports_netease_scrobble_errors() {
+        assert_eq!(
+            ncm_failure_message(&json!({"code": 503, "msg": "temporarily unavailable"})).as_deref(),
+            Some("temporarily unavailable")
+        );
+        assert_eq!(ncm_failure_message(&json!({"code": 200})), None);
+        assert_eq!(ncm_failure_message(&json!({"data": "ok"})), None);
+    }
+
+    #[test]
+    fn scrobble_cookie_uses_osx_without_losing_authentication() {
+        assert_eq!(
+            force_osx_cookie("MUSIC_U=music-user; os=android"),
+            "MUSIC_U=music-user; os=osx"
+        );
+        assert_eq!(
+            force_osx_cookie("MUSIC_U=music-user"),
+            "MUSIC_U=music-user; os=osx"
+        );
     }
 }

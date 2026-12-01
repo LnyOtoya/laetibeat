@@ -1,6 +1,6 @@
 # Laetibeat Architecture
 
-> 最后更新：2026-11-27
+> 最后更新：2026-12-01
 > 分支状态：`native` 已切换到两个 Rust sidecar；`gomusic` 保留 go-music-api 实现（v1.0.2），仅作回退。
 
 ## 0. 分支状态
@@ -88,6 +88,14 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
   - 默认音质、LX 后备
   - `onlineBaseUrlProvider` / `onlineTokenProvider` 从 `modeRuntimeProvider` 取值；local / subsonic 为空
 
+### 播放与 Android 系统媒体
+
+- 桌面端使用 `MediaKitBackend`；移动端使用 `JustAudioBackend`。
+- Android 通过 `audio_service` 初始化 `LaetibeatAudioHandler`，将播放器状态、队列、系统媒体控制和通知媒体项连接到系统媒体会话。
+- 通知封面复用曲目封面来源解析；在线音源封面仍使用 HTTPS 目标地址。曲目身份或引擎时长变化时会刷新对应媒体项。
+- `JustAudioBackend` 监听 `audio_session` 中断；中断期间的用户暂停会取消自动恢复意图，显式播放则会保留恢复意图。
+- `MediaSessionService` 当前仍是独立的 Noop 抽象，不负责 Android `audio_service` 集成。
+
 ### 移动端导航
 
 - `MaterialApp` 的 root Navigator 是唯一移动端页面栈；`MobileShell` 在 Navigator 外层管理底部导航和 MiniPlayer。
@@ -124,8 +132,9 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 `lib/widgets/player/player_provider.dart`：
 
 1. `source == netease/qq` → `onlineResolveAudio`
-2. 失败且开启 LX 后备 → `onlineLxPlatform(source)` 映射 `wy` / `tx`，调用 LX 解析
-3. 返回 `PlaybackTrack(uri, headers, enforceHttps: true)`
+2. 在线 URL 解析失败且非登录错误时，开启 LX 后备则按 `onlineLxPlatform(source)` 映射 `wy` / `tx` 并调用 LX 解析。
+3. 网易云 URL 响应带 `is_preview` 时，开启 LX 后备则优先解析完整音源；后备失败会报错，不播放试听片段。关闭后备时保留试听 URL，并把试听状态传给播放器。
+4. 返回 `PlaybackTrack(uri, headers, enforceHttps: true)`；完整在线音源与试听状态随响应传递。
 
 音频 URL 经 `lib/core/playback/online_audio_https_proxy.dart`：
 
@@ -145,7 +154,9 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 ### `laetibeat_netease_host`
 
 - 依赖 `ncm-api-rs`（WTFPL）
-- 搜索 / URL / 歌词 / 二维码登录 / Cookie
+- 搜索 / URL / 歌词（原词、翻译、罗马音）/ 二维码登录 / Cookie
+- 登录后读取网易云最近播放歌曲；账号私有结果不进入 host 响应缓存
+- 网易云原生全曲播放会话结束或切歌时，收听达到 30 秒或曲目时长一半后，通过 host 提交 `startplay` 与 `play`；试听片段和 LX 后备播放不提交
 - eapi 游客 token 注册；`song_url_v1` 失败时回退旧 `br` 接口
 - 兼容端点同上
 

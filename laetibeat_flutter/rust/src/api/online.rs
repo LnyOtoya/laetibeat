@@ -52,11 +52,14 @@ pub struct UiOnlineResolvedAudio {
     pub url: String,
     pub quality: String,
     pub ext: String,
+    pub is_preview: bool,
 }
 
 #[frb(non_opaque)]
 pub struct UiOnlineLyric {
     pub lyric: String,
+    pub translation: Option<String>,
+    pub romanization: Option<String>,
 }
 
 #[frb(non_opaque)]
@@ -160,6 +163,32 @@ pub fn online_daily_songs(
         .daily_songs(&source, refresh.unwrap_or(false))
         .map_err(|error| error.to_string())?;
     Ok(map_tracks(&client, tracks))
+}
+
+pub fn online_recent_songs(
+    base_url: String,
+    token: Option<String>,
+    source: String,
+    limit: Option<u32>,
+) -> Result<Vec<UiTrack>, String> {
+    let client = client(&base_url, token)?;
+    let tracks = client
+        .recent_songs(&source, limit.unwrap_or(100))
+        .map_err(|error| error.to_string())?;
+    Ok(map_tracks(&client, tracks))
+}
+
+pub fn online_scrobble(
+    base_url: String,
+    token: Option<String>,
+    source: String,
+    track_id: String,
+    played_seconds: u32,
+) -> Result<(), String> {
+    let client = client(&base_url, token)?;
+    client
+        .scrobble(&source, &track_id, played_seconds)
+        .map_err(|error| error.to_string())
 }
 
 pub fn online_personal_fm(
@@ -311,12 +340,7 @@ pub fn online_album_tracks(
 ) -> Result<Vec<UiTrack>, String> {
     let client = client(&base_url, token)?;
     let tracks = client
-        .album_tracks_page(
-            &source,
-            &album_id,
-            limit.unwrap_or(50),
-            offset.unwrap_or(0),
-        )
+        .album_tracks_page(&source, &album_id, limit.unwrap_or(50), offset.unwrap_or(0))
         .map_err(|error| error.to_string())?;
     Ok(tracks
         .into_iter()
@@ -409,6 +433,7 @@ pub fn online_resolve_audio(
         url: resolved.url,
         quality: resolved.quality,
         ext: resolved.ext,
+        is_preview: resolved.is_preview,
     })
 }
 
@@ -422,7 +447,11 @@ pub fn online_lyric(
     let lyric = client
         .lyric(&source, &track_id)
         .map_err(|error| error.to_string())?;
-    Ok(UiOnlineLyric { lyric: lyric.lyric })
+    Ok(UiOnlineLyric {
+        lyric: lyric.lyric,
+        translation: lyric.translation,
+        romanization: lyric.romanization,
+    })
 }
 
 pub fn online_qualities(

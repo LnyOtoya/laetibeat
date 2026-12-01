@@ -523,6 +523,21 @@ final onlineDailySongsProvider = FutureProvider<List<rust.UiTrack>>((
   );
 });
 
+final onlineNeteaseRecentSongsProvider =
+    FutureProvider.autoDispose<List<rust.UiTrack>>((ref) async {
+      final baseUrl = ref.watch(onlineBaseUrlProvider);
+      if (baseUrl.isEmpty) {
+        throw StateError('网易云 sidecar 未启动');
+      }
+      final token = await ref.watch(onlineTokenProvider.future);
+      return rust_online.onlineRecentSongs(
+        baseUrl: baseUrl,
+        token: token,
+        source: 'netease',
+        limit: 100,
+      );
+    });
+
 final onlineRadarPlaylistsProvider =
     FutureProvider<List<rust_online.UiOnlinePlaylist>>((ref) async {
       final baseUrl = ref.watch(onlineBaseUrlProvider);

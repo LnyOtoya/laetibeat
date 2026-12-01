@@ -23,6 +23,7 @@ class MobileContentSettingsPage extends ConsumerWidget {
     final download = ref.watch(downloadLocationProvider);
     final songSource = ref.watch(defaultSongSourceProvider);
     final songSort = ref.watch(defaultSongSortProvider);
+    final lyricsDisplayMode = ref.watch(lyricsDisplayModeProvider);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -43,6 +44,8 @@ class MobileContentSettingsPage extends ConsumerWidget {
                     _showLyricsSources(context, ref);
                   case 1:
                     _showLyricsPriority(context, ref);
+                  case 2:
+                    _showLyricsDisplayMode(context, ref);
                 }
               },
               children: [
@@ -56,6 +59,15 @@ class MobileContentSettingsPage extends ConsumerWidget {
                   title: l10n.lyricsPriority,
                   supportingText: l10n.lyricsPrioritySupporting,
                   leading: const Icon(M3EIcons.sort),
+                  trailing: const Icon(M3EIcons.chevron_right),
+                ),
+                MobileSettingsRow(
+                  title: l10n.lyricsDisplayMode,
+                  supportingText: _lyricsDisplayModeLabel(
+                    l10n,
+                    lyricsDisplayMode,
+                  ),
+                  leading: const Icon(M3EIcons.lyrics),
                   trailing: const Icon(M3EIcons.chevron_right),
                 ),
               ],
@@ -253,7 +265,56 @@ class MobileContentSettingsPage extends ConsumerWidget {
       },
     );
   }
+
+  Future<void> _showLyricsDisplayMode(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final options = <LyricsDisplayMode, String>{
+      LyricsDisplayMode.originalOnly: l10n.lyricsDisplayOriginalOnly,
+      LyricsDisplayMode.translationOnly: l10n.lyricsDisplayTranslationOnly,
+      LyricsDisplayMode.originalTranslation:
+          l10n.lyricsDisplayOriginalTranslation,
+      LyricsDisplayMode.originalRomanization:
+          l10n.lyricsDisplayOriginalRomanization,
+      LyricsDisplayMode.translationRomanization:
+          l10n.lyricsDisplayTranslationRomanization,
+    };
+    final current = ref.read(lyricsDisplayModeProvider);
+    final picked = await M3EDialog.showSelectionScreen(
+      context,
+      title: l10n.lyricsDisplayMode,
+      options: options.values.toList(growable: false),
+      initialSelection: <String>[options[current]!],
+      icon: const Icon(M3EIcons.lyrics),
+    );
+    if (!context.mounted || picked == null || picked.isEmpty) return;
+    LyricsDisplayMode? selected;
+    for (final entry in options.entries) {
+      if (entry.value == picked.first) {
+        selected = entry.key;
+        break;
+      }
+    }
+    if (selected == null) return;
+    await ref.read(lyricsDisplayModeProvider.notifier).setMode(selected);
+  }
 }
+
+String _lyricsDisplayModeLabel(AppLocalizations l10n, LyricsDisplayMode mode) {
+  return switch (mode) {
+    LyricsDisplayMode.originalOnly => l10n.lyricsDisplayOriginalOnly,
+    LyricsDisplayMode.translationOnly => l10n.lyricsDisplayTranslationOnly,
+    LyricsDisplayMode.originalTranslation =>
+      l10n.lyricsDisplayOriginalTranslation,
+    LyricsDisplayMode.originalRomanization =>
+      l10n.lyricsDisplayOriginalRomanization,
+    LyricsDisplayMode.translationRomanization =>
+      l10n.lyricsDisplayTranslationRomanization,
+  };
+}
+
 String _sourceLabel(
   AppLocalizations l10n,
   LyricsSourceId source, {

@@ -456,6 +456,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsPrioritySupporting => '按照偏好重新排序歌词源优先级';
 
   @override
+  String get lyricsDisplayMode => '歌词显示方式';
+
+  @override
+  String get lyricsDisplayOriginalOnly => '仅原词';
+
+  @override
+  String get lyricsDisplayTranslationOnly => '仅翻译';
+
+  @override
+  String get lyricsDisplayOriginalTranslation => '原词 + 翻译';
+
+  @override
+  String get lyricsDisplayOriginalRomanization => '原词 + 罗马音';
+
+  @override
+  String get lyricsDisplayTranslationRomanization => '翻译 + 罗马音';
+
+  @override
   String get syncScanGroup => '同步与扫描';
 
   @override

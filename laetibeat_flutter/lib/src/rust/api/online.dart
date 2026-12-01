@@ -39,6 +39,32 @@ Future<List<UiTrack>> onlineDailySongs({
   refresh: refresh,
 );
 
+Future<List<UiTrack>> onlineRecentSongs({
+  required String baseUrl,
+  String? token,
+  required String source,
+  int? limit,
+}) => RustLib.instance.api.crateApiOnlineOnlineRecentSongs(
+  baseUrl: baseUrl,
+  token: token,
+  source: source,
+  limit: limit,
+);
+
+Future<void> onlineScrobble({
+  required String baseUrl,
+  String? token,
+  required String source,
+  required String trackId,
+  required int playedSeconds,
+}) => RustLib.instance.api.crateApiOnlineOnlineScrobble(
+  baseUrl: baseUrl,
+  token: token,
+  source: source,
+  trackId: trackId,
+  playedSeconds: playedSeconds,
+);
+
 Future<List<UiTrack>> onlinePersonalFm({
   required String baseUrl,
   String? token,
@@ -478,18 +504,27 @@ class UiOnlineHomeItem {
 
 class UiOnlineLyric {
   final String lyric;
+  final String? translation;
+  final String? romanization;
 
-  const UiOnlineLyric({required this.lyric});
+  const UiOnlineLyric({
+    required this.lyric,
+    this.translation,
+    this.romanization,
+  });
 
   @override
-  int get hashCode => lyric.hashCode;
+  int get hashCode =>
+      lyric.hashCode ^ translation.hashCode ^ romanization.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is UiOnlineLyric &&
           runtimeType == other.runtimeType &&
-          lyric == other.lyric;
+          lyric == other.lyric &&
+          translation == other.translation &&
+          romanization == other.romanization;
 }
 
 class UiOnlinePlatformStatus {
@@ -666,15 +701,18 @@ class UiOnlineResolvedAudio {
   final String url;
   final String quality;
   final String ext;
+  final bool isPreview;
 
   const UiOnlineResolvedAudio({
     required this.url,
     required this.quality,
     required this.ext,
+    required this.isPreview,
   });
 
   @override
-  int get hashCode => url.hashCode ^ quality.hashCode ^ ext.hashCode;
+  int get hashCode =>
+      url.hashCode ^ quality.hashCode ^ ext.hashCode ^ isPreview.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -683,7 +721,8 @@ class UiOnlineResolvedAudio {
           runtimeType == other.runtimeType &&
           url == other.url &&
           quality == other.quality &&
-          ext == other.ext;
+          ext == other.ext &&
+          isPreview == other.isPreview;
 }
 
 class UiOnlineStatus {

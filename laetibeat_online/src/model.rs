@@ -110,12 +110,18 @@ pub struct ApiUrlData {
     pub quality: String,
     #[serde(default)]
     pub ext: String,
+    #[serde(default)]
+    pub is_preview: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ApiLyricData {
     #[serde(default)]
     pub lyric: String,
+    #[serde(default)]
+    pub trans: Option<String>,
+    #[serde(default)]
+    pub roma: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -201,11 +207,14 @@ pub struct OnlineResolvedAudio {
     pub url: String,
     pub quality: String,
     pub ext: String,
+    pub is_preview: bool,
 }
 
 #[derive(Debug, Clone)]
 pub struct OnlineLyric {
     pub lyric: String,
+    pub translation: Option<String>,
+    pub romanization: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -476,6 +485,32 @@ fn https_url(value: String) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_translation_and_romanization_lyrics() {
+        let lyric: ApiLyricData = serde_json::from_str(
+            r#"{"lyric":"[00:01.00]原词","trans":"[00:01.00]翻译","roma":"[00:01.00]luo ma yin"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(lyric.lyric, "[00:01.00]原词");
+        assert_eq!(lyric.trans.as_deref(), Some("[00:01.00]翻译"));
+        assert_eq!(lyric.roma.as_deref(), Some("[00:01.00]luo ma yin"));
+    }
+
+    #[test]
+    fn url_preview_flag_defaults_false_and_parses() {
+        let legacy: ApiUrlData = serde_json::from_str(
+            r#"{"url":"https://example.com/full.mp3","quality":"high","ext":"mp3"}"#,
+        )
+        .unwrap();
+        assert!(!legacy.is_preview);
+
+        let preview: ApiUrlData =
+            serde_json::from_str(r#"{"url":"https://example.com/preview.mp3","is_preview":true}"#)
+                .unwrap();
+        assert!(preview.is_preview);
+    }
 
     #[test]
     fn maps_nulls_and_extra() {
