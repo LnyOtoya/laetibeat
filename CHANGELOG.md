@@ -1,12 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+## [1.4.1] - 2026-12-01
+
+### Changed
+
+- 更新 Android Adaptive Icon，采用新版彩色启动图标设计。
+- 新增 Android Monochrome 图层，支持 Android 主题图标。
+
 ## [1.4.0] - 2026-12-01
 
 ### Added
 
 - 在线收藏支持网易云歌曲、歌单和专辑，以及 OpenSubsonic 歌曲；可读取远端收藏状态并收藏或取消收藏。
-
-## [Unreleased]
 
 ## [1.3.0] - 2026-12-01
 
