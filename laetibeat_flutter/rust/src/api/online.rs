@@ -176,6 +176,19 @@ pub fn online_recent_songs(
     Ok(map_tracks(&client, tracks))
 }
 
+pub fn online_scrobble(
+    base_url: String,
+    token: Option<String>,
+    source: String,
+    track_id: String,
+    played_seconds: u32,
+) -> Result<(), String> {
+    let client = client(&base_url, token)?;
+    client
+        .scrobble(&source, &track_id, played_seconds)
+        .map_err(|error| error.to_string())
+}
+
 pub fn online_personal_fm(
     base_url: String,
     token: Option<String>,
@@ -325,12 +338,7 @@ pub fn online_album_tracks(
 ) -> Result<Vec<UiTrack>, String> {
     let client = client(&base_url, token)?;
     let tracks = client
-        .album_tracks_page(
-            &source,
-            &album_id,
-            limit.unwrap_or(50),
-            offset.unwrap_or(0),
-        )
+        .album_tracks_page(&source, &album_id, limit.unwrap_or(50), offset.unwrap_or(0))
         .map_err(|error| error.to_string())?;
     Ok(tracks
         .into_iter()

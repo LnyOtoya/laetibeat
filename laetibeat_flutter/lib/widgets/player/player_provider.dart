@@ -164,6 +164,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// 首次播放/seek 时再懒加载,避免启动就占用音频设备。
   bool _mediaLoaded = false;
 
+  bool _currentNeteaseScrobbleEligible = false;
+
   /// 尚未交给引擎的恢复进度
   Duration _pendingPosition = Duration.zero;
 
@@ -325,6 +327,27 @@ class PlayerNotifier extends Notifier<PlayerState> {
           debugPrint('上报 scrobble 失败: $e');
         }
       }
+
+      if (event.source == 'netease' && event.neteaseScrobbleEligible) {
+        try {
+          final baseUrl = ref.read(onlineBaseUrlProvider);
+          if (baseUrl.isEmpty) {
+            throw StateError('网易云音源服务未配置');
+          }
+          final token = await ref.read(onlineTokenProvider.future);
+          await rust_online.onlineScrobble(
+            baseUrl: baseUrl,
+            token: token,
+            source: 'netease',
+            trackId: event.trackId,
+            playedSeconds: event.listenedMs ~/ 1000,
+          );
+        } catch (e) {
+          debugPrint('上报网易云听歌记录失败: $e');
+        }
+      } else if (event.source == 'netease') {
+        debugPrint('网易云试听或 LX 后备播放，不提交听歌记录');
+      }
     }());
   }
 
@@ -418,6 +441,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final savedPosition = _pendingPosition;
       final playbackTrack = await _resolveTrack(track);
       if (generation != _openGeneration) return;
+      _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
       await _backend.open(playbackTrack, play: false);
       if (generation != _openGeneration) return;
       _mediaLoaded = true;
@@ -442,6 +466,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
       );
       // 真正开始播放时才开启统计会话(懒加载恢复不算播放)
       _sessionTracker.onTrackChanged(track);
+      _sessionTracker.setNeteaseScrobbleEligible(
+        _currentNeteaseScrobbleEligible,
+      );
       _sessionTracker.onSeek(resumeAt);
       await _playWithFadeIn();
       _reportNowPlaying(track);
@@ -505,6 +532,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
     _mediaLoaded = true;
     _pendingPosition = Duration.zero;
+    _currentNeteaseScrobbleEligible = false;
     _sessionTracker.onTrackChanged(tracks[idx]);
     unawaited(_openResolved(tracks[idx]));
     // 队列内容变化才写队列文件;状态文件另写
@@ -557,6 +585,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (state.shuffle) _shuffleVisited.add(idx);
     _mediaLoaded = true;
     _pendingPosition = Duration.zero;
+    _currentNeteaseScrobbleEligible = false;
     _sessionTracker.onTrackChanged(track);
     unawaited(_openResolved(track));
     unawaited(_saveState());
@@ -578,6 +607,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
       final playbackTrack = await _resolveTrack(track, refreshLx: attempt > 0);
       if (generation != _openGeneration) return;
+      _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
+      _sessionTracker.setNeteaseScrobbleEligible(
+        _currentNeteaseScrobbleEligible,
+      );
       await _prepareVolumeForOpen();
       await _backend.open(playbackTrack);
       state = state.copyWith(
@@ -783,6 +816,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         headers: _onlineHeaders(t.source),
         fallbackDuration: _durationOf(t),
         isPreview: resolved.isPreview,
+        isNeteaseScrobbleEligible: t.source == 'netease' && !resolved.isPreview,
         enforceHttps: true,
       );
     }
@@ -1073,6 +1107,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   //单曲循环:seek 回 0 再播,避免重新 open 整个文件
   void _replayCurrent() {
     _sessionTracker.onTrackChanged(state.current);
+    _sessionTracker.setNeteaseScrobbleEligible(_currentNeteaseScrobbleEligible);
     state = state.copyWith(position: Duration.zero, isPlaying: true);
     _backend.seek(Duration.zero);
     unawaited(_playWithFadeIn());

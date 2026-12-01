@@ -51,6 +51,20 @@ Future<List<UiTrack>> onlineRecentSongs({
   limit: limit,
 );
 
+Future<void> onlineScrobble({
+  required String baseUrl,
+  String? token,
+  required String source,
+  required String trackId,
+  required int playedSeconds,
+}) => RustLib.instance.api.crateApiOnlineOnlineScrobble(
+  baseUrl: baseUrl,
+  token: token,
+  source: source,
+  trackId: trackId,
+  playedSeconds: playedSeconds,
+);
+
 Future<List<UiTrack>> onlinePersonalFm({
   required String baseUrl,
   String? token,

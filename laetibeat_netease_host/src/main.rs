@@ -127,6 +127,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/album/sublist", get(album_sublist))
         .route("/api/v1/user/profile", get(user_profile))
         .route("/api/v1/user/recent/songs", get(recent_songs))
+        .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
@@ -1565,6 +1566,123 @@ async fn recent_songs(
     })))
 }
 
+#[derive(Debug, Deserialize)]
+struct ScrobbleParams {
+    id: String,
+    time: u32,
+}
+
+async fn user_scrobble(
+    State(state): State<SharedState>,
+    Query(params): Query<ScrobbleParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() || params.time == 0 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌曲 ID 和有效的收听时长为必填项",
+        ));
+    }
+
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let cookie = fs::read_to_string(&state.cookie_path).map_err(|error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("读取网易云登录凭证失败: {error}"),
+        )
+    })?;
+    let mut scrobble_client = (*client).clone();
+    drop(client);
+    scrobble_client.set_cookie(force_osx_cookie(&cookie));
+
+    let options = RequestOption {
+        crypto: CryptoType::Eapi,
+        domain: Some("https://clientlog.music.163.com".to_string()),
+        ..RequestOption::default()
+    };
+
+    let startplay_logs = json!([{
+        "action": "startplay",
+        "json": {
+            "id": id,
+            "type": "song",
+            "mainsite": "1",
+            "mainsiteWeb": "1",
+            "content": format!("id={id}")
+        }
+    }]);
+    let startplay_response = scrobble_client
+        .request(
+            "/api/feedback/weblog",
+            json!({ "logs": startplay_logs.to_string() }),
+            options.clone(),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&startplay_response.body) {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+
+    let play_logs = json!([{
+        "action": "play",
+        "json": {
+            "download": 0,
+            "end": "playend",
+            "id": id,
+            "sourceId": id,
+            "time": params.time,
+            "type": "song",
+            "wifi": 0,
+            "source": "list",
+            "mainsite": "1",
+            "mainsiteWeb": "1",
+            "content": format!("id={id}")
+        }
+    }]);
+    let play_response = scrobble_client
+        .request(
+            "/api/feedback/weblog",
+            json!({ "logs": play_logs.to_string() }),
+            options,
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&play_response.body) {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "submitted": true }
+    })))
+}
+
+fn force_osx_cookie(cookie: &str) -> String {
+    let mut has_os = false;
+    let mut pairs = cookie
+        .split(';')
+        .map(str::trim)
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            if pair
+                .split_once('=')
+                .is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case("os"))
+            {
+                has_os = true;
+                "os=osx".to_string()
+            } else {
+                pair.to_string()
+            }
+        })
+        .collect::<Vec<_>>();
+    if !has_os {
+        pairs.push("os=osx".to_string());
+    }
+    pairs.join("; ")
+}
+
 async fn user_playlists(
     State(state): State<SharedState>,
     Query(params): Query<ListParams>,
@@ -2047,6 +2165,19 @@ fn ncm_error(error: NcmError) -> (StatusCode, Json<Value>) {
     }
 }
 
+fn ncm_failure_message(body: &Value) -> Option<String> {
+    let code = body.get("code")?.as_i64()?;
+    if code == 200 {
+        return None;
+    }
+    Some(
+        body.get("msg")
+            .and_then(Value::as_str)
+            .unwrap_or("网易云未接受听歌记录")
+            .to_string(),
+    )
+}
+
 async fn authorize(
     State(state): State<SharedState>,
     request: axum::extract::Request,
@@ -2265,5 +2396,27 @@ mod tests {
             "/api/v1/user/recent/songs"
         ));
         assert!(should_cache_request(&Method::GET, "/api/v1/music/lyric"));
+    }
+
+    #[test]
+    fn reports_netease_scrobble_errors() {
+        assert_eq!(
+            ncm_failure_message(&json!({"code": 503, "msg": "temporarily unavailable"})).as_deref(),
+            Some("temporarily unavailable")
+        );
+        assert_eq!(ncm_failure_message(&json!({"code": 200})), None);
+        assert_eq!(ncm_failure_message(&json!({"data": "ok"})), None);
+    }
+
+    #[test]
+    fn scrobble_cookie_uses_osx_without_losing_authentication() {
+        assert_eq!(
+            force_osx_cookie("MUSIC_U=music-user; os=android"),
+            "MUSIC_U=music-user; os=osx"
+        );
+        assert_eq!(
+            force_osx_cookie("MUSIC_U=music-user"),
+            "MUSIC_U=music-user; os=osx"
+        );
     }
 }

@@ -106,6 +106,16 @@ GET /api/v1/user/recent/songs?limit=100
 需要登录网易云账号。Host 调用网易云 `/api/play-record/song/list`，并将曲目列表
 归一化到 `data.songs`；该账号私有接口不写入 host 的响应缓存。
 
+### 听歌记录上报
+
+```http
+POST /api/v1/user/scrobble?id=3404293607&time=30
+```
+
+需要登录网易云账号。`time` 为实际收听时长（秒）。曲目结束或切歌时，若收听已达到播放统计阈值，
+且实际播放的是网易云原生全曲（非试听、非 LX 后备），Host 先提交 `startplay`（写入最近播放），
+再提交 `play`（更新听歌统计）。
+
 ### 歌词
 
 ```http
@@ -136,6 +146,7 @@ GET    /api/v1/music/url?source=netease&id=&quality=
 GET    /api/v1/music/lyric?source=netease&id=
 GET    /api/v1/recommend/intelligence?source=netease&id=&pid=&sid=&count=
 GET    /api/v1/user/recent/songs?source=netease&limit=
+POST   /api/v1/user/scrobble?source=netease&id=&time=
 GET    /api/v1/music/qualities
 GET    /api/v1/playlist/detail?source=netease&id=
 GET    /api/v1/album/detail?source=netease&id=

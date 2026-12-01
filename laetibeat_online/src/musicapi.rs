@@ -96,6 +96,27 @@ impl OnlineClient {
             .collect())
     }
 
+    pub fn scrobble(&self, source: &str, track_id: &str, played_seconds: u32) -> Result<()> {
+        if source != "netease" {
+            return Err(OnlineError::Api("听歌记录上报仅支持网易云音源".to_string()));
+        }
+        let track_id = track_id.trim();
+        if track_id.is_empty() || played_seconds == 0 {
+            return Err(OnlineError::Api(
+                "歌曲 ID 和有效的收听时长为必填项".to_string(),
+            ));
+        }
+
+        let _: serde_json::Value = self.http.post_data(
+            "/api/v1/user/scrobble",
+            &[
+                ("id", track_id.to_string()),
+                ("time", played_seconds.to_string()),
+            ],
+        )?;
+        Ok(())
+    }
+
     pub fn personal_fm(
         &self,
         source: &str,
@@ -495,6 +516,57 @@ mod tests {
     fn instance_id_uses_normalized_base_url() {
         let client = OnlineClient::new("http://127.0.0.1:8080/", Some("t")).unwrap();
         assert_eq!(client.instance_id(), "musicapi:http://127.0.0.1:8080");
+    }
+
+    #[test]
+    fn scrobble_rejects_non_netease_sources_and_invalid_events() {
+        let client = OnlineClient::new("http://127.0.0.1:8080", Some("t")).unwrap();
+
+        assert!(client.scrobble("qq", "123", 30).is_err());
+        assert!(client.scrobble("netease", "", 30).is_err());
+        assert!(client.scrobble("netease", "123", 0).is_err());
+    }
+
+    #[test]
+    fn scrobble_posts_the_track_id_and_listened_seconds() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0; 1024];
+            loop {
+                let count = stream.read(&mut chunk).unwrap();
+                if count == 0 {
+                    break;
+                }
+                request.extend_from_slice(&chunk[..count]);
+                if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+            }
+
+            let request = String::from_utf8_lossy(&request);
+            assert!(request.starts_with("POST /api/v1/user/scrobble?"));
+            assert!(request.contains("id=123"));
+            assert!(request.contains("time=30"));
+
+            let body = r#"{"code":200,"msg":"ok","data":{"submitted":true}}"#;
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            )
+            .unwrap();
+        });
+
+        let client = OnlineClient::new(&format!("http://{address}"), None).unwrap();
+        client.scrobble("netease", "123", 30).unwrap();
+        server.join().unwrap();
     }
 
     /// 本地联调 native sidecar：

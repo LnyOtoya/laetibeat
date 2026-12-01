@@ -14,6 +14,7 @@ class PlaySessionEvent {
     required this.durationMs,
     required this.completed,
     required this.skipped,
+    required this.neteaseScrobbleEligible,
     required this.queueSource,
     required this.metadataJson,
   });
@@ -28,6 +29,7 @@ class PlaySessionEvent {
   final int durationMs;
   final bool completed;
   final bool skipped;
+  final bool neteaseScrobbleEligible;
   final String? queueSource;
   final String? metadataJson;
 }
@@ -59,21 +61,42 @@ class PlaybackSessionTracker {
     if (track == null) return;
     final isOpenSubsonic = track.source == 'opensubsonic';
     final isLx = track.source == 'lx';
+    final isNetease = track.source == 'netease';
     _session = _Session(
       track: track,
       source: isLx
           ? 'lx'
           : isOpenSubsonic
           ? 'opensubsonic'
+          : isNetease
+          ? 'netease'
           : 'local',
-      sourceId: isOpenSubsonic || isLx ? track.sourceId : sourceId(),
-      trackId: isOpenSubsonic || isLx
+      sourceId: isOpenSubsonic || isLx || isNetease
+          ? track.sourceId
+          : sourceId(),
+      trackId: isNetease
+          ? _platformTrackId(track)
+          : isOpenSubsonic || isLx
           ? track.id
           : (track.relativePath ?? track.id),
       queueSource: queueSource(),
       startedAt: DateTime.now().millisecondsSinceEpoch,
       durationMs: track.durationSeconds.toInt() * 1000,
+      neteaseScrobbleEligible: false,
     );
+  }
+
+  void setNeteaseScrobbleEligible(bool eligible) {
+    final session = _session;
+    if (session == null || session.source != 'netease') return;
+    session.neteaseScrobbleEligible = eligible;
+  }
+
+  String _platformTrackId(rust.UiTrack track) {
+    final prefix = '${track.source}:';
+    return track.id.startsWith(prefix)
+        ? track.id.substring(prefix.length)
+        : track.id;
   }
 
   void onPlaying(bool playing) {
@@ -128,6 +151,7 @@ class PlaybackSessionTracker {
         durationMs: session.durationMs,
         completed: completed,
         skipped: !completed,
+        neteaseScrobbleEligible: session.neteaseScrobbleEligible,
         queueSource: session.queueSource,
         metadataJson: jsonEncode(<String, Object?>{
           'title': track.title,
@@ -151,6 +175,7 @@ class _Session {
     required this.queueSource,
     required this.startedAt,
     required this.durationMs,
+    required this.neteaseScrobbleEligible,
   });
 
   final rust.UiTrack track;
@@ -160,6 +185,7 @@ class _Session {
   final String queueSource;
   final int startedAt;
   final int durationMs;
+  bool neteaseScrobbleEligible;
 
   int listenedMs = 0;
   int lastPositionMs = 0;
