@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
+import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 
+import 'online_provider.dart';
+import 'online_settings.dart';
 import 'persistence.dart';
 
 /// 收藏的艺人 id 集合（本地持久化）。
@@ -67,3 +71,116 @@ final favoritePlaylistsProvider =
     NotifierProvider<FavoritePlaylistsNotifier, Set<String>>(
       FavoritePlaylistsNotifier.new,
     );
+
+final onlineNeteaseLikedSongIdsProvider = FutureProvider<Set<String>>((
+  ref,
+) async {
+  final baseUrl = ref.watch(onlineBaseUrlProvider);
+  if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+  final token = await ref.watch(onlineTokenProvider.future);
+  final ids = await rust_online.onlineNeteaseLikedSongIds(
+    baseUrl: baseUrl,
+    token: token,
+  );
+  return ids.toSet();
+});
+
+final onlineNeteasePlaylistFavoriteProvider =
+    FutureProvider.family<bool, String>((ref, playlistId) async {
+      final baseUrl = ref.watch(onlineBaseUrlProvider);
+      if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+      final token = await ref.watch(onlineTokenProvider.future);
+      return rust_online.onlineNeteasePlaylistFavoriteStatus(
+        baseUrl: baseUrl,
+        token: token,
+        playlistId: playlistId,
+      );
+    });
+
+final onlineNeteaseAlbumFavoriteProvider = FutureProvider.family<bool, String>((
+  ref,
+  albumId,
+) async {
+  final baseUrl = ref.watch(onlineBaseUrlProvider);
+  if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+  final token = await ref.watch(onlineTokenProvider.future);
+  return rust_online.onlineNeteaseAlbumFavoriteStatus(
+    baseUrl: baseUrl,
+    token: token,
+    albumId: albumId,
+  );
+});
+
+final subsonicStarredSongIdsProvider =
+    FutureProvider.family<Set<String>, String>((ref, sourceId) async {
+      final ids = await rust_subsonic.subsonicStarredSongIds(
+        sourceId: sourceId,
+      );
+      return ids.toSet();
+    });
+
+Future<void> toggleNeteaseSongFavorite(WidgetRef ref, String trackId) async {
+  final idsFuture = ref.read(onlineNeteaseLikedSongIdsProvider.future);
+  final baseUrl = ref.read(onlineBaseUrlProvider);
+  final tokenFuture = ref.read(onlineTokenProvider.future);
+  final ids = await idsFuture;
+  final token = await tokenFuture;
+  await rust_online.onlineSetNeteaseSongLiked(
+    baseUrl: baseUrl,
+    token: token,
+    trackId: trackId,
+    liked: !ids.contains(trackId),
+  );
+  ref.invalidate(onlineNeteaseLikedSongIdsProvider);
+}
+
+Future<void> toggleSubsonicSongFavorite(
+  WidgetRef ref,
+  String sourceId,
+  String trackId,
+) async {
+  final ids = await ref.read(subsonicStarredSongIdsProvider(sourceId).future);
+  await rust_subsonic.subsonicSetSongStarred(
+    sourceId: sourceId,
+    trackId: trackId,
+    starred: !ids.contains(trackId),
+  );
+  ref.invalidate(subsonicStarredSongIdsProvider(sourceId));
+}
+
+Future<void> toggleNeteasePlaylistFavorite(
+  WidgetRef ref,
+  String playlistId,
+) async {
+  final provider = onlineNeteasePlaylistFavoriteProvider(playlistId);
+  final favoriteFuture = ref.read(provider.future);
+  final baseUrl = ref.read(onlineBaseUrlProvider);
+  final tokenFuture = ref.read(onlineTokenProvider.future);
+  final isFavorite = await favoriteFuture;
+  final token = await tokenFuture;
+  await rust_online.onlineSetNeteasePlaylistFavorite(
+    baseUrl: baseUrl,
+    token: token,
+    playlistId: playlistId,
+    collected: !isFavorite,
+  );
+  ref.invalidate(provider);
+  ref.invalidate(onlineCollectedPlaylistsPageProvider);
+}
+
+Future<void> toggleNeteaseAlbumFavorite(WidgetRef ref, String albumId) async {
+  final provider = onlineNeteaseAlbumFavoriteProvider(albumId);
+  final favoriteFuture = ref.read(provider.future);
+  final baseUrl = ref.read(onlineBaseUrlProvider);
+  final tokenFuture = ref.read(onlineTokenProvider.future);
+  final isFavorite = await favoriteFuture;
+  final token = await tokenFuture;
+  await rust_online.onlineSetNeteaseAlbumFavorite(
+    baseUrl: baseUrl,
+    token: token,
+    albumId: albumId,
+    collected: !isFavorite,
+  );
+  ref.invalidate(provider);
+  ref.invalidate(onlineCollectedAlbumsPageProvider);
+}

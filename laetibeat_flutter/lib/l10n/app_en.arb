@@ -390,6 +390,7 @@
   "artistAlbums": "Artist albums",
   "artistDetails": "Artist details",
   "removeFromFavorites": "Remove from favorites",
+  "favoriteUpdateFailed": "Failed to update favorite",
   "yearUnknown": "Year unknown",
   "approxMinutes": "About {minutes} min",
   "@approxMinutes": {

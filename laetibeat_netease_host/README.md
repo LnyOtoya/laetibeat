@@ -116,6 +116,22 @@ POST /api/v1/user/scrobble?id=3404293607&time=30
 且实际播放的是网易云原生全曲（非试听、非 LX 后备），Host 先提交 `startplay`（写入最近播放），
 再提交 `play`（更新听歌统计）。
 
+### 歌曲、歌单与专辑收藏
+
+以下接口需要登录网易云账号。收藏状态由账号数据读取，不写入 host 响应缓存。
+
+```http
+GET  /api/v1/user/liked/songs
+POST /api/v1/user/like?id=3404293607&liked=true
+GET  /api/v1/playlist/status?id=123
+POST /api/v1/playlist/subscribe?id=123&collected=true
+GET  /api/v1/album/status?id=456
+POST /api/v1/album/subscribe?id=456&collected=true
+```
+
+歌曲状态返回 `data.ids`；歌单 / 专辑状态返回 `data.is_favorite`。变更接口的
+`collected` 或 `liked` 为 `false` 时取消收藏。
+
 ### 歌词
 
 ```http
@@ -147,6 +163,12 @@ GET    /api/v1/music/lyric?source=netease&id=
 GET    /api/v1/recommend/intelligence?source=netease&id=&pid=&sid=&count=
 GET    /api/v1/user/recent/songs?source=netease&limit=
 POST   /api/v1/user/scrobble?source=netease&id=&time=
+GET    /api/v1/user/liked/songs
+POST   /api/v1/user/like?id=&liked=
+GET    /api/v1/playlist/status?id=
+POST   /api/v1/playlist/subscribe?id=&collected=
+GET    /api/v1/album/status?id=
+POST   /api/v1/album/subscribe?id=&collected=
 GET    /api/v1/music/qualities
 GET    /api/v1/playlist/detail?source=netease&id=
 GET    /api/v1/album/detail?source=netease&id=

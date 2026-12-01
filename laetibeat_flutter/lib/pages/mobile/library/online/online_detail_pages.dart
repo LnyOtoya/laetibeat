@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
@@ -30,10 +32,11 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
         offset: offset,
       )).future,
     );
-    final favoriteKey = 'netease:${playlist.id}';
-    final isFavorite = ref.watch(
-      favoritePlaylistsProvider.select((ids) => ids.contains(favoriteKey)),
-    );
+    final isNetease = playlist.source == 'netease';
+    final isFavorite = isNetease
+        ? ref.watch(onlineNeteasePlaylistFavoriteProvider(playlist.id)).value ??
+              false
+        : false;
     final description = (playlist.description ?? '').trim();
     return _OnlineTracksScaffold(
       title: playlist.name,
@@ -46,8 +49,14 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
       source: playlist.source,
       loadPage: loadPage,
       isFavorite: isFavorite,
-      onFavorite: () =>
-          ref.read(favoritePlaylistsProvider.notifier).toggle(favoriteKey),
+      onFavorite: isNetease
+          ? () => unawaited(
+              _runFavoriteAction(
+                context,
+                () => toggleNeteasePlaylistFavorite(ref, playlist.id),
+              ),
+            )
+          : null,
       infoText: description.isEmpty ? '来说说创建歌单的理由吧~' : description,
       onInfoTap: () => pushMobileRootPage(
         context,
@@ -93,10 +102,10 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
         ? _formatReleaseDate(meta.publishTime)
         : null;
     final description = meta?.description.trim() ?? '';
-    final favoriteKey = 'netease:${album.id}';
-    final isFavorite = ref.watch(
-      favoriteAlbumsProvider.select((ids) => ids.contains(favoriteKey)),
-    );
+    final isNetease = album.source == 'netease';
+    final isFavorite = isNetease
+        ? ref.watch(onlineNeteaseAlbumFavoriteProvider(album.id)).value ?? false
+        : false;
     return _OnlineTracksScaffold(
       title: album.name,
       subtitle: '',
@@ -106,8 +115,14 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
       artistName: artist,
       releaseDate: releaseDate,
       isFavorite: isFavorite,
-      onFavorite: () =>
-          ref.read(favoriteAlbumsProvider.notifier).toggle(favoriteKey),
+      onFavorite: isNetease
+          ? () => unawaited(
+              _runFavoriteAction(
+                context,
+                () => toggleNeteaseAlbumFavorite(ref, album.id),
+              ),
+            )
+          : null,
       infoTitle: '专辑详情',
       infoText: description.isEmpty ? '查看专辑详情' : description,
       onInfoTap: () => pushMobileRootPage(
@@ -115,6 +130,21 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
         _OnlineAlbumInfoPage(album: album),
         name: MobileRoutes.libraryAlbums,
       ),
+    );
+  }
+}
+
+Future<void> _runFavoriteAction(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+  } catch (error) {
+    if (!context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${l10n.favoriteUpdateFailed}: $error')),
     );
   }
 }

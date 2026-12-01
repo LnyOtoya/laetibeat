@@ -191,6 +191,74 @@ pub fn online_scrobble(
         .map_err(|error| error.to_string())
 }
 
+pub fn online_netease_liked_song_ids(
+    base_url: String,
+    token: Option<String>,
+) -> Result<Vec<String>, String> {
+    let client = client(&base_url, token)?;
+    client
+        .netease_liked_song_ids()
+        .map_err(|error| error.to_string())
+}
+
+pub fn online_set_netease_song_liked(
+    base_url: String,
+    token: Option<String>,
+    track_id: String,
+    liked: bool,
+) -> Result<(), String> {
+    let client = client(&base_url, token)?;
+    client
+        .set_netease_song_liked(&track_id, liked)
+        .map_err(|error| error.to_string())
+}
+
+pub fn online_netease_playlist_favorite_status(
+    base_url: String,
+    token: Option<String>,
+    playlist_id: String,
+) -> Result<bool, String> {
+    let client = client(&base_url, token)?;
+    client
+        .netease_playlist_favorite_status(&playlist_id)
+        .map_err(|error| error.to_string())
+}
+
+pub fn online_set_netease_playlist_favorite(
+    base_url: String,
+    token: Option<String>,
+    playlist_id: String,
+    collected: bool,
+) -> Result<(), String> {
+    let client = client(&base_url, token)?;
+    client
+        .set_netease_playlist_favorite(&playlist_id, collected)
+        .map_err(|error| error.to_string())
+}
+
+pub fn online_netease_album_favorite_status(
+    base_url: String,
+    token: Option<String>,
+    album_id: String,
+) -> Result<bool, String> {
+    let client = client(&base_url, token)?;
+    client
+        .netease_album_favorite_status(&album_id)
+        .map_err(|error| error.to_string())
+}
+
+pub fn online_set_netease_album_favorite(
+    base_url: String,
+    token: Option<String>,
+    album_id: String,
+    collected: bool,
+) -> Result<(), String> {
+    let client = client(&base_url, token)?;
+    client
+        .set_netease_album_favorite(&album_id, collected)
+        .map_err(|error| error.to_string())
+}
+
 pub fn online_personal_fm(
     base_url: String,
     token: Option<String>,
