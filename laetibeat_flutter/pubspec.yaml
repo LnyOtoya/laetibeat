@@ -59,6 +59,7 @@ dependencies:
   audio_service: ^0.18.19
   audio_session: ^0.2.4
   refresh_rate: ^2.0.1
+  flutter_launcher_icons: ^0.14.4
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.3
@@ -138,3 +139,13 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/icons/laetibeat.png"
+
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icons/laetibeat_foreground.png"
+  adaptive_icon_monochrome: "assets/icons/laetibeat_monochrome.png"
+
+  min_sdk_android: 21
