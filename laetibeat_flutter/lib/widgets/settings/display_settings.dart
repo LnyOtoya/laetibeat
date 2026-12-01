@@ -31,10 +31,9 @@ class HighRefreshRateNotifier extends Notifier<bool> {
   }
 }
 
-final highRefreshRateProvider =
-    NotifierProvider<HighRefreshRateNotifier, bool>(
-      HighRefreshRateNotifier.new,
-    );
+final highRefreshRateProvider = NotifierProvider<HighRefreshRateNotifier, bool>(
+  HighRefreshRateNotifier.new,
+);
 
 /// 在 Android 上提交高刷新率偏好；其他平台保持系统默认。
 Future<void> applyHighRefreshRatePreference(bool enabled) async {

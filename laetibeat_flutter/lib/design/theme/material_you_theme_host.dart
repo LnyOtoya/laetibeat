@@ -13,25 +13,25 @@ import 'app_theme.dart';
 import 'material_you_color.dart';
 import 'system_color_source.dart';
 
-/// Provides the app's [M3ETheme] from the OS Material You palette.
+/// Provides the app's [M3ETheme] from system colors or a selected MCU variant.
 ///
-/// Unlike the built-in dynamic-color host, this keeps the full wallpaper
-/// palette (all five tonal palettes) and resolves every M3 color role through
-/// the official `material_color_utilities` dynamic scheme. The seed is only a
-/// fallback for platforms without a dynamic palette.
+/// Following the system uses Android's finalized color roles when available.
+/// Explicit variants are regenerated from the wallpaper-derived palette's
+/// source color and fall back to the brand seed when it is unavailable.
+/// Following the system falls back to the platform accent before the brand.
 class MaterialYouThemeHost extends StatefulWidget {
   const MaterialYouThemeHost({
     super.key,
     required this.child,
     this.density = AppThemeDensity.compact,
-    this.variant = AppColorVariant.tonalSpot,
+    this.paletteStyle = AppColorPaletteStyle.system,
     this.contrastLevel = 0.0,
     this.fallbackSeed = AppColorTokens.brandSeed,
   });
 
   final Widget child;
   final AppThemeDensity density;
-  final AppColorVariant variant;
+  final AppColorPaletteStyle paletteStyle;
   final double contrastLevel;
   final Color fallbackSeed;
 
@@ -66,42 +66,43 @@ class _MaterialYouThemeHostState extends State<MaterialYouThemeHost>
   }
 
   Future<void> _loadDynamicColors() async {
-    // Prefer the finalized Android role resources used by Compose. They avoid
-    // re-deriving accent tones from the five CorePalette palettes.
     final systemRoles = await SystemColorSource.load();
-    if (!mounted) return;
-    if (systemRoles != null) {
-      setState(() => _systemRoles = systemRoles);
-      return;
-    }
-
+    mcu.CorePalette? corePalette;
     try {
       final palette = await DynamicColorPlugin.getCorePalette();
-      if (!mounted) return;
-      if (palette != null) {
-        setState(() => _corePalette = palette);
-        return;
-      }
+      corePalette = palette;
     } catch (_) {
-      // Platform without a core palette (e.g. desktop) falls through.
+      // System-following mode may still use the platform accent.
     }
 
+    Color? accentColor;
     try {
-      final accent = await DynamicColorPlugin.getAccentColor();
-      if (!mounted) return;
-      if (accent != null) {
-        setState(() => _accentColor = accent);
-      }
+      accentColor = await DynamicColorPlugin.getAccentColor();
     } catch (_) {
-      // No system accent either: keep the brand seed fallback.
+      // No system accent: keep the brand seed fallback.
     }
+
+    if (!mounted) return;
+    setState(() {
+      if (systemRoles != null) _systemRoles = systemRoles;
+      if (corePalette != null) _corePalette = corePalette;
+      if (accentColor != null) _accentColor = accentColor;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
 
-    final systemRoles = _systemRoles?.forBrightness(brightness);
+    final systemRoles = widget.paletteStyle == AppColorPaletteStyle.system
+        ? _systemRoles?.forBrightness(brightness)
+        : null;
+    final variant = widget.paletteStyle.variant ?? AppColorVariant.tonalSpot;
+    final fallbackSeed = widget.paletteStyle == AppColorPaletteStyle.system
+        ? _accentColor ??
+              _systemRoles?.forBrightness(brightness)['primary'] ??
+              widget.fallbackSeed
+        : widget.fallbackSeed;
     if (kDebugMode) {
       final source = systemRoles != null && systemRoles.isNotEmpty
           ? 'system'
@@ -121,13 +122,13 @@ class _MaterialYouThemeHostState extends State<MaterialYouThemeHost>
         ? MaterialYouColorScheme.fromCorePalette(
             _corePalette!,
             brightness: brightness,
-            variant: widget.variant,
+            variant: variant,
             contrastLevel: widget.contrastLevel,
           )
         : MaterialYouColorScheme.fromSeed(
-            _accentColor ?? widget.fallbackSeed,
+            fallbackSeed,
             brightness: brightness,
-            variant: widget.variant,
+            variant: variant,
             contrastLevel: widget.contrastLevel,
           );
 

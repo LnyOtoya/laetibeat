@@ -228,6 +228,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appThemeSupporting => '浅色、深色之间切换，或者跟随系统默认';
 
   @override
+  String get colorPaletteGroup => '配色';
+
+  @override
+  String get colorPaletteStyle => '调色板样式';
+
+  @override
+  String get colorPaletteStyleDialogTitle => '调色板样式';
+
+  @override
+  String get colorPaletteSystem => '跟随系统（默认）';
+
+  @override
+  String get colorPaletteTonalSpot => 'Tonal Spot';
+
+  @override
+  String get colorPaletteFidelity => 'Fidelity';
+
+  @override
+  String get colorPaletteContent => 'Content';
+
+  @override
+  String get colorPaletteVibrant => 'Vibrant';
+
+  @override
+  String get colorPaletteExpressive => 'Expressive';
+
+  @override
+  String get colorPaletteNeutral => 'Neutral';
+
+  @override
+  String get colorPaletteMonochrome => 'Monochrome';
+
+  @override
+  String get colorPaletteRainbow => 'Rainbow';
+
+  @override
+  String get colorPaletteFruitSalad => 'Fruit Salad';
+
+  @override
   String get coverShape => '封面形状';
 
   @override

@@ -512,6 +512,84 @@ abstract class AppLocalizations {
   /// **'Switch between light and dark, or follow the system default'**
   String get appThemeSupporting;
 
+  /// No description provided for @colorPaletteGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get colorPaletteGroup;
+
+  /// No description provided for @colorPaletteStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette style'**
+  String get colorPaletteStyle;
+
+  /// No description provided for @colorPaletteStyleDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Palette style'**
+  String get colorPaletteStyleDialogTitle;
+
+  /// No description provided for @colorPaletteSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow system (default)'**
+  String get colorPaletteSystem;
+
+  /// No description provided for @colorPaletteTonalSpot.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonal Spot'**
+  String get colorPaletteTonalSpot;
+
+  /// No description provided for @colorPaletteFidelity.
+  ///
+  /// In en, this message translates to:
+  /// **'Fidelity'**
+  String get colorPaletteFidelity;
+
+  /// No description provided for @colorPaletteContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get colorPaletteContent;
+
+  /// No description provided for @colorPaletteVibrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrant'**
+  String get colorPaletteVibrant;
+
+  /// No description provided for @colorPaletteExpressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressive'**
+  String get colorPaletteExpressive;
+
+  /// No description provided for @colorPaletteNeutral.
+  ///
+  /// In en, this message translates to:
+  /// **'Neutral'**
+  String get colorPaletteNeutral;
+
+  /// No description provided for @colorPaletteMonochrome.
+  ///
+  /// In en, this message translates to:
+  /// **'Monochrome'**
+  String get colorPaletteMonochrome;
+
+  /// No description provided for @colorPaletteRainbow.
+  ///
+  /// In en, this message translates to:
+  /// **'Rainbow'**
+  String get colorPaletteRainbow;
+
+  /// No description provided for @colorPaletteFruitSalad.
+  ///
+  /// In en, this message translates to:
+  /// **'Fruit Salad'**
+  String get colorPaletteFruitSalad;
+
   /// No description provided for @coverShape.
   ///
   /// In en, this message translates to:

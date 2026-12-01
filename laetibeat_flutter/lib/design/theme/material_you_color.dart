@@ -22,6 +22,41 @@ enum AppColorVariant {
   fruitSalad,
 }
 
+/// User-facing palette choice. [system] preserves the OS-provided scheme;
+/// the other values derive a Material palette from the wallpaper color.
+enum AppColorPaletteStyle {
+  system,
+  tonalSpot,
+  fidelity,
+  content,
+  vibrant,
+  expressive,
+  neutral,
+  monochrome,
+  rainbow,
+  fruitSalad;
+
+  AppColorVariant? get variant => switch (this) {
+    AppColorPaletteStyle.system => null,
+    AppColorPaletteStyle.tonalSpot => AppColorVariant.tonalSpot,
+    AppColorPaletteStyle.fidelity => AppColorVariant.fidelity,
+    AppColorPaletteStyle.content => AppColorVariant.content,
+    AppColorPaletteStyle.vibrant => AppColorVariant.vibrant,
+    AppColorPaletteStyle.expressive => AppColorVariant.expressive,
+    AppColorPaletteStyle.neutral => AppColorVariant.neutral,
+    AppColorPaletteStyle.monochrome => AppColorVariant.monochrome,
+    AppColorPaletteStyle.rainbow => AppColorVariant.rainbow,
+    AppColorPaletteStyle.fruitSalad => AppColorVariant.fruitSalad,
+  };
+
+  static AppColorPaletteStyle fromName(String? value) {
+    for (final style in values) {
+      if (style.name == value) return style;
+    }
+    return AppColorPaletteStyle.system;
+  }
+}
+
 /// Builds a complete [M3EColorScheme] from the official Material Color
 /// Utilities (MCU) dynamic schemes.
 ///
@@ -44,28 +79,22 @@ abstract final class MaterialYouColorScheme {
     return _toExpressive(scheme);
   }
 
-  /// Builds a scheme from the OS-provided core palette without re-seeding.
+  /// Builds a variant-specific scheme from the wallpaper-derived core palette.
   ///
-  /// This preserves the wallpaper's actual tonal palettes instead of
-  /// discarding everything except `primary` and generating a new seed scheme.
+  /// The palette's primary key color retains the wallpaper's source hue and
+  /// chroma; the selected variant then generates its own tonal palettes.
   static M3EColorScheme fromCorePalette(
     mcu.CorePalette palette, {
     Brightness brightness = Brightness.light,
     AppColorVariant variant = AppColorVariant.tonalSpot,
     double contrastLevel = 0.0,
   }) {
-    final scheme = mcu.DynamicScheme(
-      sourceColorHct: palette.primary.keyColor,
-      variant: _variantOf(variant),
-      isDark: brightness == Brightness.dark,
-      contrastLevel: contrastLevel.clamp(-1.0, 1.0),
-      primaryPalette: palette.primary,
-      secondaryPalette: palette.secondary,
-      tertiaryPalette: palette.tertiary,
-      neutralPalette: palette.neutral,
-      neutralVariantPalette: palette.neutralVariant,
+    return fromSeed(
+      Color(palette.primary.keyColor.toInt()),
+      brightness: brightness,
+      variant: variant,
+      contrastLevel: contrastLevel,
     );
-    return _toExpressive(scheme);
   }
 
   /// Builds the expressive scheme from final Android system roles.
@@ -233,20 +262,6 @@ abstract final class MaterialYouColorScheme {
     );
 
     return M3EColorScheme.fromColorScheme(resolved).harmonized();
-  }
-
-  static mcu.Variant _variantOf(AppColorVariant variant) {
-    return switch (variant) {
-      AppColorVariant.tonalSpot => mcu.Variant.tonalSpot,
-      AppColorVariant.fidelity => mcu.Variant.fidelity,
-      AppColorVariant.content => mcu.Variant.content,
-      AppColorVariant.vibrant => mcu.Variant.vibrant,
-      AppColorVariant.expressive => mcu.Variant.expressive,
-      AppColorVariant.neutral => mcu.Variant.neutral,
-      AppColorVariant.monochrome => mcu.Variant.monochrome,
-      AppColorVariant.rainbow => mcu.Variant.rainbow,
-      AppColorVariant.fruitSalad => mcu.Variant.fruitSalad,
-    };
   }
 }
 

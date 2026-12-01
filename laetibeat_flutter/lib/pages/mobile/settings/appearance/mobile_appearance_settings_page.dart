@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_locale.dart';
 import '../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../widgets/settings/color_palette_settings.dart';
 import '../../../../widgets/settings/settings_provider.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../mobile_settings_section.dart';
@@ -64,6 +65,18 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
         .select(AppLanguage.values[index]);
   }
 
+  Future<void> _pickColorPaletteStyle(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final style = await showColorPaletteStylePicker(
+      context,
+      initial: ref.read(colorPaletteStyleProvider),
+    );
+    if (!context.mounted || style == null) return;
+    await ref.read(colorPaletteStyleProvider.notifier).setStyle(style);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
@@ -71,6 +84,7 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
     final highRefreshRate = ref.watch(highRefreshRateProvider);
     final themeMode = ref.watch(appThemeModeProvider);
     final appLanguage = ref.watch(appLanguageProvider);
+    final colorPaletteStyle = ref.watch(colorPaletteStyleProvider);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -119,6 +133,22 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 24),
+            MobileSettingsSection(
+              title: l10n.colorPaletteGroup,
+              onTap: (_) => _pickColorPaletteStyle(context, ref),
+              children: [
+                MobileSettingsRow(
+                  title: l10n.colorPaletteStyle,
+                  supportingText: colorPaletteStyleLabel(
+                    colorPaletteStyle,
+                    l10n,
+                  ),
+                  leading: const Icon(M3EIcons.palette),
+                  trailing: const Icon(M3EIcons.chevron_right),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
             MobileSettingsSection(

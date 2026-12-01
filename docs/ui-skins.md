@@ -90,6 +90,18 @@ ui.skin = expressive
 - 把原 `LaetibeatApp` 的 MaterialApp/主题宿主/移动桌面 Shell 原样迁入 `ExpressiveSkin`
 - 默认只有 Expressive，视觉与行为不变
 
+### Material You 调色板样式
+
+配色样式与皮肤是两个独立维度。当前 Expressive 皮肤在移动端和桌面端的外观设置中提供以下选项：
+
+- 跟随系统（默认）
+- Tonal Spot、Fidelity、Content、Vibrant、Expressive、Neutral、Monochrome、Rainbow、Fruit Salad
+
+样式保存在 `appearance.color_palette_style`；缺失或未知值回退到“跟随系统”。切换样式会即时更新主题，不改变当前皮肤。
+
+- **跟随系统**：Android 优先使用系统最终颜色角色；不可用时依次使用壁纸派生色板生成 Tonal Spot、系统 accent 色和品牌色。
+- **显式选择样式**：从壁纸派生色板的主色生成所选 MCU 配色方案；取不到壁纸色板时使用品牌色。
+
 未完成：
 
 - 跨皮肤 typed route / navigation contract 的类型化与深链扩展

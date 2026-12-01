@@ -12,6 +12,7 @@ import '../../pages/desktop/desktop_app.dart';
 import '../../pages/mobile/mobile_app.dart';
 import '../../pages/mobile/mobile_navigation.dart';
 import '../../widgets/player/player_error_listener.dart';
+import '../../widgets/settings/color_palette_settings.dart';
 import '../../widgets/settings/settings_provider.dart';
 
 /// 当前默认主题：Material 3 Expressive。
@@ -29,6 +30,7 @@ class ExpressiveSkin implements AppSkin {
     final formFactor = ref.watch(appFormFactorProvider);
     final themeMode = ref.watch(appThemeModeProvider);
     final language = ref.watch(appLanguageProvider);
+    final paletteStyle = ref.watch(colorPaletteStyleProvider);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -77,6 +79,7 @@ class ExpressiveSkin implements AppSkin {
         // Resolve the Material You palette once and project it onto both the
         // expressive theme and material_ui's Theme for the whole navigator.
         return MaterialYouThemeHost(
+          paletteStyle: paletteStyle,
           density: formFactor == AppFormFactor.desktop
               ? AppThemeDensity.regular
               : AppThemeDensity.compact,

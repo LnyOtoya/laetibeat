@@ -234,6 +234,45 @@ class AppLocalizationsEn extends AppLocalizations {
       'Switch between light and dark, or follow the system default';
 
   @override
+  String get colorPaletteGroup => 'Color';
+
+  @override
+  String get colorPaletteStyle => 'Palette style';
+
+  @override
+  String get colorPaletteStyleDialogTitle => 'Palette style';
+
+  @override
+  String get colorPaletteSystem => 'Follow system (default)';
+
+  @override
+  String get colorPaletteTonalSpot => 'Tonal Spot';
+
+  @override
+  String get colorPaletteFidelity => 'Fidelity';
+
+  @override
+  String get colorPaletteContent => 'Content';
+
+  @override
+  String get colorPaletteVibrant => 'Vibrant';
+
+  @override
+  String get colorPaletteExpressive => 'Expressive';
+
+  @override
+  String get colorPaletteNeutral => 'Neutral';
+
+  @override
+  String get colorPaletteMonochrome => 'Monochrome';
+
+  @override
+  String get colorPaletteRainbow => 'Rainbow';
+
+  @override
+  String get colorPaletteFruitSalad => 'Fruit Salad';
+
+  @override
   String get coverShape => 'Cover shape';
 
   @override
