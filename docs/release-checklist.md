@@ -1,6 +1,6 @@
 # Release Checklist
 
-> 当前目标版本：`1.3.0`（2026-12-01）
+> 当前目标版本：`1.4.0`（2026-12-01）
 > native 分支发布前需要重新确认版本号、host 二进制、许可证与模式切换验收。
 > 版本策略：tag `vMAJOR.MINOR.PATCH`；`pubspec` 使用 `X.Y.Z+VERSION_CODE`。
 > `versionCode = MAJOR * 1000000 + MINOR * 1000 + PATCH`。

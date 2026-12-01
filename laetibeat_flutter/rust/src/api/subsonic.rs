@@ -203,6 +203,20 @@ pub fn subsonic_scrobble(
     remote::scrobble(&source_id, &track_id, time_ms, submission)
 }
 
+/// 获取当前 Subsonic 用户已收藏的歌曲 ID。
+pub fn subsonic_starred_song_ids(source_id: String) -> Result<Vec<String>, String> {
+    remote::starred_song_ids(&source_id)
+}
+
+/// 收藏或取消收藏 Subsonic 歌曲。
+pub fn subsonic_set_song_starred(
+    source_id: String,
+    track_id: String,
+    starred: bool,
+) -> Result<(), String> {
+    remote::set_song_starred(&source_id, &track_id, starred)
+}
+
 /// 拉取远端封面字节
 pub fn subsonic_get_cover_art(
     source_id: String,

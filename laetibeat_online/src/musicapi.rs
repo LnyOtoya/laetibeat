@@ -17,6 +17,18 @@ struct HealthResponse {
     status: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct FavoriteIdsData {
+    #[serde(default)]
+    ids: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FavoriteStatusData {
+    #[serde(default)]
+    is_favorite: bool,
+}
+
 pub struct OnlineClient {
     http: HttpClient,
     instance_id: String,
@@ -112,6 +124,68 @@ impl OnlineClient {
             &[
                 ("id", track_id.to_string()),
                 ("time", played_seconds.to_string()),
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn netease_liked_song_ids(&self) -> Result<Vec<String>> {
+        let data: FavoriteIdsData = self.http.get_data("/api/v1/user/liked/songs", &[])?;
+        Ok(data.ids)
+    }
+
+    pub fn set_netease_song_liked(&self, track_id: &str, liked: bool) -> Result<()> {
+        let track_id = track_id.trim();
+        if track_id.is_empty() {
+            return Err(OnlineError::Api("歌曲 ID 不能为空".to_string()));
+        }
+        let _: serde_json::Value = self.http.post_data(
+            "/api/v1/user/like",
+            &[("id", track_id.to_string()), ("liked", liked.to_string())],
+        )?;
+        Ok(())
+    }
+
+    pub fn netease_playlist_favorite_status(&self, playlist_id: &str) -> Result<bool> {
+        let data: FavoriteStatusData = self.http.get_data(
+            "/api/v1/playlist/status",
+            &[("id", playlist_id.to_string())],
+        )?;
+        Ok(data.is_favorite)
+    }
+
+    pub fn set_netease_playlist_favorite(&self, playlist_id: &str, collected: bool) -> Result<()> {
+        let playlist_id = playlist_id.trim();
+        if playlist_id.is_empty() {
+            return Err(OnlineError::Api("歌单 ID 不能为空".to_string()));
+        }
+        let _: serde_json::Value = self.http.post_data(
+            "/api/v1/playlist/subscribe",
+            &[
+                ("id", playlist_id.to_string()),
+                ("collected", collected.to_string()),
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn netease_album_favorite_status(&self, album_id: &str) -> Result<bool> {
+        let data: FavoriteStatusData = self
+            .http
+            .get_data("/api/v1/album/status", &[("id", album_id.to_string())])?;
+        Ok(data.is_favorite)
+    }
+
+    pub fn set_netease_album_favorite(&self, album_id: &str, collected: bool) -> Result<()> {
+        let album_id = album_id.trim();
+        if album_id.is_empty() {
+            return Err(OnlineError::Api("专辑 ID 不能为空".to_string()));
+        }
+        let _: serde_json::Value = self.http.post_data(
+            "/api/v1/album/subscribe",
+            &[
+                ("id", album_id.to_string()),
+                ("collected", collected.to_string()),
             ],
         )?;
         Ok(())
@@ -571,6 +645,72 @@ mod tests {
         let client = OnlineClient::new(&format!("http://{address}"), None).unwrap();
         client.scrobble("netease", "123", 30).unwrap();
         server.join().unwrap();
+    }
+
+    #[test]
+    fn favorite_requests_use_account_endpoints_and_desired_state() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let expected = [
+                ("GET", "/api/v1/user/liked/songs ", ""),
+                ("POST", "/api/v1/user/like?", "liked=false"),
+                ("GET", "/api/v1/playlist/status?", "id=playlist"),
+                ("POST", "/api/v1/playlist/subscribe?", "collected=true"),
+                ("GET", "/api/v1/album/status?", "id=album"),
+                ("POST", "/api/v1/album/subscribe?", "collected=false"),
+            ];
+            for (method, path, query) in expected {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = Vec::new();
+                let mut chunk = [0; 1024];
+                loop {
+                    let count = stream.read(&mut chunk).unwrap();
+                    if count == 0 {
+                        break;
+                    }
+                    request.extend_from_slice(&chunk[..count]);
+                    if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                        break;
+                    }
+                }
+
+                let request = String::from_utf8_lossy(&request);
+                assert!(request.starts_with(&format!("{method} {path}")));
+                assert!(request.contains(query));
+
+                let body = r#"{"code":200,"msg":"ok","data":{"ids":["1"],"is_favorite":true}}"#;
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                )
+                .unwrap();
+            }
+        });
+
+        let client = OnlineClient::new(&format!("http://{address}"), None).unwrap();
+        assert_eq!(client.netease_liked_song_ids().unwrap(), vec!["1"]);
+        client.set_netease_song_liked("123", false).unwrap();
+        assert!(client.netease_playlist_favorite_status("playlist").unwrap());
+        client
+            .set_netease_playlist_favorite("playlist", true)
+            .unwrap();
+        assert!(client.netease_album_favorite_status("album").unwrap());
+        client.set_netease_album_favorite("album", false).unwrap();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn favorite_mutations_reject_empty_ids() {
+        let client = OnlineClient::new("http://127.0.0.1:8080", None).unwrap();
+        assert!(client.set_netease_song_liked(" ", true).is_err());
+        assert!(client.set_netease_playlist_favorite("", true).is_err());
+        assert!(client.set_netease_album_favorite("", true).is_err());
     }
 
     /// 本地联调 native sidecar：

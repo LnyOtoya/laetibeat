@@ -242,6 +242,32 @@ pub fn scrobble(
         .map_err(map_err)
 }
 
+/// 获取当前账号已收藏的歌曲 ID。
+pub fn starred_song_ids(source_id: &str) -> Result<Vec<String>, String> {
+    let client = client(source_id)?;
+    let starred = runtime()?
+        .block_on(client.get_starred2(None))
+        .map_err(map_err)?;
+    Ok(starred.song.into_iter().map(|song| song.id).collect())
+}
+
+/// 收藏或取消收藏一首歌曲。
+pub fn set_song_starred(source_id: &str, track_id: &str, starred: bool) -> Result<(), String> {
+    let track_id = track_id.trim();
+    if track_id.is_empty() {
+        return Err("歌曲 ID 不能为空".to_string());
+    }
+
+    let client = client(source_id)?;
+    let ids = [track_id];
+    let result = if starred {
+        runtime()?.block_on(client.star(&ids, &[], &[]))
+    } else {
+        runtime()?.block_on(client.unstar(&ids, &[], &[]))
+    };
+    result.map_err(map_err)
+}
+
 /// 拉取封面字节。size 为服务端建议的最大边长。
 pub fn get_cover_art(
     source_id: &str,

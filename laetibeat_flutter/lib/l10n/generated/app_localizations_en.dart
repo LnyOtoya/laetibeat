@@ -980,6 +980,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeFromFavorites => 'Remove from favorites';
 
   @override
+  String get favoriteUpdateFailed => 'Failed to update favorite';
+
+  @override
   String get yearUnknown => 'Year unknown';
 
   @override

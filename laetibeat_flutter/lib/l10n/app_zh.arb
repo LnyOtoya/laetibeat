@@ -390,6 +390,7 @@
   "artistAlbums": "歌手专辑",
   "artistDetails": "艺人详情",
   "removeFromFavorites": "取消喜欢",
+  "favoriteUpdateFailed": "更新收藏状态失败",
   "yearUnknown": "年份未知",
   "approxMinutes": "大约 {minutes} 分钟",
   "@approxMinutes": {

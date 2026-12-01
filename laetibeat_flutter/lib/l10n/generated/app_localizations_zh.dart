@@ -953,6 +953,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get removeFromFavorites => '取消喜欢';
 
   @override
+  String get favoriteUpdateFailed => '更新收藏状态失败';
+
+  @override
   String get yearUnknown => '年份未知';
 
   @override

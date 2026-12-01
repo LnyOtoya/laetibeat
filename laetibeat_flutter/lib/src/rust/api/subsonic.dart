@@ -88,6 +88,23 @@ Future<void> subsonicScrobble({
   submission: submission,
 );
 
+/// 获取当前 Subsonic 用户已收藏的歌曲 ID。
+Future<List<String>> subsonicStarredSongIds({required String sourceId}) =>
+    RustLib.instance.api.crateApiSubsonicSubsonicStarredSongIds(
+      sourceId: sourceId,
+    );
+
+/// 收藏或取消收藏 Subsonic 歌曲。
+Future<void> subsonicSetSongStarred({
+  required String sourceId,
+  required String trackId,
+  required bool starred,
+}) => RustLib.instance.api.crateApiSubsonicSubsonicSetSongStarred(
+  sourceId: sourceId,
+  trackId: trackId,
+  starred: starred,
+);
+
 /// 拉取远端封面字节
 Future<Uint8List> subsonicGetCoverArt({
   required String sourceId,

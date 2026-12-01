@@ -1940,6 +1940,12 @@ abstract class AppLocalizations {
   /// **'Remove from favorites'**
   String get removeFromFavorites;
 
+  /// No description provided for @favoriteUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to update favorite'**
+  String get favoriteUpdateFailed;
+
   /// No description provided for @yearUnknown.
   ///
   /// In en, this message translates to:

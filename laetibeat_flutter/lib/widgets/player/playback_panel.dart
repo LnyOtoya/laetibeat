@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import '../../l10n/generated/app_localizations.dart';
 import '../../animations.dart';
 import '../settings/cover_shape_settings.dart';
+import '../settings/favorites_provider.dart';
 import '../settings/music_library_provider.dart';
 import 'cover_provider.dart';
 import 'player_provider.dart';
@@ -60,6 +62,8 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
   /// 是否显示播放队列浮层。浮层只覆盖播放面板自身,不弹到窗口底部。
   bool _showQueue = false;
 
+  bool _favoriteBusy = false;
+
   /// 拖动进度条时的临时值(0..1)。拖动期间只更新本地显示,
   /// 松手后才向引擎 seek,避免远端流被连续 seek 打断。
   double? _dragValue;
@@ -79,6 +83,21 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     if (track == null) {
       return _emptyState(context, ref, baseTheme, baseTheme.colorScheme);
     }
+
+    final favoriteIdsAsync = switch (track.source) {
+      'netease' => ref.watch(onlineNeteaseLikedSongIdsProvider),
+      'opensubsonic' => ref.watch(
+        subsonicStarredSongIdsProvider(track.sourceId),
+      ),
+      _ => null,
+    };
+    final isFavorite =
+        favoriteIdsAsync?.when(
+          data: (ids) => ids.contains(_favoriteTrackId(track)),
+          loading: () => false,
+          error: (error, stackTrace) => false,
+        ) ??
+        false;
 
     // 播放页封面取色:仅本页用封面主色派生 ColorScheme 覆盖全局配色,
     // 其余页面保持原有壁纸/主题取色不变。无封面时保持默认配色。
@@ -159,7 +178,9 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                               ? theme.spacing.lg
                               : theme.spacing.xxl,
                         ),
-                        _controlWidth(_infoRow(context, theme, track, bytes)),
+                        _controlWidth(
+                          _infoRow(context, theme, track, bytes, isFavorite),
+                        ),
                         SizedBox(
                           height: compact
                               ? theme.spacing.lg
@@ -206,7 +227,9 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                       SizedBox(
                         height: compact ? theme.spacing.lg : theme.spacing.xxl,
                       ),
-                      _controlWidth(_infoRow(context, theme, track, bytes)),
+                      _controlWidth(
+                        _infoRow(context, theme, track, bytes, isFavorite),
+                      ),
                       SizedBox(
                         height: compact ? theme.spacing.lg : theme.spacing.xxl,
                       ),
@@ -435,6 +458,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     M3EThemeData theme,
     rust.UiTrack? track,
     Uint8List? bytes,
+    bool isFavorite,
   ) {
     final l10n = AppLocalizations.of(context);
     final showCover = _showLyrics;
@@ -517,7 +541,14 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
           // 仅用点击回调做瞬时命令(全屏/歌词),不会恒亮
           onSelectedIndexChanged: (idx) {
             if (idx == 0) {
-              if (_showLyrics) {
+              if (!_showLyrics &&
+                  track != null &&
+                  (track.source == 'netease' ||
+                      track.source == 'opensubsonic')) {
+                if (!_favoriteBusy) {
+                  unawaited(_toggleTrackFavorite(context, track));
+                }
+              } else if (_showLyrics) {
                 // 歌词页:全屏按钮 = 歌词沉浸模式开关(不进入全屏页)
                 setState(() => _lyricsImmersive = !_lyricsImmersive);
               } else if (widget.fullscreen) {
@@ -540,14 +571,44 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
           actions: [
             M3EButtonGroupAction(
               icon: Icon(
-                widget.fullscreen && !_showLyrics
+                !_showLyrics &&
+                        track != null &&
+                        (track.source == 'netease' ||
+                            track.source == 'opensubsonic')
+                    ? (isFavorite ? Icons.favorite : Icons.favorite_border)
+                    : widget.fullscreen && !_showLyrics
                     ? Icons.fullscreen_exit
                     : Icons.fullscreen,
+                color:
+                    !_showLyrics &&
+                        track != null &&
+                        (track.source == 'netease' ||
+                            track.source == 'opensubsonic')
+                    ? (isFavorite
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurfaceVariant)
+                    : null,
               ),
-              semanticLabel: widget.fullscreen && !_showLyrics
+              semanticLabel:
+                  !_showLyrics &&
+                      track != null &&
+                      (track.source == 'netease' ||
+                          track.source == 'opensubsonic')
+                  ? (isFavorite
+                        ? l10n.removeFromFavorites
+                        : l10n.addToFavorites)
+                  : widget.fullscreen && !_showLyrics
                   ? l10n.exitFullScreen
                   : l10n.fullScreen,
-              tooltip: widget.fullscreen && !_showLyrics
+              tooltip:
+                  !_showLyrics &&
+                      track != null &&
+                      (track.source == 'netease' ||
+                          track.source == 'opensubsonic')
+                  ? (isFavorite
+                        ? l10n.removeFromFavorites
+                        : l10n.addToFavorites)
+                  : widget.fullscreen && !_showLyrics
                   ? l10n.exitFullScreen
                   : l10n.fullScreen,
             ),
@@ -560,6 +621,40 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
         ),
       ],
     );
+  }
+
+  String _favoriteTrackId(rust.UiTrack track) {
+    const neteasePrefix = 'netease:';
+    if (track.source == 'netease' && track.id.startsWith(neteasePrefix)) {
+      return track.id.substring(neteasePrefix.length);
+    }
+    return track.id;
+  }
+
+  Future<void> _toggleTrackFavorite(
+    BuildContext context,
+    rust.UiTrack track,
+  ) async {
+    setState(() => _favoriteBusy = true);
+    try {
+      if (track.source == 'netease') {
+        await toggleNeteaseSongFavorite(ref, _favoriteTrackId(track));
+      } else {
+        await toggleSubsonicSongFavorite(
+          ref,
+          track.sourceId,
+          _favoriteTrackId(track),
+        );
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${l10n.favoriteUpdateFailed}: $error')),
+      );
+    } finally {
+      if (context.mounted) setState(() => _favoriteBusy = false);
+    }
   }
 
   //封面:自控圆角(比M3EShapeContainer.square默认radius更小)。

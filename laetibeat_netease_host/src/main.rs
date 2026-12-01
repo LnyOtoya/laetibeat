@@ -125,10 +125,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/album/detail", get(album_detail))
         .route("/api/v1/album/meta", get(album_meta))
         .route("/api/v1/album/sublist", get(album_sublist))
+        .route("/api/v1/album/status", get(album_favorite_status))
+        .route("/api/v1/album/subscribe", post(set_album_favorite))
         .route("/api/v1/user/profile", get(user_profile))
+        .route("/api/v1/user/liked/songs", get(liked_song_ids))
+        .route("/api/v1/user/like", post(set_song_liked))
         .route("/api/v1/user/recent/songs", get(recent_songs))
         .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
+        .route("/api/v1/playlist/status", get(playlist_favorite_status))
+        .route("/api/v1/playlist/subscribe", post(set_playlist_favorite))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
         .route("/api/v1/ranking/toplists", get(top_lists))
@@ -258,7 +264,11 @@ fn should_cache_request(method: &Method, path: &str) -> bool {
         && path.starts_with("/api/v1/")
         && path != "/api/v1/image"
         && path != "/api/v1/music/url"
-        && path != "/api/v1/user/recent/songs"
+        && !path.starts_with("/api/v1/user/")
+        && path != "/api/v1/playlist/user"
+        && path != "/api/v1/playlist/status"
+        && path != "/api/v1/album/sublist"
+        && path != "/api/v1/album/status"
         && !path.starts_with("/api/v1/login/")
         && !path.starts_with("/api/v1/system/")
 }
@@ -1064,6 +1074,183 @@ struct ListParams {
     kind: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct FavoriteParams {
+    id: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct SongLikeParams {
+    id: String,
+    liked: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct CollectionParams {
+    id: String,
+    collected: bool,
+}
+
+async fn liked_song_ids(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    let uid = require_login(&client).await?;
+    let uid = uid.to_string();
+    let response = client
+        .likelist(&NcmQuery::new().param("uid", &uid))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取网易云喜欢歌曲失败")
+    {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let ids = extract_liked_song_ids(&response.body);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "ids": ids }
+    })))
+}
+
+async fn set_song_liked(
+    State(state): State<SharedState>,
+    Query(params): Query<SongLikeParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌曲 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .like(
+            &NcmQuery::new()
+                .param("id", id)
+                .param("like", if params.liked { "true" } else { "false" }),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受喜欢操作") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "liked": params.liked }
+    })))
+}
+
+async fn playlist_favorite_status(
+    State(state): State<SharedState>,
+    Query(params): Query<FavoriteParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    let uid = require_login(&client).await?.to_string();
+    let response = client
+        .user_playlist(
+            &NcmQuery::new()
+                .param("uid", &uid)
+                .param("limit", "500")
+                .param("offset", "0"),
+        )
+        .await
+        .map_err(ncm_error)?;
+    let is_collected = playlist_is_collected(&response.body, id);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "is_favorite": is_collected }
+    })))
+}
+
+async fn set_playlist_favorite(
+    State(state): State<SharedState>,
+    Query(params): Query<CollectionParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .playlist_subscribe(
+            &NcmQuery::new()
+                .param("id", id)
+                .param("t", if params.collected { "1" } else { "2" }),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受歌单收藏操作")
+    {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "collected": params.collected }
+    })))
+}
+
+async fn album_favorite_status(
+    State(state): State<SharedState>,
+    Query(params): Query<FavoriteParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "专辑 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .album_detail_dynamic(&NcmQuery::new().param("id", id))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取网易云专辑状态失败")
+    {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let is_collected = album_subscription_status(&response.body)
+        .ok_or_else(|| api_error(StatusCode::BAD_GATEWAY, "网易云专辑状态响应缺少 isSub 字段"))?;
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "is_favorite": is_collected }
+    })))
+}
+
+async fn set_album_favorite(
+    State(state): State<SharedState>,
+    Query(params): Query<CollectionParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "专辑 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .album_sub(
+            &NcmQuery::new()
+                .param("id", id)
+                .param("t", if params.collected { "1" } else { "0" }),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受专辑收藏操作")
+    {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "collected": params.collected }
+    })))
+}
+
 async fn playlist_detail(
     State(state): State<SharedState>,
     Query(params): Query<ListParams>,
@@ -1626,7 +1813,8 @@ async fn user_scrobble(
         )
         .await
         .map_err(ncm_error)?;
-    if let Some(message) = ncm_failure_message(&startplay_response.body) {
+    if let Some(message) = ncm_failure_message(&startplay_response.body, "网易云未接受听歌记录")
+    {
         return Err(api_error(StatusCode::BAD_GATEWAY, message));
     }
 
@@ -1654,7 +1842,8 @@ async fn user_scrobble(
         )
         .await
         .map_err(ncm_error)?;
-    if let Some(message) = ncm_failure_message(&play_response.body) {
+    if let Some(message) = ncm_failure_message(&play_response.body, "网易云未接受听歌记录")
+    {
         return Err(api_error(StatusCode::BAD_GATEWAY, message));
     }
 
@@ -2171,7 +2360,7 @@ fn ncm_error(error: NcmError) -> (StatusCode, Json<Value>) {
     }
 }
 
-fn ncm_failure_message(body: &Value) -> Option<String> {
+fn ncm_failure_message(body: &Value, fallback: &str) -> Option<String> {
     let code = body.get("code")?.as_i64()?;
     if code == 200 {
         return None;
@@ -2179,9 +2368,43 @@ fn ncm_failure_message(body: &Value) -> Option<String> {
     Some(
         body.get("msg")
             .and_then(Value::as_str)
-            .unwrap_or("网易云未接受听歌记录")
+            .unwrap_or(fallback)
             .to_string(),
     )
+}
+
+fn value_as_id(value: Value) -> Option<String> {
+    value
+        .as_str()
+        .map(str::to_string)
+        .or_else(|| value.as_i64().map(|id| id.to_string()))
+}
+
+fn extract_liked_song_ids(body: &Value) -> Vec<String> {
+    let ids = array_at(body, "/ids");
+    let ids = if ids.is_empty() {
+        array_at(body, "/data/ids")
+    } else {
+        ids
+    };
+    ids.into_iter().filter_map(value_as_id).collect()
+}
+
+fn playlist_is_collected(body: &Value, id: &str) -> bool {
+    array_at(body, "/playlist").iter().any(|item| {
+        first_string(item, &["id"]) == id
+            && item
+                .get("subscribed")
+                .and_then(Value::as_bool)
+                .unwrap_or_else(|| first_i64(item, &["subscribed"]).unwrap_or(0) != 0)
+    })
+}
+
+fn album_subscription_status(body: &Value) -> Option<bool> {
+    let data = body.get("data").unwrap_or(body);
+    data.get("isSub")
+        .and_then(Value::as_bool)
+        .or_else(|| first_i64(data, &["isSub"]).map(|value| value != 0))
 }
 
 async fn authorize(
@@ -2401,17 +2624,62 @@ mod tests {
             &Method::GET,
             "/api/v1/user/recent/songs"
         ));
+        assert!(!should_cache_request(
+            &Method::GET,
+            "/api/v1/user/liked/songs"
+        ));
+        assert!(!should_cache_request(
+            &Method::GET,
+            "/api/v1/playlist/status"
+        ));
+        assert!(!should_cache_request(&Method::GET, "/api/v1/album/sublist"));
         assert!(should_cache_request(&Method::GET, "/api/v1/music/lyric"));
     }
 
     #[test]
-    fn reports_netease_scrobble_errors() {
+    fn maps_account_favorite_status_responses() {
         assert_eq!(
-            ncm_failure_message(&json!({"code": 503, "msg": "temporarily unavailable"})).as_deref(),
+            extract_liked_song_ids(&json!({"ids": [1, "2", null]})),
+            vec!["1".to_string(), "2".to_string()]
+        );
+        assert_eq!(
+            extract_liked_song_ids(&json!({"data": {"ids": [3]}})),
+            vec!["3".to_string()]
+        );
+        assert!(playlist_is_collected(
+            &json!({"playlist": [{"id": 123, "subscribed": true}]}),
+            "123"
+        ));
+        assert!(!playlist_is_collected(
+            &json!({"playlist": [{"id": 123, "subscribed": false}]}),
+            "123"
+        ));
+        assert_eq!(
+            album_subscription_status(&json!({"isSub": true})),
+            Some(true)
+        );
+        assert_eq!(
+            album_subscription_status(&json!({"data": {"isSub": 0}})),
+            Some(false)
+        );
+        assert_eq!(album_subscription_status(&json!({})), None);
+    }
+
+    #[test]
+    fn reports_netease_api_errors() {
+        assert_eq!(
+            ncm_failure_message(
+                &json!({"code": 503, "msg": "temporarily unavailable"}),
+                "fallback"
+            )
+            .as_deref(),
             Some("temporarily unavailable")
         );
-        assert_eq!(ncm_failure_message(&json!({"code": 200})), None);
-        assert_eq!(ncm_failure_message(&json!({"data": "ok"})), None);
+        assert_eq!(ncm_failure_message(&json!({"code": 200}), "fallback"), None);
+        assert_eq!(
+            ncm_failure_message(&json!({"data": "ok"}), "fallback"),
+            None
+        );
     }
 
     #[test]
