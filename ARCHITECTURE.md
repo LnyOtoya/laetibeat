@@ -147,6 +147,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 
 - 依赖 `ncm-api-rs`（WTFPL）
 - 搜索 / URL / 歌词 / 二维码登录 / Cookie
+- 登录后读取网易云最近播放歌曲；账号私有结果不进入 host 响应缓存
 - eapi 游客 token 注册；`song_url_v1` 失败时回退旧 `br` 接口
 - 兼容端点同上
 

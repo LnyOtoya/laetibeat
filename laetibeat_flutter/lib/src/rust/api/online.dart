@@ -39,6 +39,18 @@ Future<List<UiTrack>> onlineDailySongs({
   refresh: refresh,
 );
 
+Future<List<UiTrack>> onlineRecentSongs({
+  required String baseUrl,
+  String? token,
+  required String source,
+  int? limit,
+}) => RustLib.instance.api.crateApiOnlineOnlineRecentSongs(
+  baseUrl: baseUrl,
+  token: token,
+  source: source,
+  limit: limit,
+);
+
 Future<List<UiTrack>> onlinePersonalFm({
   required String baseUrl,
   String? token,

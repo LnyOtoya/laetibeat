@@ -80,6 +80,22 @@ impl OnlineClient {
             .collect())
     }
 
+    pub fn recent_songs(&self, source: &str, limit: u32) -> Result<Vec<OnlineTrack>> {
+        let data: ApiSearchData = self.http.get_data(
+            "/api/v1/user/recent/songs",
+            &[
+                ("source", source.to_string()),
+                ("limit", limit.clamp(1, 100).to_string()),
+            ],
+        )?;
+        Ok(data
+            .songs
+            .unwrap_or_default()
+            .into_iter()
+            .map(|song| map_song(source, song))
+            .collect())
+    }
+
     pub fn personal_fm(
         &self,
         source: &str,

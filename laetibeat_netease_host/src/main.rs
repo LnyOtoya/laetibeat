@@ -126,6 +126,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/album/meta", get(album_meta))
         .route("/api/v1/album/sublist", get(album_sublist))
         .route("/api/v1/user/profile", get(user_profile))
+        .route("/api/v1/user/recent/songs", get(recent_songs))
         .route("/api/v1/playlist/user", get(user_playlists))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
@@ -256,6 +257,7 @@ fn should_cache_request(method: &Method, path: &str) -> bool {
         && path.starts_with("/api/v1/")
         && path != "/api/v1/image"
         && path != "/api/v1/music/url"
+        && path != "/api/v1/user/recent/songs"
         && !path.starts_with("/api/v1/login/")
         && !path.starts_with("/api/v1/system/")
 }
@@ -1545,6 +1547,24 @@ async fn user_profile(State(state): State<SharedState>) -> ApiResult {
     })))
 }
 
+async fn recent_songs(
+    State(state): State<SharedState>,
+    Query(params): Query<ListParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(100).clamp(1, 100).to_string();
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .record_recent_song(&NcmQuery::new().param("limit", &limit))
+        .await
+        .map_err(ncm_error)?;
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "songs": map_recent_songs(&response.body) }
+    })))
+}
+
 async fn user_playlists(
     State(state): State<SharedState>,
     Query(params): Query<ListParams>,
@@ -1826,6 +1846,23 @@ fn map_ne_intelligence_song(item: &Value) -> Value {
     }
 
     map_ne_song(&Value::Object(song_info))
+}
+
+fn map_recent_songs(body: &Value) -> Vec<Value> {
+    songs_at(
+        body,
+        &["/data/list", "/data/songs", "/list", "/songs", "/data"],
+    )
+    .into_iter()
+    .map(|entry| {
+        let song = entry
+            .get("song")
+            .or_else(|| entry.get("songInfo"))
+            .or_else(|| entry.get("data"))
+            .unwrap_or(&entry);
+        map_ne_song(song)
+    })
+    .collect()
 }
 
 fn map_ne_playlist(item: &Value) -> Value {
@@ -2187,5 +2224,46 @@ mod tests {
         assert_eq!(mapped["cover"], "https://example.com/cover.jpg");
         assert_eq!(mapped["duration"], 180);
         assert_eq!(mapped["extra"]["platformId"], "123");
+    }
+
+    #[test]
+    fn maps_recent_song_list_entries() {
+        let body = json!({
+            "code": 200,
+            "data": {
+                "list": [{
+                    "playTime": 1730000000000_i64,
+                    "data": {
+                        "id": 789,
+                        "name": "Recently Played",
+                        "ar": [{"name": "Artist"}],
+                        "al": {
+                            "id": 321,
+                            "name": "Album",
+                            "picUrl": "https://example.com/cover.jpg"
+                        },
+                        "dt": 210000
+                    }
+                }]
+            }
+        });
+
+        let songs = map_recent_songs(&body);
+
+        assert_eq!(songs.len(), 1);
+        assert_eq!(songs[0]["id"], "789");
+        assert_eq!(songs[0]["name"], "Recently Played");
+        assert_eq!(songs[0]["artist"], "Artist");
+        assert_eq!(songs[0]["album"], "Album");
+        assert_eq!(songs[0]["cover"], "https://example.com/cover.jpg");
+    }
+
+    #[test]
+    fn account_recent_songs_are_not_cached() {
+        assert!(!should_cache_request(
+            &Method::GET,
+            "/api/v1/user/recent/songs"
+        ));
+        assert!(should_cache_request(&Method::GET, "/api/v1/music/lyric"));
     }
 }

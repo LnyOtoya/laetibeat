@@ -97,6 +97,15 @@ GET /api/v1/recommend/intelligence?id=3404293607&pid=123&sid=3404293607&count=10
 网易云响应中的推荐项将歌曲元数据包装在 `songInfo` 中。Host 会先提取
 `songInfo`，再转换为统一歌曲字段；若嵌套对象没有歌曲 ID，则使用外层推荐项的 ID。
 
+### 最近播放歌曲
+
+```http
+GET /api/v1/user/recent/songs?limit=100
+```
+
+需要登录网易云账号。Host 调用网易云 `/api/play-record/song/list`，并将曲目列表
+归一化到 `data.songs`；该账号私有接口不写入 host 的响应缓存。
+
 ### 歌词
 
 ```http
@@ -126,6 +135,7 @@ GET    /api/v1/music/search?q=&type=song|playlist|album&sources=netease&limit=&o
 GET    /api/v1/music/url?source=netease&id=&quality=
 GET    /api/v1/music/lyric?source=netease&id=
 GET    /api/v1/recommend/intelligence?source=netease&id=&pid=&sid=&count=
+GET    /api/v1/user/recent/songs?source=netease&limit=
 GET    /api/v1/music/qualities
 GET    /api/v1/playlist/detail?source=netease&id=
 GET    /api/v1/album/detail?source=netease&id=

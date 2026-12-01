@@ -163,6 +163,19 @@ pub fn online_daily_songs(
     Ok(map_tracks(&client, tracks))
 }
 
+pub fn online_recent_songs(
+    base_url: String,
+    token: Option<String>,
+    source: String,
+    limit: Option<u32>,
+) -> Result<Vec<UiTrack>, String> {
+    let client = client(&base_url, token)?;
+    let tracks = client
+        .recent_songs(&source, limit.unwrap_or(100))
+        .map_err(|error| error.to_string())?;
+    Ok(map_tracks(&client, tracks))
+}
+
 pub fn online_personal_fm(
     base_url: String,
     token: Option<String>,
