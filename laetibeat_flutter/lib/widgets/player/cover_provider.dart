@@ -349,9 +349,13 @@ Future<Uint8List?> _onlineCoverBytes(Ref ref, String url) async {
     );
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     final response = await request.close();
-    if (response.statusCode != HttpStatus.ok) return null;
+    if (response.statusCode != HttpStatus.ok) {
+      debugPrint('在线封面请求失败: HTTP ${response.statusCode}');
+      return null;
+    }
     return await consolidateHttpClientResponseBytes(response);
-  } catch (_) {
+  } catch (error) {
+    debugPrint('在线封面请求异常: $error');
     return null;
   } finally {
     client.close(force: true);
@@ -398,6 +402,10 @@ final trackCoverProvider = FutureProvider.family<Uint8List?, rust.UiTrack>((
   }
   if (track.source == 'opensubsonic' && coverId != null && coverId.isNotEmpty) {
     return ref.read(remoteCoverSourceProvider).cover(track.sourceId, coverId);
+  }
+  if (coverId != null &&
+      (coverId.startsWith('http://') || coverId.startsWith('https://'))) {
+    return _onlineCoverBytes(ref, coverId);
   }
   if (track.path.isEmpty) return null;
   return ref.read(coverProvider).cover(track);

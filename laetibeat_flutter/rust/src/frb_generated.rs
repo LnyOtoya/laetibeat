@@ -5253,7 +5253,13 @@ impl SseDecode for crate::api::online::UiOnlineLyric {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_lyric = <String>::sse_decode(deserializer);
-        return crate::api::online::UiOnlineLyric { lyric: var_lyric };
+        let mut var_translation = <Option<String>>::sse_decode(deserializer);
+        let mut var_romanization = <Option<String>>::sse_decode(deserializer);
+        return crate::api::online::UiOnlineLyric {
+            lyric: var_lyric,
+            translation: var_translation,
+            romanization: var_romanization,
+        };
     }
 }
 
@@ -6707,7 +6713,12 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::online::UiOnlineHomeItem>
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::online::UiOnlineLyric {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [self.lyric.into_into_dart().into_dart()].into_dart()
+        [
+            self.lyric.into_into_dart().into_dart(),
+            self.translation.into_into_dart().into_dart(),
+            self.romanization.into_into_dart().into_dart(),
+        ]
+        .into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
@@ -8123,6 +8134,8 @@ impl SseEncode for crate::api::online::UiOnlineLyric {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.lyric, serializer);
+        <Option<String>>::sse_encode(self.translation, serializer);
+        <Option<String>>::sse_encode(self.romanization, serializer);
     }
 }
 

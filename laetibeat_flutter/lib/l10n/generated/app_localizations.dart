@@ -968,6 +968,42 @@ abstract class AppLocalizations {
   /// **'Reorder lyrics sources by preference'**
   String get lyricsPrioritySupporting;
 
+  /// No description provided for @lyricsDisplayMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics display'**
+  String get lyricsDisplayMode;
+
+  /// No description provided for @lyricsDisplayOriginalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Original only'**
+  String get lyricsDisplayOriginalOnly;
+
+  /// No description provided for @lyricsDisplayTranslationOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation only'**
+  String get lyricsDisplayTranslationOnly;
+
+  /// No description provided for @lyricsDisplayOriginalTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Original + translation'**
+  String get lyricsDisplayOriginalTranslation;
+
+  /// No description provided for @lyricsDisplayOriginalRomanization.
+  ///
+  /// In en, this message translates to:
+  /// **'Original + romanization'**
+  String get lyricsDisplayOriginalRomanization;
+
+  /// No description provided for @lyricsDisplayTranslationRomanization.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation + romanization'**
+  String get lyricsDisplayTranslationRomanization;
+
   /// No description provided for @syncScanGroup.
   ///
   /// In en, this message translates to:

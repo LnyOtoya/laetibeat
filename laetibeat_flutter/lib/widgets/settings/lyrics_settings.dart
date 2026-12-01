@@ -16,6 +16,15 @@ enum LyricsSourceId {
 
 const String kLyricsEnabledSourcesKey = 'lyrics.enabled_sources';
 const String kLyricsSourceOrderKey = 'lyrics.source_order';
+const String kLyricsDisplayModeKey = 'lyrics.display_mode';
+
+enum LyricsDisplayMode {
+  originalOnly,
+  translationOnly,
+  originalTranslation,
+  originalRomanization,
+  translationRomanization,
+}
 
 const Set<LyricsSourceId> _defaultEnabledLyricsSources = <LyricsSourceId>{
   LyricsSourceId.tags,
@@ -120,4 +129,30 @@ bool _sameOrder(List<LyricsSourceId> a, List<LyricsSourceId> b) {
 final lyricsSettingsProvider =
     NotifierProvider<LyricsSettingsNotifier, LyricsSettings>(
       LyricsSettingsNotifier.new,
+    );
+
+class LyricsDisplayModeNotifier extends Notifier<LyricsDisplayMode> {
+  @override
+  LyricsDisplayMode build() {
+    final saved = ref
+        .read(sharedPreferencesProvider)
+        .getString(kLyricsDisplayModeKey);
+    return LyricsDisplayMode.values.firstWhere(
+      (mode) => mode.name == saved,
+      orElse: () => LyricsDisplayMode.originalTranslation,
+    );
+  }
+
+  Future<void> setMode(LyricsDisplayMode mode) async {
+    if (mode == state) return;
+    state = mode;
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(kLyricsDisplayModeKey, mode.name);
+  }
+}
+
+final lyricsDisplayModeProvider =
+    NotifierProvider<LyricsDisplayModeNotifier, LyricsDisplayMode>(
+      LyricsDisplayModeNotifier.new,
     );

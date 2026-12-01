@@ -58,6 +58,8 @@ pub struct UiOnlineResolvedAudio {
 #[frb(non_opaque)]
 pub struct UiOnlineLyric {
     pub lyric: String,
+    pub translation: Option<String>,
+    pub romanization: Option<String>,
 }
 
 #[frb(non_opaque)]
@@ -445,7 +447,11 @@ pub fn online_lyric(
     let lyric = client
         .lyric(&source, &track_id)
         .map_err(|error| error.to_string())?;
-    Ok(UiOnlineLyric { lyric: lyric.lyric })
+    Ok(UiOnlineLyric {
+        lyric: lyric.lyric,
+        translation: lyric.translation,
+        romanization: lyric.romanization,
+    })
 }
 
 pub fn online_qualities(

@@ -705,6 +705,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> _fadeOutAndPause() async {
+    _backend.onPauseRequested();
     final fade = _fadeSettings;
     if (!fade.enabled || fade.fadeOutSeconds <= 0) {
       _cancelFade();

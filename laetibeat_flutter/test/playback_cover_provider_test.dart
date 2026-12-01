@@ -133,6 +133,58 @@ void main() {
   );
 
   test(
+    'track cover provider fetches online artwork without changing its HTTPS URL',
+    () async {
+      final bytes = await _testPng();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var requestCount = 0;
+      server.listen((HttpRequest request) async {
+        requestCount++;
+        expect(request.uri.path, '/api/v1/image');
+        expect(request.uri.queryParameters['url'], 'https://cover.example/art');
+        expect(
+          request.headers.value(HttpHeaders.authorizationHeader),
+          'Bearer test-token',
+        );
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..headers.contentType = ContentType('image', 'png')
+          ..add(bytes);
+        await request.response.close();
+      });
+
+      final container = ProviderContainer(
+        overrides: [appModeProvider.overrideWith(_FakeAppModeNotifier.new)],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await server.close(force: true);
+      });
+
+      container
+          .read(modeRuntimeProvider.notifier)
+          .set(
+            mode: AppMode.netease,
+            baseUrl: 'http://${server.address.address}:${server.port}',
+            token: 'test-token',
+          );
+      final track = _track(
+        source: 'netease',
+        coverId: 'https://cover.example/art',
+      );
+
+      final cover = await HttpOverrides.runZoned(
+        () => container.read(trackCoverProvider(track).future),
+        createHttpClient: (context) =>
+            _DirectHttpOverrides().createHttpClient(context),
+      );
+
+      expect(cover, bytes);
+      expect(requestCount, 1);
+    },
+  );
+
+  test(
     'LX playback cover uses its source even when cover ID is a URL',
     () async {
       final bytes = await _testPng();

@@ -1,6 +1,6 @@
 # Release Checklist
 
-> 当前目标版本：`1.0.2`（2026-11-27，gomusic 分支）
+> 当前目标版本：`1.3.0`（2026-12-01）
 > native 分支发布前需要重新确认版本号、host 二进制、许可证与模式切换验收。
 > 版本策略：tag `vMAJOR.MINOR.PATCH`；`pubspec` 使用 `X.Y.Z+VERSION_CODE`。
 > `versionCode = MAJOR * 1000000 + MINOR * 1000 + PATCH`。
@@ -21,22 +21,22 @@
   - `ANDROID_KEY_ALIAS`
   - `ANDROID_KEY_PASSWORD`
 
-版本号修改示例（`1.0.2`）：
+版本号修改示例（`1.3.0`）：
 
 ```yaml
 # laetibeat_flutter/pubspec.yaml
-version: 1.0.2+1000002
+version: 1.3.0+1003000
 ```
 
 ```markdown
-## [1.0.2] - 2026-11-27
+## [1.3.0] - 2026-12-01
 ```
 
 ## 2. 本地预检
 
 ```bash
 export PATH="$HOME/Development/flutter/bin:$PATH"
-scripts/release_preflight.sh v1.0.2 --build
+scripts/release_preflight.sh v1.3.0 --build
 ```
 
 脚本会检查：
@@ -69,8 +69,8 @@ scripts/release_preflight.sh v1.0.2 --build
 ## 4. 打 Tag 并发布
 
 ```bash
-git tag -a v1.0.2 -m "Laetibeat 1.0.2"
-git push origin v1.0.2
+git tag -a v1.3.0 -m "Laetibeat 1.3.0"
+git push origin v1.3.0
 ```
 
 Release workflow 会：
@@ -96,8 +96,8 @@ Release workflow 会：
 
 ```bash
 # 删除远端 tag（仅在发布内容有严重问题时）
-git push origin :refs/tags/v1.0.2
-git tag -d v1.0.2
+git push origin :refs/tags/v1.3.0
+git tag -d v1.3.0
 ```
 
 然后：

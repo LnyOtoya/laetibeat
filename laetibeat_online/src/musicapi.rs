@@ -469,7 +469,11 @@ impl OnlineClient {
             "/api/v1/music/lyric",
             &[("source", source.to_string()), ("id", id.to_string())],
         )?;
-        Ok(OnlineLyric { lyric: data.lyric })
+        Ok(OnlineLyric {
+            lyric: data.lyric,
+            translation: data.trans,
+            romanization: data.roma,
+        })
     }
 
     pub fn qualities(&self, source: &str) -> Result<Vec<OnlineQuality>> {

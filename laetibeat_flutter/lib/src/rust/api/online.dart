@@ -504,18 +504,27 @@ class UiOnlineHomeItem {
 
 class UiOnlineLyric {
   final String lyric;
+  final String? translation;
+  final String? romanization;
 
-  const UiOnlineLyric({required this.lyric});
+  const UiOnlineLyric({
+    required this.lyric,
+    this.translation,
+    this.romanization,
+  });
 
   @override
-  int get hashCode => lyric.hashCode;
+  int get hashCode =>
+      lyric.hashCode ^ translation.hashCode ^ romanization.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is UiOnlineLyric &&
           runtimeType == other.runtimeType &&
-          lyric == other.lyric;
+          lyric == other.lyric &&
+          translation == other.translation &&
+          romanization == other.romanization;
 }
 
 class UiOnlinePlatformStatus {

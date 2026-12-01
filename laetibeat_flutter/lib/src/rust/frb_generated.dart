@@ -5457,9 +5457,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UiOnlineLyric dco_decode_ui_online_lyric(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 1)
-      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
-    return UiOnlineLyric(lyric: dco_decode_String(arr[0]));
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return UiOnlineLyric(
+      lyric: dco_decode_String(arr[0]),
+      translation: dco_decode_opt_String(arr[1]),
+      romanization: dco_decode_opt_String(arr[2]),
+    );
   }
 
   @protected
@@ -7028,7 +7032,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UiOnlineLyric sse_decode_ui_online_lyric(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_lyric = sse_decode_String(deserializer);
-    return UiOnlineLyric(lyric: var_lyric);
+    var var_translation = sse_decode_opt_String(deserializer);
+    var var_romanization = sse_decode_opt_String(deserializer);
+    return UiOnlineLyric(
+      lyric: var_lyric,
+      translation: var_translation,
+      romanization: var_romanization,
+    );
   }
 
   @protected
@@ -8520,6 +8530,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.lyric, serializer);
+    sse_encode_opt_String(self.translation, serializer);
+    sse_encode_opt_String(self.romanization, serializer);
   }
 
   @protected

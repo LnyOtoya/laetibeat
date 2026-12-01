@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart' as ja;
 import 'package:laetibeat/widgets/player/playback_backend.dart';
 
 import 'audio_effects.dart';
+import 'audio_interruption_resume_intent.dart';
 import 'online_audio_https_proxy.dart';
 
 /// Android/iOS 播放后端。
@@ -20,6 +21,8 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
 
   final ja.AndroidEqualizer _equalizer = ja.AndroidEqualizer();
   final OnlineAudioHttpsProxy _audioProxy = OnlineAudioHttpsProxy();
+  final AudioInterruptionResumeIntent _interruptionResumeIntent =
+      AudioInterruptionResumeIntent();
   String? _activeProxyUrl;
   late final ja.AudioPlayer _player = ja.AudioPlayer(
     audioPipeline: ja.AudioPipeline(
@@ -28,7 +31,6 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
   );
   StreamSubscription<AudioInterruptionEvent>? _interruptionSubscription;
   StreamSubscription<void>? _noisySubscription;
-  bool _resumeAfterInterruption = false;
   double _userVolume = 1.0;
   double _duckFactor = 1.0;
 
@@ -84,27 +86,36 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
     _interruptionSubscription = session.interruptionEventStream.listen((
       AudioInterruptionEvent event,
     ) {
-      if (event.begin) {
-        if (event.type == AudioInterruptionType.duck) {
-          _duckFactor = 0.2;
-          unawaited(_applyVolume());
-          return;
+      if (event.type == AudioInterruptionType.duck) {
+        _duckFactor = event.begin ? 0.2 : 1.0;
+        unawaited(_applyVolume());
+        return;
+      }
+
+      if (event.type == AudioInterruptionType.unknown) {
+        if (event.begin) {
+          _interruptionResumeIntent.cancel();
+          unawaited(_player.pause());
         }
-        _resumeAfterInterruption = _player.playing;
+        return;
+      }
+
+      if (event.type != AudioInterruptionType.pause) return;
+      if (event.begin) {
+        _interruptionResumeIntent.interruptionBegan(
+          wasPlaying: _player.playing,
+        );
         unawaited(_player.pause());
         return;
       }
 
-      _duckFactor = 1.0;
-      unawaited(_applyVolume());
-      if (_resumeAfterInterruption &&
-          event.type == AudioInterruptionType.pause) {
+      if (_interruptionResumeIntent.interruptionEnded()) {
         unawaited(_player.play());
       }
-      _resumeAfterInterruption = false;
     });
 
     _noisySubscription = session.becomingNoisyEventStream.listen((_) {
+      _interruptionResumeIntent.userRequestedPause();
       unawaited(_player.pause());
     });
   }
@@ -196,10 +207,21 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() {
+    _interruptionResumeIntent.userRequestedPlay();
+    return _player.play();
+  }
 
   @override
-  Future<void> pause() => _player.pause();
+  void onPauseRequested() {
+    _interruptionResumeIntent.userRequestedPause();
+  }
+
+  @override
+  Future<void> pause() {
+    onPauseRequested();
+    return _player.pause();
+  }
 
   @override
   Future<void> seek(Duration position) => _player.seek(position);
@@ -216,6 +238,7 @@ class JustAudioBackend implements PlaybackBackend, AudioEffectsController {
 
   @override
   Future<void> stop() async {
+    onPauseRequested();
     try {
       await _player.stop();
     } finally {

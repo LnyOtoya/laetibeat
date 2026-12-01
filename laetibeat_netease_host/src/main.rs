@@ -447,12 +447,18 @@ async fn lyric(State(state): State<SharedState>, Query(params): Query<LyricParam
         .pointer("/tlyric/lyric")
         .and_then(Value::as_str)
         .unwrap_or("");
+    let roma = response
+        .body
+        .pointer("/romalrc/lyric")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
         "data": {
             "lyric": lyric,
             "trans": trans,
+            "roma": roma,
             "source": "netease",
         }
     })))

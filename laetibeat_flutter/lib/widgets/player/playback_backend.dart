@@ -105,6 +105,9 @@ abstract class PlaybackBackend {
 
   Future<void> play();
 
+  /// Called as soon as the user requests pause, before any fade-out delay.
+  void onPauseRequested();
+
   Future<void> pause();
 
   Future<void> seek(Duration position);
@@ -214,6 +217,9 @@ class MediaKitBackend implements PlaybackBackend {
 
   @override
   Future<void> play() => _player.play();
+
+  @override
+  void onPauseRequested() {}
 
   @override
   Future<void> pause() => _player.pause();

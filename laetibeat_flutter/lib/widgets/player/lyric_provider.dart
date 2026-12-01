@@ -36,10 +36,67 @@ class Lyrics {
   /// 可选的翻译文本。可以是逐行 LRC，也可以是纯文本。
   final String? translation;
 
+  /// 可选的罗马音歌词，通常是带时间戳的 LRC。
+  final String? romanization;
+
   /// 可选的逐字歌词（QRC 格式，如 `[start,duration](offset,duration)字`）。
   final String? timedText;
 
-  const Lyrics(this.rawText, {this.translation, this.timedText});
+  const Lyrics(
+    this.rawText, {
+    this.translation,
+    this.romanization,
+    this.timedText,
+  });
+}
+
+class LyricsPresentation {
+  const LyricsPresentation({
+    required this.rawText,
+    this.secondaryText,
+    this.timedText,
+  });
+
+  final String rawText;
+  final String? secondaryText;
+  final String? timedText;
+}
+
+LyricsPresentation lyricsPresentation(Lyrics lyrics, LyricsDisplayMode mode) {
+  final original = lyrics.rawText;
+  final translation = _nonEmptyLyricsText(lyrics.translation);
+  final romanization = _nonEmptyLyricsText(lyrics.romanization);
+  final String primary;
+  final String? secondary;
+
+  switch (mode) {
+    case LyricsDisplayMode.originalOnly:
+      primary = original;
+      secondary = null;
+    case LyricsDisplayMode.translationOnly:
+      primary = translation ?? original;
+      secondary = null;
+    case LyricsDisplayMode.originalTranslation:
+      primary = original;
+      secondary = translation;
+    case LyricsDisplayMode.originalRomanization:
+      primary = original;
+      secondary = romanization;
+    case LyricsDisplayMode.translationRomanization:
+      primary = translation ?? original;
+      secondary = romanization;
+  }
+
+  return LyricsPresentation(
+    rawText: primary,
+    secondaryText: secondary,
+    timedText: primary == original ? lyrics.timedText : null,
+  );
+}
+
+String? _nonEmptyLyricsText(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
 /// 歌词来源抽象:按曲目返回歌词;无歌词返回 null。
@@ -114,7 +171,7 @@ class RemoteLyricProvider implements LyricProvider {
   }
 }
 
-/// 在线音源（网易云 / QQ）歌词来源。当前只返回普通 LRC。
+/// 在线音源（网易云 / QQ）歌词来源。
 class OnlineTrackLyricProvider implements LyricProvider {
   OnlineTrackLyricProvider(this._ref);
 
@@ -132,7 +189,11 @@ class OnlineTrackLyricProvider implements LyricProvider {
       trackId: onlinePlatformId(track),
     );
     if (lyric.lyric.trim().isEmpty) return null;
-    return _toLyrics(lyric.lyric);
+    return _toLyrics(
+      lyric.lyric,
+      translation: lyric.translation,
+      romanization: lyric.romanization,
+    );
   }
 }
 
@@ -151,6 +212,7 @@ class LxLyricProvider implements LyricProvider {
     return _toLyrics(
       lyric.lyric,
       translation: lyric.tlyric,
+      romanization: lyric.rlyric,
       timedText: lyric.lxlyric,
     );
   }
@@ -193,7 +255,12 @@ class LrclibLyricProvider implements LyricProvider {
   }
 }
 
-Lyrics? _toLyrics(String? text, {String? translation, String? timedText}) {
+Lyrics? _toLyrics(
+  String? text, {
+  String? translation,
+  String? romanization,
+  String? timedText,
+}) {
   if (text == null) return null;
   final trimmed = text.trim();
   if (trimmed.isEmpty) return null;
@@ -202,6 +269,7 @@ Lyrics? _toLyrics(String? text, {String? translation, String? timedText}) {
   return Lyrics(
     trimmed,
     translation: translated == null || translated.isEmpty ? null : translated,
+    romanization: _nonEmptyLyricsText(romanization),
     timedText: timed == null || timed.isEmpty ? null : timed,
   );
 }

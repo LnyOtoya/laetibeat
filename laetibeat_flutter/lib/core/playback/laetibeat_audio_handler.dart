@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/widgets/player/cover_provider.dart';
@@ -22,7 +23,10 @@ class LaetibeatAudioHandler extends BaseAudioHandler {
   final ProviderContainer _container;
   ProviderSubscription<PlayerState>? _subscription;
 
-  String? _lastTrackId;
+  String? _lastTrackIdentity;
+  String? _lastArtworkKey;
+  Uri? _lastArtworkUri;
+  MediaItem? _lastMediaItem;
   String? _lastPlaybackKey;
   DateTime _lastPositionBroadcast = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -38,25 +42,50 @@ class LaetibeatAudioHandler extends BaseAudioHandler {
 
   void _sync(PlayerState state) {
     final track = state.current;
+    final identity = track == null ? null : _trackIdentity(track);
+    var queueNeedsSync = !identical(state.queue, _lastQueue);
 
-    if (track?.id != _lastTrackId) {
-      _lastTrackId = track?.id;
+    if (identity != _lastTrackIdentity) {
+      _lastTrackIdentity = identity;
+      _lastArtworkKey = null;
+      _lastArtworkUri = null;
+      queueNeedsSync = true;
       if (track == null) {
-        mediaItem.add(null);
-      } else {
-        mediaItem.add(_mediaItemFor(track, state.duration));
-        unawaited(_updateArtwork(track, state.duration));
+        _publishMediaItem(null);
       }
     }
 
-    if (!identical(state.queue, _lastQueue)) {
+    if (track != null) {
+      final metadataItem = _mediaItemFor(
+        track,
+        state.duration,
+        artUri: _lastArtworkUri,
+      );
+      if (!_sameMediaMetadata(_lastMediaItem, metadataItem)) {
+        queueNeedsSync = true;
+      }
+      _publishMediaItem(metadataItem);
+
+      final artworkKey = _artworkKey(track);
+      if (artworkKey != _lastArtworkKey) {
+        _lastArtworkKey = artworkKey;
+        _lastArtworkUri = null;
+        _publishMediaItem(_mediaItemFor(track, state.duration));
+        unawaited(_updateArtwork(track, identity!, artworkKey));
+      }
+    }
+
+    if (queueNeedsSync) {
       _lastQueue = state.queue;
+      final currentIdentity = identity;
       queue.add(
         state.queue
             .map(
               (rust.UiTrack track) => _mediaItemFor(
                 track,
-                track.id == state.current?.id ? state.duration : null,
+                _trackIdentity(track) == currentIdentity
+                    ? state.duration
+                    : null,
               ),
             )
             .toList(growable: false),
@@ -64,7 +93,7 @@ class LaetibeatAudioHandler extends BaseAudioHandler {
     }
 
     final playbackKey = [
-      track?.id ?? '',
+      identity ?? '',
       state.isPlaying,
       state.duration.inMilliseconds,
       state.currentIndex,
@@ -135,21 +164,67 @@ class LaetibeatAudioHandler extends BaseAudioHandler {
     );
   }
 
-  Future<void> _updateArtwork(rust.UiTrack track, Duration duration) async {
+  void _publishMediaItem(MediaItem? item) {
+    if (_sameMediaItem(_lastMediaItem, item)) return;
+    _lastMediaItem = item;
+    mediaItem.add(item);
+  }
+
+  Future<void> _updateArtwork(
+    rust.UiTrack track,
+    String identity,
+    String artworkKey,
+  ) async {
     try {
       final bytes = await _container.read(trackCoverProvider(track).future);
       if (bytes == null || bytes.isEmpty) return;
 
+      if (_lastTrackIdentity != identity || _lastArtworkKey != artworkKey) {
+        return;
+      }
       final directory = await getTemporaryDirectory();
       final file = File(
-        '${directory.path}/laetibeat_audio_art_${track.id.hashCode}.img',
+        '${directory.path}/laetibeat_audio_art_${artworkKey.hashCode}.img',
       );
       await file.writeAsBytes(bytes, flush: true);
-      if (_lastTrackId != track.id) return;
-      mediaItem.add(_mediaItemFor(track, duration, artUri: file.uri));
-    } catch (_) {
-      // 封面失败不影响播放与通知。
+      final state = _container.read(playerProvider);
+      final current = state.current;
+      if (_trackIdentity(current) != identity ||
+          _lastArtworkKey != artworkKey) {
+        return;
+      }
+      _lastArtworkUri = file.uri;
+      _publishMediaItem(
+        _mediaItemFor(current!, state.duration, artUri: file.uri),
+      );
+    } catch (error) {
+      debugPrint('媒体通知封面更新失败 (${track.source}): $error');
     }
+  }
+
+  static String _trackIdentity(rust.UiTrack? track) {
+    if (track == null) return '';
+    return '${track.source}\u0000${track.sourceId}\u0000${track.id}';
+  }
+
+  static String _artworkKey(rust.UiTrack track) {
+    return '${_trackIdentity(track)}\u0000${track.coverId ?? ''}';
+  }
+
+  static bool _sameMediaMetadata(MediaItem? a, MediaItem b) {
+    return a != null &&
+        a.id == b.id &&
+        a.title == b.title &&
+        a.artist == b.artist &&
+        a.album == b.album &&
+        a.duration == b.duration &&
+        a.extras?['source'] == b.extras?['source'] &&
+        a.extras?['sourceId'] == b.extras?['sourceId'];
+  }
+
+  static bool _sameMediaItem(MediaItem? a, MediaItem? b) {
+    if (a == null || b == null) return a == b;
+    return _sameMediaMetadata(a, b) && a.artUri == b.artUri;
   }
 
   static Duration _durationOf(rust.UiTrack track) {
