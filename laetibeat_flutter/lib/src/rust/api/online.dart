@@ -107,6 +107,18 @@ Future<void> onlineSetNeteasePlaylistFavorite({
   collected: collected,
 );
 
+Future<String> onlineCreateNeteasePlaylist({
+  required String baseUrl,
+  String? token,
+  required String name,
+  required List<String> trackIds,
+}) => RustLib.instance.api.crateApiOnlineOnlineCreateNeteasePlaylist(
+  baseUrl: baseUrl,
+  token: token,
+  name: name,
+  trackIds: trackIds,
+);
+
 Future<bool> onlineNeteaseAlbumFavoriteStatus({
   required String baseUrl,
   String? token,

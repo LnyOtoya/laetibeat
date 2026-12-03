@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
@@ -18,13 +19,10 @@ import '../library/online/online_widgets.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import '../settings/online/mobile_online_login_page.dart';
-import '../widgets/mobile_large_subpage_app_bar.dart';
 import 'online_daily_page.dart';
 
-/// 在线模式首页：沿用 1.0.1 发现页的内容结构。
-///
-/// 顶部是六张横向大卡，下面是「根据你喜爱的歌曲推荐」，再往下按
-/// `/homepage/block/page` 返回的 block 渲染卡片轮播和歌曲分栏。
+/// 在线模式首页：今日推荐、推荐歌单、私人 FM、雷达歌单、
+/// 为你推荐、个性化推荐、排行榜。
 class OnlineHomeContent extends ConsumerStatefulWidget {
   const OnlineHomeContent({super.key});
 
@@ -33,8 +31,6 @@ class OnlineHomeContent extends ConsumerStatefulWidget {
 }
 
 class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
-  bool _busy = false;
-
   @override
   Widget build(BuildContext context) {
     final mode = ref.watch(appModeProvider);
@@ -88,8 +84,20 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           },
           data: (rust_online.UiOnlineHomeFeed value) {
             final sections = _visibleSections(value.blocks);
-            return RefreshIndicator(
+            final recommendedPlaylistBlock = sections
+                .where(_isRecommendedPlaylistBlock)
+                .firstOrNull;
+            return m3e_core.M3EPullToRefreshIndicator(
               onRefresh: _refreshFeed,
+              onError: (Object error, StackTrace stack) {
+                _showMessage('刷新失败：$error');
+              },
+              style: m3e_core.M3EPullToRefreshStyle(
+                containerColor: M3ETheme.of(
+                  context,
+                ).colorScheme.surfaceContainerHigh,
+                indicatorColor: M3ETheme.of(context).colorScheme.primary,
+              ),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(
@@ -97,23 +105,30 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                   bottom: AppSpacing.xxl + bottomInset,
                 ),
                 children: <Widget>[
-                  _buildShortcutRow(value),
+                  const _DailyRecommendationGrid(),
                   const SizedBox(height: AppSpacing.xl),
-                  const _PrivateFmSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  for (final block in sections) ...<Widget>[
-                    _HomeBlockSection(
-                      block: block,
-                      onOpen: () =>
-                          _openBlock(context, title: block.title, block: block),
+                  if (recommendedPlaylistBlock != null) ...<Widget>[
+                    _RecommendedPlaylistSection(
+                      block: recommendedPlaylistBlock,
+                      onOpen: () => _openBlock(
+                        context,
+                        title: recommendedPlaylistBlock.title,
+                        block: recommendedPlaylistBlock,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xl),
                   ],
+                  _usePrivateFmRadio
+                      ? const _PrivateFmRadioSection()
+                      : const _PrivateFmSection(),
+                  const SizedBox(height: AppSpacing.xl),
+                  _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
+                  const SizedBox(height: AppSpacing.xl),
+                  const _SeedRecommendationSection(),
+                  const SizedBox(height: AppSpacing.xl),
                   _PersonalizedRecommendSection(source: source),
                   const SizedBox(height: AppSpacing.xl),
                   _TopListsSection(source: source),
-                  const SizedBox(height: AppSpacing.xl),
-                  _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
                 ],
               ),
             );
@@ -123,7 +138,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     );
   }
 
-  /// 1.0.1 发现页明确跳过的 block；这些入口已由顶部六卡或其他页面承接。
+  /// 1.0.1 发现页明确跳过的 block；这些入口已由其他页面承接。
   static const Set<String> _hiddenBlockCodes = <String>{
     'HOMEPAGE_BANNER',
     'HOMEPAGE_BLOCK_OLD_DRAGON_BALL',
@@ -155,54 +170,9 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
         .toList(growable: false);
   }
 
-  Widget _buildShortcutRow(rust_online.UiOnlineHomeFeed feed) {
-    final dailyCover = ref
-        .watch(onlineDailySongsProvider)
-        .value
-        ?.firstOrNull
-        ?.coverId;
-    final likedCover = ref
-        .watch(
-          onlineUserPlaylistsProvider((source: 'netease', page: 1, limit: 10)),
-        )
-        .value
-        ?.firstOrNull
-        ?.coverUrl;
-    final roamCover = ref
-        .watch(onlinePersonalFmPreviewProvider)
-        .value
-        ?.firstOrNull
-        ?.coverId;
-    final playlistBlock = _findBlock(feed, const <String>{
-      'HOMEPAGE_BLOCK_PLAYLIST_RCMD',
-      'HOMEPAGE_BLOCK_OFFICIAL_PLAYLIST',
-    });
-    final radar = ref.watch(onlineRadarPlaylistsProvider);
-    return OnlineShortcutRow(
-      dailyCover: dailyCover ?? playlistBlock?.items.firstOrNull?.coverUrl,
-      heartCover: likedCover,
-      playlistCover: playlistBlock?.items.firstOrNull?.coverUrl,
-      roamCover: roamCover,
-      radarCover: radar.value?.firstOrNull?.coverUrl,
-      similarCover: likedCover,
-      onDaily: _openDaily,
-      onHeart: _playHeart,
-      onPlaylists: () =>
-          _openBlock(context, title: '推荐歌单', block: playlistBlock),
-      onRoam: _playRoam,
-      onRadar: _openRadar,
-      onSimilar: _playSimilar,
-    );
-  }
-
-  rust_online.UiOnlineHomeBlock? _findBlock(
-    rust_online.UiOnlineHomeFeed feed,
-    Set<String> codes,
-  ) {
-    for (final block in feed.blocks) {
-      if (codes.contains(block.code) && block.items.isNotEmpty) return block;
-    }
-    return null;
+  static bool _isRecommendedPlaylistBlock(rust_online.UiOnlineHomeBlock block) {
+    return block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
+        block.title.contains('推荐歌单');
   }
 
   Future<void> _refresh() async {
@@ -210,8 +180,10 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     ref.invalidate(onlineHomeFeedProvider);
     ref.invalidate(onlineRadarPlaylistsProvider);
     ref.invalidate(onlinePersonalFmPreviewProvider);
+    ref.invalidate(_privateFmModeSongsProvider);
     ref.invalidate(onlineUserPlaylistsProvider);
     ref.invalidate(onlineDailySongsProvider);
+    ref.invalidate(_seedRecommendationProvider);
   }
 
   Future<void> _refreshFeed() async {
@@ -219,8 +191,10 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     ref.invalidate(onlineHomeFeedProvider);
     ref.invalidate(onlineRadarPlaylistsProvider);
     ref.invalidate(onlinePersonalFmPreviewProvider);
+    ref.invalidate(_privateFmModeSongsProvider);
     ref.invalidate(onlineUserPlaylistsProvider);
     ref.invalidate(onlineDailySongsProvider);
+    ref.invalidate(_seedRecommendationProvider);
     final source = ref.read(appModeProvider).hostId ?? 'netease';
     final refreshes = <Future<Object?>>[
       ref.read(onlineHomeFeedProvider((source: source)).future),
@@ -264,116 +238,6 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     );
   }
 
-  void _openDaily() {
-    pushMobileRootPage(
-      context,
-      const OnlineDailyPage(),
-      name: MobileRoutes.discovery,
-    );
-  }
-
-  Future<void> _playHeart() async {
-    final seed = await _seedTrack('心动模式');
-    if (seed == null) return;
-    await _runPlayAction('心动模式', () async {
-      final (baseUrl, token) = await _clientArgs();
-      final playlistId = await _seedPlaylistId(seed);
-      return rust_online.onlineIntelligence(
-        baseUrl: baseUrl,
-        token: token,
-        source: 'netease',
-        trackId: onlinePlatformId(seed),
-        playlistId: playlistId,
-        count: 10,
-      );
-    });
-  }
-
-  Future<void> _playRoam() async {
-    await _runPlayAction('漫游', () async {
-      final (baseUrl, token) = await _clientArgs();
-      return rust_online.onlinePersonalFm(
-        baseUrl: baseUrl,
-        token: token,
-        source: 'netease',
-        mode: null,
-        submode: null,
-        limit: 10,
-      );
-    });
-  }
-
-  Future<void> _playSimilar() async {
-    final seed = await _seedTrack('相似歌曲');
-    if (seed == null) return;
-    await _runPlayAction('相似歌曲', () async {
-      final (baseUrl, token) = await _clientArgs();
-      return rust_online.onlineSimilarSongs(
-        baseUrl: baseUrl,
-        token: token,
-        source: 'netease',
-        trackId: onlinePlatformId(seed),
-        limit: 30,
-      );
-    });
-  }
-
-  Future<rust.UiTrack?> _seedTrack(String label) async {
-    final current = ref.read(playerProvider).current;
-    if (current != null && current.source == 'netease') return current;
-    try {
-      final tracks = await ref.read(onlineDailySongsProvider.future);
-      if (tracks.isNotEmpty) return tracks.first;
-    } catch (_) {
-      // 日推不可用时继续走提示。
-    }
-    _showMessage('$label 需要先播放一首网易云歌曲或登录后使用');
-    return null;
-  }
-
-  Future<String?> _seedPlaylistId(rust.UiTrack seed) async {
-    try {
-      final playlists = await ref.read(
-        onlineUserPlaylistsProvider((
-          source: 'netease',
-          page: 1,
-          limit: 10,
-        )).future,
-      );
-      if (playlists.isNotEmpty) return playlists.first.id;
-    } catch (_) {
-      // 未登录时退回当前歌曲所属专辑 id。
-    }
-    return seed.albumId.isEmpty ? null : seed.albumId;
-  }
-
-  Future<(String, String?)> _clientArgs() async {
-    final baseUrl = ref.read(onlineBaseUrlProvider);
-    if (baseUrl.isEmpty) throw StateError('当前模式 sidecar 未启动');
-    final token = await ref.read(onlineTokenProvider.future);
-    return (baseUrl, token);
-  }
-
-  Future<void> _runPlayAction(
-    String label,
-    Future<List<rust.UiTrack>> Function() fetch,
-  ) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final tracks = await fetch();
-      if (tracks.isEmpty) {
-        _showMessage('$label 暂时没有歌曲');
-        return;
-      }
-      ref.read(playerProvider.notifier).load(tracks, 0, source: label);
-    } catch (error) {
-      _showMessage('$label 加载失败：$error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   void _openBlock(
     BuildContext context, {
     required String title,
@@ -393,6 +257,628 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
   void _showMessage(String message) {
     if (!mounted) return;
     M3ESnackbar.show(context, message: message);
+  }
+}
+
+const double _dailyGridGap = AppSpacing.md;
+
+/// Temporary switch: render the new swipeable private FM radio while keeping
+/// the previous private FM section available in code.
+const bool _usePrivateFmRadio = true;
+
+enum _SeedRecommendationMode {
+  heart('心动模式'),
+  similar('相似歌曲');
+
+  const _SeedRecommendationMode(this.label);
+
+  final String label;
+}
+
+class _SeedRecommendationPreview {
+  const _SeedRecommendationPreview({required this.seed, required this.tracks});
+
+  final rust.UiTrack seed;
+  final List<rust.UiTrack> tracks;
+}
+
+/// 基于当前歌曲生成心动模式或相似歌曲。
+final _seedRecommendationProvider =
+    FutureProvider.family<_SeedRecommendationPreview, _SeedRecommendationMode>((
+      ref,
+      mode,
+    ) async {
+      final baseUrl = ref.watch(onlineBaseUrlProvider);
+      if (baseUrl.isEmpty) {
+        throw StateError('当前模式 sidecar 未启动');
+      }
+      final token = await ref.watch(onlineTokenProvider.future);
+
+      final current = ref.read(playerProvider).current;
+      rust.UiTrack? seed;
+      if (current != null && current.source == 'netease') {
+        seed = current;
+      } else {
+        final daily = await ref.watch(onlineDailySongsProvider.future);
+        seed = daily.firstOrNull;
+      }
+      if (seed == null) {
+        throw StateError('需要先播放一首网易云歌曲或登录后使用');
+      }
+
+      final List<rust.UiTrack> tracks;
+      switch (mode) {
+        case _SeedRecommendationMode.heart:
+          String? playlistId;
+          try {
+            final playlists = await ref.watch(
+              onlineUserPlaylistsProvider((
+                source: 'netease',
+                page: 1,
+                limit: 10,
+              )).future,
+            );
+            playlistId = playlists.firstOrNull?.id;
+          } catch (_) {
+            // 未登录或歌单不可用时，退回种子歌曲所属专辑。
+          }
+          playlistId ??= seed.albumId.isEmpty ? null : seed.albumId;
+          tracks = await rust_online.onlineIntelligence(
+            baseUrl: baseUrl,
+            token: token,
+            source: 'netease',
+            trackId: onlinePlatformId(seed),
+            playlistId: playlistId,
+            count: 10,
+          );
+        case _SeedRecommendationMode.similar:
+          tracks = await rust_online.onlineSimilarSongs(
+            baseUrl: baseUrl,
+            token: token,
+            source: 'netease',
+            trackId: onlinePlatformId(seed),
+            limit: 30,
+          );
+      }
+      return _SeedRecommendationPreview(seed: seed, tracks: tracks);
+    });
+
+enum _FmMode {
+  defaultMode('DEFAULT', '默认'),
+  familiar('FAMILIAR', '熟悉'),
+  explore('EXPLORE', '探索');
+
+  const _FmMode(this.id, this.label);
+
+  final String id;
+  final String label;
+}
+
+/// 私人 FM 按 mode 拉取；limit 10 用于本地队列，卡片只展示当前一首。
+final _privateFmModeSongsProvider =
+    FutureProvider.family<List<rust.UiTrack>, String>((ref, mode) async {
+      final baseUrl = ref.watch(onlineBaseUrlProvider);
+      if (baseUrl.isEmpty) {
+        throw StateError('当前模式 sidecar 未启动');
+      }
+      final token = await ref.watch(onlineTokenProvider.future);
+      return rust_online.onlinePersonalFm(
+        baseUrl: baseUrl,
+        token: token,
+        source: 'netease',
+        mode: mode,
+        submode: null,
+        limit: 10,
+      );
+    });
+
+/// 今日推荐：3×3 分页网格。
+///
+/// 第一页左上角固定为“随机播放”，其余格子展示每日推荐歌曲。
+/// 每页 9 个格子；第一页 8 首歌，后续页 9 首。超过一页时在网格下方显示页码点。
+class _DailyRecommendationGrid extends ConsumerStatefulWidget {
+  const _DailyRecommendationGrid();
+
+  @override
+  ConsumerState<_DailyRecommendationGrid> createState() =>
+      _DailyRecommendationGridState();
+}
+
+class _DailyRecommendationGridState
+    extends ConsumerState<_DailyRecommendationGrid> {
+  final PageController _controller = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+    final daily = ref.watch(onlineDailySongsProvider);
+
+    return daily.when(
+      loading: () => _DailyGridSkeleton(gutter: gutter),
+      error: (Object error, StackTrace? stack) => _DailyGridMessage(
+        gutter: gutter,
+        icon: M3EIcons.cloud_off,
+        title: '今日推荐加载失败',
+        message: '检查网络或登录状态后重试',
+        onRetry: () => ref.invalidate(onlineDailySongsProvider),
+      ),
+      data: (List<rust.UiTrack> tracks) {
+        if (tracks.isEmpty) {
+          return _DailyGridMessage(
+            gutter: gutter,
+            icon: M3EIcons.music_off,
+            title: '今天还没有推荐',
+            message: '稍后再来看看',
+            onRetry: () => ref.invalidate(onlineDailySongsProvider),
+          );
+        }
+
+        final pageCount = _pageCount(tracks.length);
+        final currentPage = _page.clamp(0, pageCount - 1);
+        if (currentPage != _page) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_controller.hasClients) return;
+            _controller.jumpToPage(currentPage);
+            setState(() => _page = currentPage);
+          });
+        }
+
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final pageWidth = math.max(0.0, constraints.maxWidth - gutter * 2);
+            final cellWidth = math.max(
+              0.0,
+              (pageWidth - _dailyGridGap * 2) / 3,
+            );
+            final gridHeight = cellWidth * 3 + _dailyGridGap * 2;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  child: AppSectionHeader(
+                    title: '今日推荐',
+                    subtitle: '您可能会喜欢的歌曲',
+                    titleColorRole: AppColorRole.primary,
+                    trailing: _SectionAction(
+                      label: '全部',
+                      onPressed: () => pushMobileRootPage(
+                        context,
+                        const OnlineDailyPage(),
+                        name: MobileRoutes.onlineDaily,
+                      ),
+                    ),
+                    padding: AppInsets.sectionHeader,
+                  ),
+                ),
+                SizedBox(
+                  height: gridHeight,
+                  child: PageView.builder(
+                    controller: _controller,
+                    itemCount: pageCount,
+                    onPageChanged: (int page) => setState(() => _page = page),
+                    itemBuilder: (BuildContext context, int page) {
+                      final entries = _entriesForPage(page, tracks.length);
+                      return Padding(
+                        padding: EdgeInsets.symmetric(horizontal: gutter),
+                        child: GridView.builder(
+                          padding: EdgeInsets.zero,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                mainAxisSpacing: _dailyGridGap,
+                                crossAxisSpacing: _dailyGridGap,
+                                childAspectRatio: 1,
+                              ),
+                          itemCount: entries.length,
+                          itemBuilder: (BuildContext context, int index) {
+                            final entry = entries[index];
+                            if (entry.isRandom) {
+                              return _RandomPlayTile(
+                                size: cellWidth,
+                                onTap: () => ref
+                                    .read(playerProvider.notifier)
+                                    .playShuffled(tracks, source: '今日推荐'),
+                              );
+                            }
+                            final trackIndex = entry.trackIndex;
+                            if (trackIndex == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return _DailySongTile(
+                              track: tracks[trackIndex],
+                              size: cellWidth,
+                              onTap: () => ref
+                                  .read(playerProvider.notifier)
+                                  .load(tracks, trackIndex, source: '今日推荐'),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (pageCount > 1) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  _DailyPageIndicator(
+                    pageCount: pageCount,
+                    currentPage: currentPage,
+                  ),
+                ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  static int _pageCount(int trackCount) {
+    if (trackCount <= 0) return 0;
+    if (trackCount <= 8) return 1;
+    return 1 + ((trackCount - 8 + 8) ~/ 9);
+  }
+
+  static List<_DailyGridEntry> _entriesForPage(int page, int trackCount) {
+    final entries = <_DailyGridEntry>[];
+    if (page == 0) {
+      entries.add(const _DailyGridEntry.random());
+      for (var index = 0; index < 8 && index < trackCount; index++) {
+        entries.add(_DailyGridEntry.song(index));
+      }
+    } else {
+      final start = 8 + (page - 1) * 9;
+      for (var offset = 0; offset < 9; offset++) {
+        final index = start + offset;
+        if (index >= trackCount) break;
+        entries.add(_DailyGridEntry.song(index));
+      }
+    }
+    while (entries.length < 9) {
+      entries.add(const _DailyGridEntry.empty());
+    }
+    return entries;
+  }
+}
+
+class _DailyGridEntry {
+  const _DailyGridEntry.random() : isRandom = true, trackIndex = null;
+
+  const _DailyGridEntry.song(this.trackIndex) : isRandom = false;
+
+  const _DailyGridEntry.empty() : isRandom = false, trackIndex = null;
+
+  final bool isRandom;
+  final int? trackIndex;
+}
+
+class _RandomPlayTile extends StatelessWidget {
+  const _RandomPlayTile({required this.size, required this.onTap});
+
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Semantics(
+      button: true,
+      label: '随机播放今日推荐',
+      child: Material(
+        color: scheme.primaryContainer,
+        borderRadius: AppRadii.smAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: size,
+            child: Stack(
+              children: <Widget>[
+                Center(
+                  child: Icon(
+                    M3EIcons.shuffle,
+                    size: 32,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+                Positioned(
+                  left: AppSpacing.sm,
+                  right: AppSpacing.sm,
+                  bottom: AppSpacing.sm,
+                  child: Text(
+                    '随机播放',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: theme.typeScale.bodySmall.copyWith(
+                      color: scheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DailySongTile extends StatelessWidget {
+  const _DailySongTile({
+    required this.track,
+    required this.size,
+    required this.onTap,
+  });
+
+  final rust.UiTrack track;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+
+    return Semantics(
+      button: true,
+      label: '${track.title} · ${track.artist}',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: AppRadii.smAll,
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: size,
+            child: ClipRRect(
+              borderRadius: AppRadii.smAll,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  OnlineCover(url: track.coverId, size: size),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: <Color>[
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.72),
+                          ],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.sm,
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                          AppSpacing.sm,
+                        ),
+                        child: Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typeScale.bodySmall.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            shadows: const <Shadow>[
+                              Shadow(color: Colors.black54, blurRadius: 4),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DailyPageIndicator extends StatelessWidget {
+  const _DailyPageIndicator({
+    required this.pageCount,
+    required this.currentPage,
+  });
+
+  final int pageCount;
+  final int currentPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return Semantics(
+      label: '第 ${currentPage + 1} 页，共 $pageCount 页',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          for (var index = 0; index < pageCount; index++)
+            AnimatedContainer(
+              duration: reduceMotion ? Duration.zero : AppMotion.fast,
+              curve: AppMotion.standardCurve,
+              width: index == currentPage ? 18 : 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: BoxDecoration(
+                color: index == currentPage
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.28),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DailyGridSkeleton extends StatelessWidget {
+  const _DailyGridSkeleton({required this.gutter});
+
+  final double gutter;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final pageWidth = math.max(0.0, constraints.maxWidth - gutter * 2);
+        final cellWidth = math.max(0.0, (pageWidth - _dailyGridGap * 2) / 3);
+        final gridHeight = cellWidth * 3 + _dailyGridGap * 2;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: AppSectionHeader(
+                title: '今日推荐',
+                subtitle: '您可能会喜欢的歌曲',
+                titleColorRole: AppColorRole.primary,
+                padding: AppInsets.sectionHeader,
+              ),
+            ),
+            SizedBox(
+              height: gridHeight,
+              child: GridView.builder(
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: _dailyGridGap,
+                  crossAxisSpacing: _dailyGridGap,
+                  childAspectRatio: 1,
+                ),
+                itemCount: 9,
+                itemBuilder: (BuildContext context, int index) {
+                  return ClipRRect(
+                    borderRadius: AppRadii.smAll,
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(
+                          child: ColoredBox(color: scheme.surfaceContainerHigh),
+                        ),
+                        Positioned(
+                          left: AppSpacing.sm,
+                          right: AppSpacing.sm,
+                          bottom: AppSpacing.sm,
+                          child: Container(
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DailyGridMessage extends StatelessWidget {
+  const _DailyGridMessage({
+    required this.gutter,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.onRetry,
+  });
+
+  final double gutter;
+  final IconData icon;
+  final String title;
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: gutter),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          AppSectionHeader(
+            title: '今日推荐',
+            subtitle: '您可能会喜欢的歌曲',
+            titleColorRole: AppColorRole.primary,
+            padding: AppInsets.sectionHeader,
+          ),
+          AppSurface(
+            level: AppSurfaceLevel.container,
+            borderRadius: AppRadii.xlAll,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: <Widget>[
+                  Icon(icon, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(title, style: theme.typeScale.titleSmall),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          message,
+                          style: theme.typeScale.bodySmall.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onRetry != null) ...<Widget>[
+                    const SizedBox(width: AppSpacing.sm),
+                    M3EButton(
+                      style: M3EButtonStyle.tonal,
+                      size: M3EButtonSize.sm,
+                      label: const Text('重试'),
+                      onPressed: onRetry,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -477,6 +963,644 @@ void _openHomeCard(BuildContext context, rust_online.UiOnlineHomeItem item) {
         ),
         name: MobileRoutes.albumDetail,
       );
+  }
+}
+
+class _PrivateFmRadioSection extends ConsumerStatefulWidget {
+  const _PrivateFmRadioSection();
+
+  @override
+  ConsumerState<_PrivateFmRadioSection> createState() =>
+      _PrivateFmRadioSectionState();
+}
+
+class _PrivateFmRadioSectionState
+    extends ConsumerState<_PrivateFmRadioSection> {
+  _FmMode _mode = _FmMode.defaultMode;
+  int _previewIndex = 0;
+
+  Future<void> _selectMode(_FmMode mode) async {
+    if (mode == _mode) {
+      await onlineClearCache(ref);
+      ref.invalidate(_privateFmModeSongsProvider(mode.id));
+      return;
+    }
+    setState(() {
+      _mode = mode;
+      _previewIndex = 0;
+    });
+  }
+
+  Future<void> _refresh() async {
+    await onlineClearCache(ref);
+    ref.invalidate(_privateFmModeSongsProvider(_mode.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+    final tracksAsync = ref.watch(_privateFmModeSongsProvider(_mode.id));
+    final player = ref.watch(playerProvider);
+    final notifier = ref.read(playerProvider.notifier);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: const AppSectionHeader(
+            title: '私人 FM',
+            subtitle: '选择不同模式的电台',
+            titleColorRole: AppColorRole.primary,
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: AppSurface(
+            level: AppSurfaceLevel.container,
+            borderRadius: AppRadii.xlAll,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: m3e_core.M3EToggleButtonGroup(
+                    type: m3e_core.M3EButtonGroupType.connected,
+                    shape: m3e_core.M3EButtonShape.square,
+                    size: m3e_core.M3EButtonSize.sm,
+                    style: m3e_core.M3EButtonStyle.tonal,
+                    selectedIndex: _mode.index,
+                    semanticLabel: '私人 FM 模式',
+                    onSelectedIndexChanged: (int? index) {
+                      if (index == null) return;
+                      _selectMode(_FmMode.values[index]);
+                    },
+                    actions: <m3e_core.M3EToggleButtonGroupAction>[
+                      for (final mode in _FmMode.values)
+                        m3e_core.M3EToggleButtonGroupAction(
+                          label: Text(mode.label),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                tracksAsync.when(
+                  loading: () => SizedBox(
+                    height: 180,
+                    child: Center(
+                      child: M3ELoadingIndicator(
+                        color: scheme.primary,
+                        containerColor: scheme.surfaceContainerHighest,
+                      ),
+                    ),
+                  ),
+                  error: (_, _) => _PrivateFmRadioMessage(
+                    icon: M3EIcons.cloud_off,
+                    title: '暂时无法获取私人 FM',
+                    message: '检查网络或登录状态后重试',
+                    onRetry: _refresh,
+                  ),
+                  data: (List<rust.UiTrack> tracks) {
+                    if (tracks.isEmpty) {
+                      return _PrivateFmRadioMessage(
+                        icon: M3EIcons.auto_awesome,
+                        title: '还没有私人 FM 内容',
+                        message: '播放一些网易云歌曲后再试',
+                        onRetry: _refresh,
+                      );
+                    }
+
+                    final current = player.current;
+                    final isCurrentFm =
+                        current != null &&
+                        player.source == '私人 FM' &&
+                        tracks.any((track) => track.id == current.id);
+                    final matchedIndex = isCurrentFm
+                        ? tracks.indexWhere((track) => track.id == current.id)
+                        : -1;
+                    final displayIndex = isCurrentFm
+                        ? matchedIndex.clamp(0, tracks.length - 1).toInt()
+                        : _previewIndex.clamp(0, tracks.length - 1).toInt();
+                    final displayTrack = isCurrentFm
+                        ? current
+                        : tracks[displayIndex];
+                    final totalMs = isCurrentFm
+                        ? player.duration.inMilliseconds
+                        : displayTrack.durationSeconds.toInt() * 1000;
+                    final positionMs = isCurrentFm
+                        ? player.position.inMilliseconds
+                        : 0;
+                    final progress = totalMs > 0
+                        ? (positionMs / totalMs).clamp(0.0, 1.0)
+                        : 0.0;
+                    final isPlaying = isCurrentFm && player.isPlaying;
+                    final artistAlbum = displayTrack.album.trim().isEmpty
+                        ? displayTrack.artist
+                        : '${displayTrack.artist} - ${displayTrack.album}';
+                    final positionLabel = _formatDurationMs(positionMs);
+                    final totalLabel = totalMs > 0
+                        ? _formatDurationMs(totalMs)
+                        : displayTrack.duration;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            OnlineCover(url: displayTrack.coverId, size: 112),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    displayTrack.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typeScale.headlineSmall
+                                        .copyWith(
+                                          color: scheme.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xxs),
+                                  Text(
+                                    artistAlbum,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typeScale.bodyLarge.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xxs),
+                                  Text(
+                                    '$positionLabel / $totalLabel',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typeScale.labelMedium.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        if (isPlaying)
+                          m3e_core.M3ELinearWavyProgressIndicator(
+                            value: progress,
+                            color: scheme.primary,
+                            backgroundColor: scheme.surfaceContainerHighest,
+                            height: 16,
+                            strokeWidth: 6,
+                            trackStrokeWidth: 4,
+                            wavelength: 24,
+                            waveSpeed: 20,
+                          )
+                        else
+                          m3e_core.M3ELinearProgressIndicator(
+                            value: progress,
+                            color: scheme.primary,
+                            backgroundColor: scheme.surfaceContainerHighest,
+                            minHeight: 6,
+                          ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: <Widget>[
+                            M3EButton(
+                              style: M3EButtonStyle.filled,
+                              size: M3EButtonSize.sm,
+                              shape: M3EButtonShape.square,
+                              icon: Icon(
+                                isPlaying
+                                    ? M3EIcons.pause
+                                    : M3EIcons.play_arrow,
+                              ),
+                              label: Text(isPlaying ? '暂停' : '播放'),
+                              onPressed: () {
+                                if (isCurrentFm) {
+                                  notifier.toggle();
+                                } else {
+                                  notifier.load(
+                                    tracks,
+                                    displayIndex,
+                                    source: '私人 FM',
+                                  );
+                                }
+                              },
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            M3EButton(
+                              style: M3EButtonStyle.tonal,
+                              size: M3EButtonSize.sm,
+                              shape: M3EButtonShape.square,
+                              icon: const Icon(M3EIcons.skip_next),
+                              label: const Text('下一首'),
+                              onPressed: () {
+                                final nextIndex =
+                                    (displayIndex + 1) % tracks.length;
+                                setState(() => _previewIndex = nextIndex);
+                                notifier.load(
+                                  tracks,
+                                  nextIndex,
+                                  source: '私人 FM',
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _formatDurationMs(int milliseconds) {
+    final totalSeconds = math.max(0, milliseconds) ~/ 1000;
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    final minuteText = minutes.toString().padLeft(2, '0');
+    final secondText = seconds.toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '$hours:$minuteText:$secondText';
+    }
+    return '$minuteText:$secondText';
+  }
+}
+
+class _RadioSongCard extends StatelessWidget {
+  const _RadioSongCard({
+    required this.quoteLabel,
+    required this.quoteTitle,
+    required this.track,
+    required this.onPlay,
+  });
+
+  final String quoteLabel;
+  final String quoteTitle;
+  final rust.UiTrack track;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final meta = <String>[
+      if (track.artist.trim().isNotEmpty) track.artist,
+      if (track.album.trim().isNotEmpty) track.album,
+    ].join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Container(
+          constraints: const BoxConstraints(minHeight: 96),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            // 推荐引文使用 Material You 的三级容器色，跟随种子色变化，
+            // 同时避免 error 语义。
+            color: scheme.tertiaryContainer,
+            borderRadius: AppRadii.lgAll,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(
+                    M3EIcons.format_quote,
+                    size: 18,
+                    color: scheme.onTertiaryContainer,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    quoteLabel,
+                    style: theme.typeScale.labelMedium.copyWith(
+                      color: scheme.onTertiaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                '《$quoteTitle》',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.titleMedium.copyWith(
+                  color: scheme.onTertiaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: <Widget>[
+            OnlineCover(url: track.coverId, size: 56),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typeScale.titleSmall.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    meta.isEmpty ? track.artist : meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            M3EButton(
+              style: M3EButtonStyle.filled,
+              size: M3EButtonSize.sm,
+              shape: M3EButtonShape.square,
+              icon: const Icon(M3EIcons.play_arrow),
+              label: const Text('播放'),
+              onPressed: onPlay,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PrivateFmRadioSurface extends StatelessWidget {
+  const _PrivateFmRadioSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSurface(
+      level: AppSurfaceLevel.container,
+      borderRadius: AppRadii.xlAll,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: child,
+    );
+  }
+}
+
+class _PrivateFmRadioMessage extends StatelessWidget {
+  const _PrivateFmRadioMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+
+    return _PrivateFmRadioSurface(
+      child: Row(
+        children: <Widget>[
+          Icon(icon, color: scheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: theme.typeScale.titleSmall),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  message,
+                  style: theme.typeScale.bodySmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          M3EButton(
+            style: M3EButtonStyle.tonal,
+            size: M3EButtonSize.sm,
+            label: const Text('重试'),
+            onPressed: onRetry,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SeedRecommendationSection extends ConsumerStatefulWidget {
+  const _SeedRecommendationSection();
+
+  @override
+  ConsumerState<_SeedRecommendationSection> createState() =>
+      _SeedRecommendationSectionState();
+}
+
+class _SeedRecommendationSectionState
+    extends ConsumerState<_SeedRecommendationSection> {
+  _SeedRecommendationMode _mode = _SeedRecommendationMode.heart;
+
+  Future<void> _refresh() async {
+    await onlineClearCache(ref);
+    ref.invalidate(_seedRecommendationProvider(_mode));
+  }
+
+  void _selectMode(_SeedRecommendationMode mode) {
+    if (mode == _mode) {
+      _refresh();
+      return;
+    }
+    setState(() => _mode = mode);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+    final previewAsync = ref.watch(_seedRecommendationProvider(_mode));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: AppSectionHeader(
+            title: '为你推荐',
+            subtitle: '基于当前歌曲进行算法推荐',
+            titleColorRole: AppColorRole.primary,
+            trailing: m3e_core.M3EButton.icon(
+              style: m3e_core.M3EButtonStyle.tonal,
+              size: m3e_core.M3EButtonSize.sm,
+              shape: m3e_core.M3EButtonShape.round,
+              tooltip: '换一批',
+              icon: const Icon(M3EIcons.refresh),
+              label: const Text('换一批'),
+              onPressed: _refresh,
+            ),
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: SizedBox(
+            width: double.infinity,
+            child: AppSurface(
+              level: AppSurfaceLevel.container,
+              borderRadius: AppRadii.xlAll,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: m3e_core.M3EToggleButtonGroup(
+                      type: m3e_core.M3EButtonGroupType.connected,
+                      shape: m3e_core.M3EButtonShape.square,
+                      size: m3e_core.M3EButtonSize.sm,
+                      style: m3e_core.M3EButtonStyle.tonal,
+                      selectedIndex: _mode.index,
+                      semanticLabel: '为你推荐算法',
+                      onSelectedIndexChanged: (int? index) {
+                        if (index == null) return;
+                        _selectMode(_SeedRecommendationMode.values[index]);
+                      },
+                      actions: <m3e_core.M3EToggleButtonGroupAction>[
+                        for (final mode in _SeedRecommendationMode.values)
+                          m3e_core.M3EToggleButtonGroupAction(
+                            label: Text(mode.label),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  previewAsync.when(
+                    loading: () => SizedBox(
+                      height: 196,
+                      child: Center(
+                        child: M3ELoadingIndicator(
+                          color: scheme.primary,
+                          containerColor: scheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
+                    error: (Object error, StackTrace? stack) =>
+                        _SeedRecommendationMessage(
+                          icon: M3EIcons.auto_awesome,
+                          title: '暂时无法获取推荐',
+                          message: error.toString().contains('需要先播放')
+                              ? '先播放一首网易云歌曲再试'
+                              : '检查网络或登录状态后重试',
+                          onRetry: _refresh,
+                        ),
+                    data: (_SeedRecommendationPreview preview) {
+                      if (preview.tracks.isEmpty) {
+                        return _SeedRecommendationMessage(
+                          icon: M3EIcons.auto_awesome,
+                          title: '暂时没有推荐内容',
+                          message: '稍后刷新再试',
+                          onRetry: _refresh,
+                        );
+                      }
+                      final track = preview.tracks.first;
+                      return _RadioSongCard(
+                        quoteLabel: '基于这首歌',
+                        quoteTitle: preview.seed.title,
+                        track: track,
+                        onPlay: () => ref
+                            .read(playerProvider.notifier)
+                            .load(preview.tracks, 0, source: _mode.label),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SeedRecommendationMessage extends StatelessWidget {
+  const _SeedRecommendationMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Row(
+      children: <Widget>[
+        Icon(icon, color: scheme.onSurfaceVariant),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: theme.typeScale.titleSmall),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                message,
+                style: theme.typeScale.bodySmall.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        M3EButton(
+          style: M3EButtonStyle.tonal,
+          size: M3EButtonSize.sm,
+          label: const Text('重试'),
+          onPressed: onRetry,
+        ),
+      ],
+    );
   }
 }
 
@@ -818,6 +1942,7 @@ class _PersonalizedRecommendSection extends ConsumerWidget {
               padding: EdgeInsets.symmetric(horizontal: gutter),
               child: AppSectionHeader(
                 title: '个性化推荐',
+                subtitle: '猜您可能会喜欢的歌单',
                 titleColorRole: AppColorRole.primary,
                 titleRole: AppTextRole.titleLarge,
                 trailing: _SectionAction(
@@ -860,6 +1985,7 @@ class _TopListsSection extends ConsumerWidget {
               padding: EdgeInsets.symmetric(horizontal: gutter),
               child: const AppSectionHeader(
                 title: '排行榜',
+                subtitle: '当前 top 歌曲',
                 titleColorRole: AppColorRole.primary,
                 titleRole: AppTextRole.titleLarge,
                 padding: AppInsets.sectionHeader,
@@ -945,6 +2071,43 @@ class _TopListTile extends StatelessWidget {
   }
 }
 
+class _RecommendedPlaylistSection extends StatelessWidget {
+  const _RecommendedPlaylistSection({
+    required this.block,
+    required this.onOpen,
+  });
+
+  final rust_online.UiOnlineHomeBlock block;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = block.items
+        .where((item) => item.kind != 'song')
+        .toList(growable: false);
+    if (cards.isEmpty) return const SizedBox.shrink();
+
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+    final title = block.title.trim().isEmpty ? '推荐歌单' : block.title;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: AppSectionHeader(
+            title: title,
+            subtitle: '根据你的最近聆听精选',
+            titleColorRole: AppColorRole.primary,
+            trailing: _SectionAction(label: '全部', onPressed: onOpen),
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        _HomeBlockCardRow(cards: cards),
+      ],
+    );
+  }
+}
+
 class _RadarHomeSection extends ConsumerWidget {
   const _RadarHomeSection({required this.nickname, required this.onOpen});
 
@@ -961,101 +2124,24 @@ class _RadarHomeSection extends ConsumerWidget {
     ];
     if (cards.isEmpty) return const SizedBox.shrink();
 
-    final theme = M3ETheme.of(context);
-    final scheme = theme.colorScheme;
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
     final subtitle = nickname == null
         ? '根据你的最近聆听实时更新'
         : '$nickname · 根据最近聆听实时更新';
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: gutter),
-      child: Container(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: AppRadii.xxlAll,
-        ),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.sm,
-          AppSpacing.xs,
-          0,
-          AppSpacing.lg,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpacing.sm,
-                right: AppSpacing.lg,
-              ),
-              child: AppSectionHeader(
-                title: '雷达歌单',
-                subtitle: subtitle,
-                titleColorRole: AppColorRole.primary,
-                titleRole: AppTextRole.titleLarge,
-                leading: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: scheme.primaryContainer,
-                  child: Icon(
-                    M3EIcons.radar,
-                    size: 19,
-                    color: scheme.onPrimaryContainer,
-                  ),
-                ),
-                trailing: _SectionAction(label: '全部', onPressed: onOpen),
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-              ),
-            ),
-            _ExpressiveCardCarousel(
-              cards: cards,
-              height: 212,
-              edgeInset: 0,
-              radar: true,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeBlockSection extends StatelessWidget {
-  const _HomeBlockSection({required this.block, required this.onOpen});
-
-  final rust_online.UiOnlineHomeBlock block;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final cards = block.items
-        .where((item) => item.kind != 'song')
-        .toList(growable: false);
-    final tracks = block.items
-        .where((item) => item.kind == 'song')
-        .map(_trackFromHomeItem)
-        .toList(growable: false);
-    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
-    final isRecommended = block.title.contains('推荐歌单');
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
           padding: EdgeInsets.symmetric(horizontal: gutter),
           child: AppSectionHeader(
-            title: block.title,
-            subtitle: isRecommended ? '根据你的最近聆听精选' : null,
+            title: '雷达歌单',
+            subtitle: subtitle,
             titleColorRole: AppColorRole.primary,
-            titleRole: AppTextRole.titleLarge,
             trailing: _SectionAction(label: '全部', onPressed: onOpen),
             padding: AppInsets.sectionHeader,
           ),
         ),
-        if (cards.isNotEmpty) _HomeBlockCardRow(cards: cards),
-        if (cards.isNotEmpty && tracks.isNotEmpty)
-          const SizedBox(height: AppSpacing.md),
-        if (tracks.isNotEmpty)
-          _HomeSongColumns(tracks: tracks, source: block.title),
+        _HomeBlockCardRow(cards: cards),
       ],
     );
   }
@@ -1070,8 +2156,10 @@ class _SectionAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return m3e_core.M3EButton(
-      style: m3e_core.M3EButtonStyle.text,
-      size: m3e_core.M3EButtonSize.xs,
+      style: m3e_core.M3EButtonStyle.tonal,
+      size: m3e_core.M3EButtonSize.sm,
+      shape: m3e_core.M3EButtonShape.round,
+      tooltip: label,
       onPressed: onPressed,
       child: Text(label),
     );
@@ -1169,171 +2257,6 @@ class _HomeBlockCard extends StatelessWidget {
   }
 }
 
-class _ExpressiveCardCarousel extends ConsumerWidget {
-  const _ExpressiveCardCarousel({
-    required this.cards,
-    required this.height,
-    this.edgeInset = AppSpacing.sm,
-    this.radar = false,
-  });
-
-  final List<rust_online.UiOnlineHomeItem> cards;
-  final double height;
-  final double edgeInset;
-  final bool radar;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final baseTheme = M3ETheme.of(context);
-    final carouselTheme = baseTheme.carouselTheme.copyWith(
-      itemGap: AppSpacing.lg,
-    );
-
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: edgeInset),
-      child: M3ETheme(
-        data: baseTheme.copyWith(carouselTheme: carouselTheme),
-        child: M3ECarousel(
-          type: M3ECarouselType.contained,
-          isExtended: false,
-          showAll: false,
-          axis: Axis.horizontal,
-          height: height,
-          childElementBorderRadius: AppRadii.xl,
-          haptic: M3EHapticFeedback.light,
-          children: <M3ECarouselItem>[
-            ...cards.map((rust_online.UiOnlineHomeItem item) {
-              final coverColor = item.coverUrl == null
-                  ? null
-                  : ref.watch(onlineCoverColorProvider(item.coverUrl!)).value;
-              final bannerScheme = MaterialYouColorScheme.fromSeed(
-                coverColor ?? baseTheme.colorScheme.primary,
-                brightness: Brightness.dark,
-              );
-              final scrimColor = bannerScheme.surface.withValues(alpha: 0.84);
-              final meta = _cardMeta(item);
-              return M3ECarouselItem(
-                image: Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    _ExpressiveCardCover(item: item),
-                    if (radar)
-                      Positioned(
-                        top: AppSpacing.sm,
-                        left: AppSpacing.sm,
-                        child: _RadarCardBadge(scheme: bannerScheme),
-                      ),
-                  ],
-                ),
-                title: Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: baseTheme.typeScale.titleMedium.copyWith(
-                    color: bannerScheme.onSurface,
-                  ),
-                ),
-                subtitle: meta.isEmpty
-                    ? null
-                    : Text(
-                        meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: baseTheme.typeScale.bodySmall.copyWith(
-                          color: bannerScheme.onSurfaceVariant.withValues(
-                            alpha: 0.9,
-                          ),
-                        ),
-                      ),
-                applyDynamicTextContentTransform: false,
-                showScrim: M3ECarouselScrim.gradient(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[Colors.transparent, scrimColor],
-                  ),
-                ),
-                semanticLabel: item.title,
-                onTap: () => _openHomeCard(context, item),
-              );
-            }),
-            for (var index = 0; index < 2; index++)
-              const M3ECarouselItem(
-                image: SizedBox.expand(),
-                applyDynamicTextContentTransform: false,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ExpressiveCardCover extends ConsumerWidget {
-  const _ExpressiveCardCover({required this.item});
-
-  final rust_online.UiOnlineHomeItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = M3ETheme.of(context).colorScheme;
-    final cover = item.coverUrl?.trim() ?? '';
-    final proxyUrl = cover.isEmpty ? null : onlineImageProxyUrl(ref, cover);
-    final placeholder = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[scheme.primaryContainer, scheme.tertiaryContainer],
-        ),
-      ),
-      child: Center(
-        child: Icon(
-          M3EIcons.queue_music,
-          size: 44,
-          color: scheme.onPrimaryContainer,
-        ),
-      ),
-    );
-    if (proxyUrl == null) return placeholder;
-    return Image.network(
-      proxyUrl,
-      headers: onlineImageRequestHeaders(ref),
-      cacheWidth: 640,
-      fit: BoxFit.cover,
-      errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
-        return placeholder;
-      },
-    );
-  }
-}
-
-class _RadarCardBadge extends StatelessWidget {
-  const _RadarCardBadge({required this.scheme});
-
-  final M3EColorScheme scheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = M3ETheme.of(context).typeScale;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.88),
-        borderRadius: AppRadii.fullAll,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(M3EIcons.radar, size: 14, color: scheme.primary),
-          const SizedBox(width: AppSpacing.xs),
-          Text('雷达', style: type.labelSmall.copyWith(color: scheme.onSurface)),
-        ],
-      ),
-    );
-  }
-}
-
 String _cardMeta(rust_online.UiOnlineHomeItem item) {
   final parts = <String>[];
   if (item.trackCount > 0) parts.add('${item.trackCount} 首');
@@ -1356,312 +2279,7 @@ String _compactCount(int value) {
   return '$value';
 }
 
-class _HomeSongColumns extends ConsumerWidget {
-  const _HomeSongColumns({required this.tracks, required this.source});
-
-  static const int _rowsPerColumn = 4;
-  static const double _rowHeight = 56;
-
-  final List<rust.UiTrack> tracks;
-  final String source;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = M3ETheme.of(context);
-    final scheme = theme.colorScheme;
-    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
-    final columnWidth = (MediaQuery.sizeOf(context).width * 0.78).clamp(
-      240.0,
-      360.0,
-    );
-    final columnCount = (tracks.length / _rowsPerColumn).ceil();
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: gutter),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          for (
-            var columnIndex = 0;
-            columnIndex < columnCount;
-            columnIndex++
-          ) ...<Widget>[
-            if (columnIndex > 0) const SizedBox(width: AppSpacing.lg),
-            SizedBox(
-              width: columnWidth,
-              child: Builder(
-                builder: (BuildContext context) {
-                  final start = columnIndex * _rowsPerColumn;
-                  final end = (start + _rowsPerColumn).clamp(0, tracks.length);
-                  final columnTracks = tracks.sublist(start, end);
-                  return m3e_core.M3ESegmentedList.builder(
-                    itemCount: columnTracks.length,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    listPadding: EdgeInsets.zero,
-                    onTap: (int index) => ref
-                        .read(playerProvider.notifier)
-                        .load(tracks, start + index, source: source),
-                    decoration: m3e_core.M3ESegmentedListDecoration(
-                      color: scheme.secondaryContainer,
-                      splashColor: scheme.onSecondaryContainer.withValues(
-                        alpha: 0.12,
-                      ),
-                      highlightColor: scheme.onSecondaryContainer.withValues(
-                        alpha: 0.08,
-                      ),
-                      hoverColor: scheme.onSecondaryContainer.withValues(
-                        alpha: 0.08,
-                      ),
-                      outerRadius: 24,
-                      innerRadius: 12,
-                      pressedRadius: 8,
-                      pressedScale: 0.98,
-                      hoveredRadius: 16,
-                      gap: 4,
-                      padding: const EdgeInsets.all(4),
-                      margin: EdgeInsets.zero,
-                    ),
-                    itemBuilder: (BuildContext context, int index) {
-                      final track = columnTracks[index];
-                      return m3e_core.M3EListItem(
-                        minHeight: _rowHeight,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 4,
-                        ),
-                        leading: OnlineCover(url: track.coverId, size: 48),
-                        headline: Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        supportingText: Text(
-                          track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        headlineStyle: theme.typeScale.bodyMedium.copyWith(
-                          color: scheme.onSecondaryContainer,
-                        ),
-                        supportingTextStyle: theme.typeScale.bodySmall.copyWith(
-                          color: scheme.onSecondaryContainer.withValues(
-                            alpha: 0.75,
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class OnlineShortcutRow extends ConsumerWidget {
-  const OnlineShortcutRow({
-    super.key,
-    required this.dailyCover,
-    required this.heartCover,
-    required this.playlistCover,
-    required this.roamCover,
-    required this.radarCover,
-    required this.similarCover,
-    required this.onDaily,
-    required this.onHeart,
-    required this.onPlaylists,
-    required this.onRoam,
-    required this.onRadar,
-    required this.onSimilar,
-  });
-
-  final String? dailyCover;
-  final String? heartCover;
-  final String? playlistCover;
-  final String? roamCover;
-  final String? radarCover;
-  final String? similarCover;
-  final VoidCallback onDaily;
-  final VoidCallback onHeart;
-  final VoidCallback onPlaylists;
-  final VoidCallback onRoam;
-  final VoidCallback onRadar;
-  final VoidCallback onSimilar;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final baseTheme = M3ETheme.of(context);
-    final entries = <_ShortcutEntry>[
-      _ShortcutEntry(
-        title: '今日推荐',
-        subtitle: '今日限定好歌推荐',
-        icon: M3EIcons.today,
-        coverUrl: dailyCover,
-        onTap: onDaily,
-      ),
-      _ShortcutEntry(
-        title: '心动模式',
-        subtitle: '红心歌曲和相似推荐',
-        icon: M3EIcons.favorite,
-        coverUrl: heartCover,
-        onTap: onHeart,
-      ),
-      _ShortcutEntry(
-        title: '歌单推荐',
-        subtitle: '打工人续命歌单',
-        icon: M3EIcons.queue_music,
-        coverUrl: playlistCover,
-        onTap: onPlaylists,
-      ),
-      _ShortcutEntry(
-        title: '漫游',
-        subtitle: '多样频道无限唱听',
-        icon: M3EIcons.explore,
-        coverUrl: roamCover,
-        onTap: onRoam,
-      ),
-      _ShortcutEntry(
-        title: '雷达歌单',
-        subtitle: '反复聆听你爱的歌',
-        icon: M3EIcons.radar,
-        coverUrl: radarCover,
-        onTap: onRadar,
-      ),
-      _ShortcutEntry(
-        title: '相似歌曲',
-        subtitle: '从你喜欢的歌听起',
-        icon: M3EIcons.music_note,
-        coverUrl: similarCover,
-        onTap: onSimilar,
-      ),
-    ];
-    final carouselTheme = baseTheme.carouselTheme.copyWith(
-      itemGap: AppSpacing.sm,
-    );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      child: M3ETheme(
-        data: baseTheme.copyWith(carouselTheme: carouselTheme),
-        child: M3ECarousel(
-          type: M3ECarouselType.contained,
-          isExtended: false,
-          showAll: false,
-          axis: Axis.horizontal,
-          height: 220,
-          childElementBorderRadius: AppRadii.lg,
-          haptic: M3EHapticFeedback.light,
-          children: <M3ECarouselItem>[
-            ...entries.map((_ShortcutEntry entry) {
-              final coverColor = entry.coverUrl == null
-                  ? null
-                  : ref.watch(onlineCoverColorProvider(entry.coverUrl!)).value;
-              final bannerScheme = MaterialYouColorScheme.fromSeed(
-                coverColor ?? baseTheme.colorScheme.primary,
-                brightness: Brightness.dark,
-              );
-              final scrimColor = bannerScheme.surface.withValues(alpha: 0.82);
-              return M3ECarouselItem(
-                image: _ShortcutCover(entry: entry),
-                title: Text(
-                  entry.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: baseTheme.typeScale.titleMedium.copyWith(
-                    color: bannerScheme.onSurface,
-                  ),
-                ),
-                subtitle: Text(
-                  entry.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: baseTheme.typeScale.bodySmall.copyWith(
-                    color: bannerScheme.onSurfaceVariant.withValues(alpha: 0.9),
-                  ),
-                ),
-                applyDynamicTextContentTransform: false,
-                showScrim: M3ECarouselScrim.gradient(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[Colors.transparent, scrimColor],
-                  ),
-                ),
-                semanticLabel: '${entry.title}，${entry.subtitle}',
-                onTap: entry.onTap,
-              );
-            }),
-            // contained 的 trailing limit 会占用 3 个 slot。
-            // 补两个透明项，让最后一个真实歌单也能滚到最左侧。
-            for (var index = 0; index < 2; index++)
-              const M3ECarouselItem(
-                image: SizedBox.expand(),
-                applyDynamicTextContentTransform: false,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ShortcutEntry {
-  const _ShortcutEntry({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onTap,
-    this.coverUrl,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? coverUrl;
-}
-
-class _ShortcutCover extends ConsumerWidget {
-  const _ShortcutCover({required this.entry});
-
-  final _ShortcutEntry entry;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = M3ETheme.of(context).colorScheme;
-    final cover = entry.coverUrl?.trim() ?? '';
-    final proxyUrl = cover.isEmpty ? null : onlineImageProxyUrl(ref, cover);
-    final placeholder = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[scheme.primaryContainer, scheme.tertiaryContainer],
-        ),
-      ),
-      child: Center(
-        child: Icon(entry.icon, size: 42, color: scheme.onPrimaryContainer),
-      ),
-    );
-    if (proxyUrl == null) return placeholder;
-    return Image.network(
-      proxyUrl,
-      headers: onlineImageRequestHeaders(ref),
-      cacheWidth: 512,
-      fit: BoxFit.cover,
-      errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
-        return placeholder;
-      },
-    );
-  }
-}
-
-class OnlineHomeBlockPage extends ConsumerWidget {
+class OnlineHomeBlockPage extends ConsumerStatefulWidget {
   const OnlineHomeBlockPage({
     super.key,
     required this.title,
@@ -1672,42 +2290,124 @@ class OnlineHomeBlockPage extends ConsumerWidget {
   final List<rust_online.UiOnlineHomeItem> items;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OnlineHomeBlockPage> createState() =>
+      _OnlineHomeBlockPageState();
+}
+
+class _OnlineHomeBlockPageState extends ConsumerState<OnlineHomeBlockPage> {
+  bool _isGrid = true;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: mobileLargeSubpageAppBar(context, title: title),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: <Widget>[
-          M3EList(
-            color: scheme.surface,
-            variant: M3ECardVariant.filled,
-            itemCount: items.length,
-            onTap: (int index) => _openItem(context, ref, items[index]),
-            itemBuilder: (BuildContext context, int index) {
-              final item = items[index];
-              return M3EListItem(
-                headline: item.title,
-                supportingText: item.subtitle.isNotEmpty
-                    ? item.subtitle
-                    : item.artists,
-                leading: OnlineCover(url: item.coverUrl, size: 48),
-                trailing: const Icon(M3EIcons.chevron_right, size: 20),
-              );
-            },
-          ),
-        ],
+      appBar: AppPageBar.subpage(
+        title: widget.title,
+        onSearch: () => openMobileSearch(context),
+        showLayout: true,
+        isGrid: _isGrid,
+        onToggleLayout: () => setState(() => _isGrid = !_isGrid),
       ),
+      body: _buildBody(theme, scheme),
     );
   }
 
-  void _openItem(
-    BuildContext context,
-    WidgetRef ref,
-    rust_online.UiOnlineHomeItem item,
-  ) {
+  Widget _buildBody(M3EThemeData theme, M3EColorScheme scheme) {
+    if (widget.items.isEmpty) {
+      return Center(child: Text('暂无歌单', style: theme.typeScale.bodyMedium));
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: <Widget>[
+        if (_isGrid) _buildGrid(theme) else _buildList(scheme),
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Center(
+            child: Text(
+              '已加载全部',
+              style: theme.typeScale.bodySmall.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildList(M3EColorScheme scheme) {
+    return M3EList(
+      color: scheme.surface,
+      variant: M3ECardVariant.filled,
+      itemCount: widget.items.length,
+      onTap: (int index) => _openItem(context, widget.items[index]),
+      itemBuilder: (BuildContext context, int index) {
+        final item = widget.items[index];
+        return M3EListItem(
+          headline: item.title,
+          supportingText: _itemSubtitle(item),
+          leading: OnlineCover(url: item.coverUrl, size: 48),
+          trailing: const Icon(M3EIcons.chevron_right, size: 20),
+        );
+      },
+    );
+  }
+
+  Widget _buildGrid(M3EThemeData theme) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.72,
+      ),
+      itemCount: widget.items.length,
+      itemBuilder: (BuildContext context, int index) {
+        final item = widget.items[index];
+        return LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            return InkWell(
+              borderRadius: AppRadii.mdAll,
+              onTap: () => _openItem(context, item),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  OnlineCover(url: item.coverUrl, size: constraints.maxWidth),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typeScale.bodyMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    _itemSubtitle(item),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typeScale.bodySmall.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _itemSubtitle(rust_online.UiOnlineHomeItem item) {
+    return item.subtitle.isNotEmpty ? item.subtitle : item.artists;
+  }
+
+  void _openItem(BuildContext context, rust_online.UiOnlineHomeItem item) {
     if (item.id.isEmpty) return;
     switch (item.kind) {
       case 'list':

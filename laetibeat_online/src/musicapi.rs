@@ -29,6 +29,12 @@ struct FavoriteStatusData {
     is_favorite: bool,
 }
 
+#[derive(Debug, Deserialize)]
+struct CreatePlaylistData {
+    #[serde(default)]
+    id: String,
+}
+
 pub struct OnlineClient {
     http: HttpClient,
     instance_id: String,
@@ -167,6 +173,27 @@ impl OnlineClient {
             ],
         )?;
         Ok(())
+    }
+
+    pub fn create_netease_playlist(&self, name: &str, track_ids: &[String]) -> Result<String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(OnlineError::Api("歌单名不能为空".to_string()));
+        }
+        if track_ids.is_empty() {
+            return Err(OnlineError::Api("歌曲 ID 不能为空".to_string()));
+        }
+        let data: CreatePlaylistData = self.http.post_data(
+            "/api/v1/playlist/create",
+            &[
+                ("name", name.to_string()),
+                ("track_ids", track_ids.join(",")),
+            ],
+        )?;
+        if data.id.trim().is_empty() {
+            return Err(OnlineError::Api("创建歌单未返回歌单 ID".to_string()));
+        }
+        Ok(data.id)
     }
 
     pub fn netease_album_favorite_status(&self, album_id: &str) -> Result<bool> {

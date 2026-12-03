@@ -236,6 +236,18 @@ pub fn online_set_netease_playlist_favorite(
         .map_err(|error| error.to_string())
 }
 
+pub fn online_create_netease_playlist(
+    base_url: String,
+    token: Option<String>,
+    name: String,
+    track_ids: Vec<String>,
+) -> Result<String, String> {
+    let client = client(&base_url, token)?;
+    client
+        .create_netease_playlist(&name, &track_ids)
+        .map_err(|error| error.to_string())
+}
+
 pub fn online_netease_album_favorite_status(
     base_url: String,
     token: Option<String>,

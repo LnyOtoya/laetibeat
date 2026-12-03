@@ -135,6 +135,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/playlist/user", get(user_playlists))
         .route("/api/v1/playlist/status", get(playlist_favorite_status))
         .route("/api/v1/playlist/subscribe", post(set_playlist_favorite))
+        .route("/api/v1/playlist/create", post(create_playlist))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
         .route("/api/v1/ranking/toplists", get(top_lists))
@@ -1091,6 +1092,12 @@ struct CollectionParams {
     collected: bool,
 }
 
+#[derive(Debug, Deserialize)]
+struct CreatePlaylistParams {
+    name: String,
+    track_ids: Option<String>,
+}
+
 async fn liked_song_ids(State(state): State<SharedState>) -> ApiResult {
     let client = state.client.lock().await;
     let uid = require_login(&client).await?;
@@ -1192,6 +1199,89 @@ async fn set_playlist_favorite(
         "code": 200,
         "msg": "ok",
         "data": { "collected": params.collected }
+    })))
+}
+
+async fn create_playlist(
+    State(state): State<SharedState>,
+    Query(params): Query<CreatePlaylistParams>,
+) -> ApiResult {
+    let name = params.name.trim();
+    if name.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单名不能为空"));
+    }
+    if name.chars().count() > 40 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌单名不能超过 40 个字符",
+        ));
+    }
+    let track_ids = params
+        .track_ids
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    if track_ids.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌曲 ID 不能为空"));
+    }
+    if track_ids.len() > 1000 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "单个歌单最多添加 1000 首歌曲",
+        ));
+    }
+    if track_ids
+        .iter()
+        .any(|id| !id.chars().all(|ch| ch.is_ascii_digit()))
+    {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌曲 ID 格式不正确"));
+    }
+
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let created = client
+        .playlist_create(&NcmQuery::new().param("name", name))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&created.body, "网易云未接受创建歌单") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let playlist_id = created
+        .body
+        .pointer("/playlist/id")
+        .or_else(|| created.body.get("id"))
+        .map(value_string)
+        .unwrap_or_default();
+    if playlist_id.is_empty() {
+        return Err(api_error(
+            StatusCode::BAD_GATEWAY,
+            "创建歌单成功但未返回歌单 ID",
+        ));
+    }
+
+    let added = client
+        .playlist_tracks(
+            &NcmQuery::new()
+                .param("op", "add")
+                .param("pid", &playlist_id)
+                .param("tracks", &track_ids.join(",")),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&added.body, "网易云未接受添加歌曲") {
+        let _ = client
+            .playlist_delete(&NcmQuery::new().param("id", &playlist_id))
+            .await;
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "id": playlist_id, "name": name }
     })))
 }
 

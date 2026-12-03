@@ -7,13 +7,34 @@
 
 ## 2026-12-03 当前状态
 
-- 分支：`main` @ `dd90f93`，工作区干净，与 `origin/main` 同步。
+- 分支：`main` @ `77c0219`，工作区干净，与 `origin/main` 同步。
+- 当前开发分支：`feature/online-home-redesign`（由 `feature/home-daily-grid` 重命名），基于 `main` @ `77c0219`；本轮首页重设计提交在该分支，未合并 `main`。代码涉及 Flutter 首页/详情页、Rust Host/客户端与 FRB 生成绑定，文档同步更新 `ARCHITECTURE.md`、`PLAN.md`、`TODO.md`、`docs/mode-pages.md`。
 - 版本：`1.4.1`（`1.4.1+1004001`）；`v1.0.0`–`v1.4.1` 的 tag 与 GitHub Release 均已发布，最新 Release 含 9 个资产。
 - CI：最新 `main` commit 的 CI 与 Release workflow 均成功。
 - 已合并并保留分支：native（PR #1）、ui-skin-architecture（PR #2）、mode-navigation（PR #4）、网易云试听后备（PR #5）、在线收藏（PR #6）。
 - 已发布能力：本地 / Subsonic / QQ / 网易云四模式；网易云首页 feed、最近播放与收听上报；网易云歌曲 / 歌单 / 专辑收藏与 OpenSubsonic 歌曲收藏；歌词翻译与罗马音；Android 自适应图标。
 - 当前优先缺口：更新检查与 App 内下载、QQ 首页 feed / 在线媒体库 / 最近播放 / 收藏、Spotify / Apple Music 皮肤、在线账号云端统计、SAF 扫描部分失败重试、MPRIS、i18n 与死代码清理。
 - 说明：下方带日期的章节是演进记录；未勾选的「实测」条目代表人工验证 backlog，不代表功能一定未实现。
+
+## 2026-12-03 在线首页重设计（feature/online-home-redesign）
+
+- [x] 今日推荐改为 3×3 横滑网格；首格随机播放，其余封面 + 底部叠加标题；带页码指示；副标题“您可能会喜欢的歌曲”；右侧“全部”进入每日推荐详情页
+- [x] 推荐歌单移动到今日推荐下方，沿用 `HOMEPAGE_BLOCK_PLAYLIST_RCMD` 横向卡片行
+- [x] 私人 FM 重做：副标题“选择不同模式的电台”；标题在容器外；容器顶部为默认 / 熟悉 / 探索按钮组；封面 + 歌名 + 歌手 - 专辑 + 当前 / 总时长；只读 wavy / line 进度；播放 / 暂停 + 下一首
+- [x] 雷达歌单改为与推荐歌单相同的横向卡片行，移除旧大卡 Carousel
+- [x] 心动模式与相似歌曲合并为「为你推荐」：顶部按钮组切换；共用当前歌曲种子；心动走 `onlineIntelligence`，相似走 `onlineSimilarSongs`
+- [x] 首页固定七段：今日推荐 / 推荐歌单 / 私人 FM / 雷达歌单 / 为你推荐 / 个性化推荐 / 排行榜
+- [x] 个性化推荐、排行榜副标题分别为“猜您可能会喜欢的歌单”“当前 top 歌曲”
+- [x] 首页分区标题统一主题 primary 色，副标题使用中性 onSurfaceVariant 色
+- [x] 首页下拉刷新改用 `m3e_core.M3EPullToRefreshIndicator`，容器色 surfaceContainerHigh、指示器色 primary
+- [x] 为你推荐引文卡改用 tertiaryContainer / onTertiaryContainer，移除 error 色语义
+- [x] 移除六卡快捷入口、动态剩余 block 轮播、旧雷达 Carousel 及相关死代码
+- [x] 旧私人 FM 区域保留在 `_usePrivateFmRadio = false` 分支
+- [x] 今日推荐详情页复用媒体库在线歌单详情的 `OnlineTracksScaffold` 与 `AppPageBar.detail`
+- [x] 推荐歌单 / 雷达歌单 / 个性化推荐聚合详情页复用创建/收藏歌单集合页样式与 `AppPageBar.subpage`
+- [x] 今日推荐详情页“收藏为歌单”：命名弹窗默认 `今日推荐YYYY-MM-DD`；网易云创建远程歌单并批量加入当日歌曲；Host 新增 `/api/v1/playlist/create`
+- [ ] 真机验证首页布局、私人 FM 模式切换、为你推荐切换与播放
+- [x] 提交并推送 `feature/online-home-redesign`，暂不合并 `main`
 
 ## 2026-11-27 native 分支启动
 
@@ -68,6 +89,7 @@
 - 缓存：本地封面按需读取；远端封面内存 + 磁盘 LRU；网易云封面经本机 host 图片代理加载，其他在线封面按目标地址使用 HTTPS；歌词 SQLite 正负缓存；LX 歌词 SQLite 正缓存 + 封面磁盘 LRU；移动端缓存管理支持总上限滑块、分源明细与一键释放空间；「为你发现」按天写入 SQLite 缓存（`discovery_cache`），打开优先读缓存
 - 移动端：音乐库/搜索/设置/播放页/迷你播放器已完成；本地首页为「最新发行」轮播、「为你发现」、「最近加入」、「重拾旧爱」；`mobile_welcome_section` / `mobile_daily_section` 仍未接入，属于待清理旧组件
 - 移动端导航：底部 tab 为 首页 / 媒体库；最近、统计、一起听、设置通过首页 AppBar actions 进入；发现页已移除，推荐歌单与排行榜迁入首页
+- 移动端网易云首页（重设计中）：今日推荐 3×3、推荐歌单、私人 FM、雷达歌单、为你推荐、个性化推荐、排行榜；六卡快捷入口与动态 block 轮播已移除
 - 移动端在线媒体库分页：我喜欢的音乐与歌单/专辑详情支持滚动加载；歌曲 50/页、歌单 30/页、收藏专辑 25/页；歌单简介与专辑独立详情页已展示现有元数据
 - 移动端设置：入口页已迁移到 `m3e_core.M3ESegmentedColumn`；具体设置子页尚未统一迁移
 - 移动端 OpenSubsonic：连接、测试、扫描、歌单、艺术家简介、专辑/曲目浏览已接入真实数据；「为你发现」使用最近聆听艺术家的 `getSimilarSongs2`；本地音乐目录已接入 Android SAF tree URI

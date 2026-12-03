@@ -2,6 +2,7 @@
 abstract final class MobileRoutes {
   static const String home = '/';
   static const String discovery = '/home/discovery';
+  static const String onlineDaily = '/home/daily';
   static const String library = '/library';
   static const String librarySongs = '/library/songs';
   static const String libraryPlaylists = '/library/playlists';

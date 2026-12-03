@@ -38,7 +38,7 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
               false
         : false;
     final description = (playlist.description ?? '').trim();
-    return _OnlineTracksScaffold(
+    return OnlineTracksScaffold(
       title: playlist.name,
       subtitle: [
         if (playlist.creator != null && playlist.creator!.isNotEmpty)
@@ -106,7 +106,7 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
     final isFavorite = isNetease
         ? ref.watch(onlineNeteaseAlbumFavoriteProvider(album.id)).value ?? false
         : false;
-    return _OnlineTracksScaffold(
+    return OnlineTracksScaffold(
       title: album.name,
       subtitle: '',
       coverUrl: album.coverUrl,
@@ -165,7 +165,7 @@ class OnlineTopListDetailPage extends ConsumerWidget {
       );
       return all.skip(offset).take(limit).toList(growable: false);
     };
-    return _OnlineTracksScaffold(
+    return OnlineTracksScaffold(
       title: topList.name,
       subtitle: topList.updateFrequency ?? '',
       coverUrl: topList.coverUrl,
@@ -722,7 +722,7 @@ class OnlineLikedSongsPage extends ConsumerWidget {
             : (playlist.creator?.trim().isNotEmpty == true
                   ? playlist.creator!
                   : '网易云用户');
-        return _OnlineTracksScaffold(
+        return OnlineTracksScaffold(
           title: '我喜欢的音乐',
           subtitle: '',
           coverUrl: playlist.coverUrl,
@@ -764,8 +764,9 @@ String _albumMeta(rust_online.UiOnlineAlbum album) {
   ]);
 }
 
-class _OnlineTracksScaffold extends ConsumerStatefulWidget {
-  const _OnlineTracksScaffold({
+class OnlineTracksScaffold extends ConsumerStatefulWidget {
+  const OnlineTracksScaffold({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.coverUrl,
@@ -811,11 +812,11 @@ class _OnlineTracksScaffold extends ConsumerStatefulWidget {
   final VoidCallback? onInfoTap;
 
   @override
-  ConsumerState<_OnlineTracksScaffold> createState() =>
-      _OnlineTracksScaffoldState();
+  ConsumerState<OnlineTracksScaffold> createState() =>
+      OnlineTracksScaffoldState();
 }
 
-class _OnlineTracksScaffoldState extends ConsumerState<_OnlineTracksScaffold> {
+class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   static const int _pageSize = 50;
 
   final List<rust.UiTrack> _items = <rust.UiTrack>[];
