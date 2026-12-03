@@ -1,9 +1,19 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-12-01
-> 当前阶段：native 分支启动。`gomusic` 分支保留 go-music-api 实现；`native` 分支改用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar，并做本地 / Subsonic / QQ / 网易云独立模式。
+> 最后更新：2026-12-03
+> 当前阶段：`main` 稳定线，版本 `1.4.1`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
-> **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」的条目是历史记录；`main` / `gomusic` 已移除旧 Node 实现。native 分支设计见 `docs/native-modes-migration.md`。
+> **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
+
+## 2026-12-03 当前状态
+
+- 分支：`main` @ `dd90f93`，工作区干净，与 `origin/main` 同步。
+- 版本：`1.4.1`（`1.4.1+1004001`）；`v1.0.0`–`v1.4.1` 的 tag 与 GitHub Release 均已发布，最新 Release 含 9 个资产。
+- CI：最新 `main` commit 的 CI 与 Release workflow 均成功。
+- 已合并并保留分支：native（PR #1）、ui-skin-architecture（PR #2）、mode-navigation（PR #4）、网易云试听后备（PR #5）、在线收藏（PR #6）。
+- 已发布能力：本地 / Subsonic / QQ / 网易云四模式；网易云首页 feed、最近播放与收听上报；网易云歌曲 / 歌单 / 专辑收藏与 OpenSubsonic 歌曲收藏；歌词翻译与罗马音；Android 自适应图标。
+- 当前优先缺口：更新检查与 App 内下载、QQ 首页 feed / 在线媒体库 / 最近播放 / 收藏、Spotify / Apple Music 皮肤、在线账号云端统计、SAF 扫描部分失败重试、MPRIS、i18n 与死代码清理。
+- 说明：下方带日期的章节是演进记录；未勾选的「实测」条目代表人工验证 backlog，不代表功能一定未实现。
 
 ## 2026-11-27 native 分支启动
 
@@ -30,8 +40,12 @@
 - [x] 保留 `laetibeat_online` 作为 native host 统一客户端
 - [x] native 通过 PR 合并回 main（PR #1）
 - [x] 发布 1.1.0 版本号、CHANGELOG 与预检
-- [ ] 确认 1.1.0 Release 资产
+- [x] 确认 1.1.0–1.4.1 Release 资产
 - [x] UI Skin 骨架（默认 Material 3 Expressive）
+- [x] 1.2.0 在线导航 / 首页整合 / 分页
+- [x] 1.3.0 歌词翻译与罗马音、最近播放、收听上报
+- [x] 1.4.0 在线收藏
+- [x] 1.4.1 Android 自适应与 Monochrome 图标
 - [ ] Spotify 皮肤
 - [ ] Apple Music 皮肤
 
@@ -51,23 +65,24 @@
 
 - 本地音乐：扫描、增量复用、专辑/艺术家聚合、播放、封面、歌词、统计、推荐
 - Navidrome：单服务端配置、手动同步、SQLite 快照、浏览/搜索/播放、封面/歌词、scrobble
-- 缓存：本地封面按需读取；远端封面内存 + 磁盘 LRU；在线音源封面当前直连 HTTPS；歌词 SQLite 正负缓存；LX 歌词 SQLite 正缓存 + 封面磁盘 LRU；移动端缓存管理支持总上限滑块、分源明细与一键释放空间；「为你发现」按天写入 SQLite 缓存（`discovery_cache`），打开优先读缓存
-- 移动端：音乐库/搜索/设置/播放页/迷你播放器已完成；首页现为「最新发行」轮播、「为你发现」、「最近加入」、「重拾旧爱」；`mobile_welcome_section` / `mobile_daily_section` 仍未接入，属于待清理旧组件
+- 缓存：本地封面按需读取；远端封面内存 + 磁盘 LRU；网易云封面经本机 host 图片代理加载，其他在线封面按目标地址使用 HTTPS；歌词 SQLite 正负缓存；LX 歌词 SQLite 正缓存 + 封面磁盘 LRU；移动端缓存管理支持总上限滑块、分源明细与一键释放空间；「为你发现」按天写入 SQLite 缓存（`discovery_cache`），打开优先读缓存
+- 移动端：音乐库/搜索/设置/播放页/迷你播放器已完成；本地首页为「最新发行」轮播、「为你发现」、「最近加入」、「重拾旧爱」；`mobile_welcome_section` / `mobile_daily_section` 仍未接入，属于待清理旧组件
 - 移动端导航：底部 tab 为 首页 / 媒体库；最近、统计、一起听、设置通过首页 AppBar actions 进入；发现页已移除，推荐歌单与排行榜迁入首页
 - 移动端在线媒体库分页：我喜欢的音乐与歌单/专辑详情支持滚动加载；歌曲 50/页、歌单 30/页、收藏专辑 25/页；歌单简介与专辑独立详情页已展示现有元数据
 - 移动端设置：入口页已迁移到 `m3e_core.M3ESegmentedColumn`；具体设置子页尚未统一迁移
-- 移动端 OpenSubsonic：连接、测试、扫描、歌单、艺术家简介、专辑/曲目浏览已接入真实数据；「为你发现」使用最近聆听艺术家的 `getSimilarSongs2`
+- 移动端 OpenSubsonic：连接、测试、扫描、歌单、艺术家简介、专辑/曲目浏览已接入真实数据；「为你发现」使用最近聆听艺术家的 `getSimilarSongs2`；本地音乐目录已接入 Android SAF tree URI
 - 音效：移动端已接入系统 5 段均衡器、淡入淡出；配置音源后自动切换默认歌曲来源
-- 歌词：已接入 LRCLIB、LiriQo 搜索，支持逐字/逐行/静态标记、翻译与临时应用
+- 歌词：已接入 LRCLIB、LiriQo 搜索；网易云歌词支持原词、翻译、罗马音；内容设置可选择歌词显示模式
 - 跨平台：Linux 桌面可用；Android UI 已解耦，audio_service 后台/锁屏/通知已验证；Windows/macOS 打包未开始
 - LX 音源：QuickJS、inited、HTTP、AES/RSA、setTimeout、SourceStore、SourceManager、FRB facade、移动端管理 UI、五平台独立搜索、`musicUrl` / `lyric` / `pic` 播放链路已打通
 - LX 剩余重点：脚本执行安全与中断、源生命周期与懒加载、异步 request broker、真实源联调
-- 主要功能缺口：收藏/歌单编辑/队列编辑/下载、网易云艺人主页与详情信息子页、热搜/搜索建议、在线账号统计、移动端 SAF、MPRIS 迁移、高级 DSP/响度归一、真实电台内容
+- 收藏：本地艺人 / 专辑 / 歌单使用 SharedPreferences；网易云歌曲 / 歌单 / 专辑与 OpenSubsonic 歌曲已接入远端收藏；QQ 收藏未接入
+- 主要功能缺口：QQ 收藏 / QQ 在线媒体库与最近播放、歌单编辑、队列编辑、下载、网易云艺人主页与详情信息子页、热搜/搜索建议、在线账号统计、MPRIS 迁移、高级 DSP/响度归一、真实电台内容
 - 音频后端：桌面 media_kit；Android 使用 just_audio + audio_service；音频效果第一版已接入
 - 设计系统：新增 `lib/design/`（颜色/字体/间距/圆角/尺寸/动效/断点 token、Material You 官方取色、`AppArtwork` / `AppText` / `AppMediaRow` 等基础组件）；页面级左右 gutter 统一为 `AppLayout.pageGutter` + `AppPageBody`；具体页面尚未全部迁移
 - 新 UI 方向：继续 Flutter；`m3e_core` / `material_3_expressive` 只作组件库；Shell、路由、主题与取色自管；MiniPlayer + NavBar 为悬浮 BottomOverlay；移动端所有页面（含 Full Player）共用 root Navigator，Tab 是 Shell 状态（2026-11-28）
-- 发布工程：正式签名、CI/Release workflow 已配置；首个 tag/Release 与 App 内更新检查仍待完成，见下方「2026-11-26 发布基础与更新链路」。
-- 在线音源：内置 go-music-api host（网易云/QQ）+ 洛雪后备；旧 Node API Provider 已移除，见 `docs/musicapi-migration.md`
+- 发布工程：正式签名、CI/Release workflow 已配置；`v1.0.0`–`v1.4.1` 已发布；App 内更新检查仍未实现，见下方「2026-11-26 发布基础与更新链路」。
+- 在线音源：`main` 使用 QQ / 网易云独立 Rust sidecar；洛雪作为后备；go-music-api host 仅存在于 `gomusic` 分支，见 `docs/native-modes-migration.md`。
 
 ## 2026-11-26 发布基础与更新链路（新优先级）
 
@@ -78,14 +93,14 @@
 ### 当前发布现状
 
 - [x] 已有 GitHub remote：`git@github.com:LnyOtoya/laetibeat.git`
-- [x] 首个版本基线确定：`1.0.0`；pubspec 当前 `1.0.0+1`，CI 发布时按 tag 覆盖 versionName / versionCode
+- [x] 首个版本基线确定：`1.0.0`；pubspec 当前 `1.4.1+1004001`，CI 发布时按 tag 覆盖 versionName / versionCode
 - [x] Android `release` 构建已改为读取 `key.properties`，不再使用 debug keystore
 - [x] 缺少签名配置时 release 构建会直接失败；debug 构建不受影响
 - [x] 已生成正式 PKCS12 keystore 和本地 `android/key.properties`（均不提交）
 - [x] `flutter build apk --release` 成功；`apksigner` 验证证书为 `CN=Lny Otoya`，非 debug 证书
-- [x] 已添加 CI / Release workflow，待首次 GitHub Actions 运行验证
+- [x] 已添加 CI / Release workflow，并已在 v1.0.0–v1.4.1 通过
 - [x] split-per-abi 本地构建成功：arm64-v8a 74 MB / armeabi-v7a 68 MB / x86_64 78 MB
-- [ ] 无 tag / GitHub Release
+- [x] 已发布 tag 与 GitHub Release：`v1.0.0`–`v1.4.1`，最新 Release 含 9 个资产
 - [ ] `applicationId` 仍为 `com.otimeum.laetibeat`，需确认最终包名；debug 后缀 `.debug` 保留
 - [x] 版本策略确定：tag `vMAJOR.MINOR.PATCH`；versionName 取 tag；versionCode 由 semver 计算
 - [x] 设置页版本号改为 `PackageInfo` 读取真实 versionName，不再写死 `0.1.0`
@@ -116,7 +131,7 @@
   - [x] push / PR：`flutter analyze`、`flutter test`、`cargo test --workspace`
   - [x] 固定 Flutter 3.50.1 / Rust 1.99.0 / JDK 17
   - [x] 缓存 Flutter pub、Gradle、Cargo
-  - [ ] 首次 GitHub Actions 运行通过
+  - [x] 首次 GitHub Actions 运行通过（2026-12-01，`dd90f93`）
 - [x] P0-REL-5 新增 Release workflow（`.github/workflows/release.yml`）
   - [x] 触发：推送 `v*` tag 或 `workflow_dispatch`
   - [x] 注入 `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD`
@@ -127,13 +142,13 @@
   - [x] 权限 `contents: write`
   - [x] 在 GitHub 仓库配置 4 个签名 Secrets
   - [x] 新增 `CHANGELOG.md`；workflow 按 tag 提取对应版本段落并追加安装说明
-  - [ ] 首次 tag 发布验证
-- [ ] P0-REL-6 首个正式 Release 验证
-  - 从旧版正式签名包覆盖安装成功
-  - 从 GitHub Release 下载安装成功
-  - versionName / versionCode 与 tag 一致
-- [ ] P0-REL-7 文档化发布流程
-  - 打 tag、CI、keystore 备份、回滚/撤包步骤
+  - [x] 首次 tag 发布验证（v1.1.0 起持续成功，最新 v1.4.1）
+- [x] P0-REL-6 首个正式 Release 验证
+  - GitHub Release 资产已确认：v1.0.0–v1.4.1 均已发布，最新 9 个资产
+  - versionName / versionCode 由 Release workflow 校验
+  - [ ] 从旧版正式签名包覆盖安装、真机下载安装抽检（下次发版执行）
+- [x] P0-REL-7 文档化发布流程
+  - 打 tag、CI、回滚/撤包步骤见 `docs/release-checklist.md`
   - [x] CHANGELOG 维护规则：平时写 `[Unreleased]`；发版时改成版本号+日期，并在顶部新增空 `[Unreleased]`
 
 ### Phase 1：更新检查 MVP（随后做）
@@ -189,10 +204,10 @@
 
 ### 推荐执行顺序
 
-1. P0-REL-1 ～ P0-REL-3（签名与版本）
-2. P0-REL-4 ～ P0-REL-6（CI、首个 Release）
-3. P1-UPD-1 ～ P1-UPD-6（检查更新 MVP）
-4. P2-UPD-1 ～ P2-UPD-5（应用内下载安装）
+1. P1-UPD-1 ～ P1-UPD-6（检查更新 MVP；当前未实现）
+2. P2-UPD-1 ～ P2-UPD-5（应用内下载安装）
+3. QQ 首页 feed、QQ 在线媒体库、最近播放与收藏
+4. Spotify / Apple Music 皮肤与共享 controller
 5. 回到既有 P0/P1/P2 TODO
 
 ### 验收口径
@@ -200,8 +215,8 @@
 - [ ] AppBar 中更新按钮位于设置左侧，折叠态与设置一致显示
 - [ ] 点击后 3 秒内给出结果：有新版本弹 M3E 弹窗，无新版本 SnackBar，网络错误不崩溃
 - [ ] 弹窗能滚动查看完整更新内容，操作不超过两个
-- [ ] Release 页面能打开正确版本；Android 安装包签名一致
-- [ ] CI 在 PR 上跑通；tag 能自动发布 APK
+- [x] Release 页面能打开正确版本；Android 安装包签名一致
+- [x] CI 在 PR 上跑通；tag 能自动发布 APK
 
 ## 2026-11-26 导航调整：电台 → 发现
 
@@ -531,6 +546,7 @@
   - 位置示例：`laetibeat_flutter/lib/pages/mobile/home/mobile_home_content.dart`（最近加入“查看更多”、歌曲收藏）；`laetibeat_flutter/lib/pages/mobile/library/albums/album_detail_page.dart`（收藏）；`laetibeat_flutter/lib/pages/mobile/library/artists/artist_detail_page.dart`（收藏/热门歌曲/随机播放）；`laetibeat_flutter/lib/pages/mobile/library/views/songs_library_view.dart`（批量收藏）；`laetibeat_flutter/lib/pages/mobile/library/widgets/library_layout_control_bar.dart`（排序）；`laetibeat_flutter/lib/pages/mobile/settings/mobile_settings_page.dart`（备份/关于）；`laetibeat_flutter/lib/pages/mobile/settings/content/mobile_content_settings_page.dart`（歌词恢复默认第三项 `onTap` 未处理）；`laetibeat_flutter/lib/pages/mobile/radio/mobile_radio_page.dart`（电台占位空状态）
   - 修复/验收：实现、隐藏或明确禁用并标注“即将支持”，避免用户误以为功能存在
   - 2026-11-24 校正：首页旧“查看更多/收藏”行号已失效；设置页入口已改 segmented list；电台 tab 已接入但页面仍为占位
+  - 2026-12-03 校正：本地与网易云 / Subsonic 收藏已接入；仍需逐项核查批量收藏、“查看更多”、排序、备份等入口
 
 - [ ] P2-2 桌面端与移动端功能分叉
   - 现状：桌面设置 `playerAudio` / `storage` / `backup` / `changelog` 仍是 `SettingsPlaceholder`（`laetibeat_flutter/lib/pages/desktop/settings/settings_content.dart:21-31`）；桌面搜索无 LX；`ChartPage` / `PlaylistPage` 仍为 `Placeholder`；`linux_mpris.dart` 未接入，`mediaSessionServiceProvider` 始终 Noop；设置有下载目录但无下载写入
@@ -548,7 +564,7 @@
 
 - [ ] P2-5 死代码、死测试与文档漂移
   - 现状（已确认无业务引用）：`AppMorphingTabBar` + 6 个 morphing 测试、`MobileSearchInlineView` / `MobileSearchBrowseView`、`MobileWelcomeSection` / `MobileDailySection` / `mobile_home_constants.dart`、`AppThemeFactory`、`linux_mpris.dart`、`playback_settings.dart` / `library_settings.dart` / `notifications_settings.dart` / `audio_output_settings.dart`、`selectable_card_list.dart` / `squish_button_pair.dart`、`lib/pages/tmp.dart.bak`
-  - 文档：2026-11-24 审查发现 `ARCHITECTURE.md` 描述旧的嵌套 Navigator + `NavigatorPopHandler`、移动端目录选择返回 null、移动端 MediaKit 等；导航描述已于 2026-11-28 更新，其余漂移仍需核查
+  - 文档：2026-11-24 审查发现 `ARCHITECTURE.md` 描述旧的嵌套 Navigator + `NavigatorPopHandler`、移动端目录选择返回 null、移动端 MediaKit 等；导航描述已于 2026-11-28 更新，文档已于 2026-12-03 再次同步（SAF、收藏、发布状态）；死代码清理仍未完成
   - 修复/验收：删除已确认不再使用的组件/测试；同步更新 `ARCHITECTURE.md` 与 TODO 历史勾选项；补一条“无引用文件”检查
 
 - [ ] P2-6 本地歌单快照丢失远端曲目元数据

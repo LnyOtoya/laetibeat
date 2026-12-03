@@ -1,6 +1,7 @@
 # Laetibeat 前端结构说明
 
-> 最后更新：2026-12-01
+> 最后更新：2026-12-03
+> 当前版本：`1.4.1`，`main` 分支。
 
 本文档说明 `lib/` 的目录组成、桌面端/移动端入口、共享层边界，以及新增页面时的放置位置。
 
@@ -152,11 +153,14 @@ lib/widgets/settings/music_library_provider.dart
 lib/widgets/settings/subsonic_provider.dart
 lib/widgets/settings/remote_sync_provider.dart
 lib/widgets/settings/settings_provider.dart
+lib/widgets/settings/favorites_provider.dart
 
 lib/widgets/remote_browser_provider.dart
 lib/widgets/recommendation_provider.dart
 lib/widgets/player/playback_stats.dart
 ```
+
+收藏状态由 `favorites_provider.dart` 统一管理：本地艺人 / 专辑 / 歌单使用 `SharedPreferences` 持久化；网易云歌曲、歌单、专辑与 OpenSubsonic starred 通过 Rust API 读写；QQ 在线收藏尚未接入。
 
 这些 Provider 是两端共用的数据与业务状态，不应复制到桌面端或移动端页面里。
 
@@ -197,7 +201,7 @@ lib/core/services/window_service.dart
 
 | 服务 | 桌面端实现 | 移动端现状 |
 |---|---|---|
-| DirectoryPicker | Rust `rfd` 目录选择 | 返回 null，待接 SAF / READ_MEDIA_AUDIO |
+| DirectoryPicker | Rust `rfd` 目录选择 | Android 使用 SAF tree URI；其他移动平台回退 `file_picker` |
 | WindowService | `window_manager` | `NoopWindowService` |
 | MediaSessionService | 当前 Noop（MPRIS 暂停用） | 当前仍为 Noop；Android 系统媒体会话由下方的 `audio_service` 独立承接 |
 | PlaybackBackend | `MediaKitBackend` | `JustAudioBackend`（Android / iOS） |
@@ -262,7 +266,7 @@ core           -> pages
 
 - `lib/pages/tmp.dart.bak` 是旧备份文件，不参与编译；确认不再需要后可删除。
 - 移动端 Shell、播放器、音乐库、搜索和设置页面已接入；模式页面的具体能力与待办以 `docs/mode-pages.md` 和 `TODO.md` 为准。
-- `MobileDirectoryPicker` 仍返回 null，移动端本地音乐目录选择尚未接入。
+- Android 本地音乐目录选择已接入 SAF tree URI；扫描部分失败可能永久漏曲目，见 `TODO.md` P2-9。
 - `MediaSessionService` 抽象仍为 Noop；Android 媒体通知和系统播放控制由 `audio_service` 单独提供，桌面端 MPRIS 集成仍未接入。
 
 ## 10. 验证命令

@@ -1,9 +1,10 @@
 # Laetibeat 在线音源迁移设计（gomusic 分支）
 
-> **分支限定**：本方案仅适用于 `gomusic` 分支。`native` 分支已转向 `QQMusicApi-rs`（QQ）+ `ncm-api-rs`（网易云）的 Rust 原生 sidecar，详见 `docs/native-modes-migration.md`。
-> 最后更新：2026-11-27
-> 决策：旧网易云 Node API 已从 `main` 删除；**不做 overlay / 兼容层**；网易云和 QQ 统一走 `go-music-api`；host 随 App 内置，不再需要 NAS/Docker；发现页已接入网易云/QQ 平台切换。
-> 旧实现完整保存在 `api` 分支；本文档只描述 `main` 的目标方案。
+> **分支限定**：本方案仅适用于已冻结的 `gomusic` 分支。`main` 已通过 PR #1 合入 native 实现，改用 `QQMusicApi-rs`（QQ）+ `ncm-api-rs`（网易云）的 Rust 原生 sidecar，详见 `docs/native-modes-migration.md`。
+> 最后更新：2026-12-03
+> 决策：旧网易云 Node API 已从 `main` 删除；**不做 overlay / 兼容层**；网易云和 QQ 统一走 `go-music-api`；host 随 App 内置，不再需要 NAS/Docker。
+> 状态：历史设计文档。文中的发现页、内置/远程模式和 go-music-api 端点只反映 `gomusic` 分支；`main` 的导航与实现已变化，不再以本文为准。
+> 旧实现完整保存在 `api` 分支。
 
 ---
 
@@ -22,9 +23,9 @@
 
 ---
 
-## 1. 当前状态（2026-11-27）
+## 1. gomusic 分支状态（2026-11-27，历史）
 
-`main` 已完成旧网易云清理：
+`gomusic` 分支已完成旧网易云清理：
 
 - 删除 `laetibeat_netease` crate、FRB `api/netease.rs`、生成绑定。
 - 删除网易云页面、provider、设置、Cookie 存储、封面缓存、HTTPS 代理。

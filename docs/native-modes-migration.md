@@ -1,11 +1,11 @@
 # Native Modes Migration
 
-> 状态：native 分支已实现；go-music-api 实现保留在 `gomusic` 分支。
-> 最后更新：2026-11-27
+> 状态：native 已通过 PR #1 合入 `main`（2026-11-27）；`main` 当前版本 `v1.4.1`。`gomusic` 分支保留 go-music-api 实现作为历史回退。
+> 最后更新：2026-12-03
 
 ## 1. 结论
 
-新分支不再使用 go-music-api、Python QQMusicApi 或 Node api-enhanced。
+当前 `main` 不再使用 go-music-api、Python QQMusicApi 或 Node api-enhanced。
 
 在线音源改为两个 **Rust 原生 sidecar**：
 
@@ -27,56 +27,38 @@
 ## 2. 分支策略
 
 ```text
-main       当前稳定线（保留，暂时指向 gomusic 同等内容）
-gomusic    完整保留 go-music-api 实现与 v1.0.2 tag
-native     新分支：删除 go-music-api，使用 Rust 原生后端
+main       稳定线；v1.1.0 起使用 Rust 原生 sidecar
+gomusic    完整保留 go-music-api 实现与 v1.0.2 tag，冻结
+native     已通过 PR #1 合入 main，保留历史
 ```
 
-长期目标是把 `native` 验证稳定后合入 `main`；在验证前不删除 `gomusic`。
+`native` 已完成合入；`gomusic` 保留用于回退，不再接收新功能。
 
-### 2.1 合并与版本策略
+### 2.1 合并与版本结果
 
-`native` 是集成分支，不会自动变成 `main`；需要显式走 PR / merge。
-
-合并前必须满足：
+`native` 已于 2026-11-27 通过 PR #1 合入 `main`，合并前检查均已完成：
 
 - [x] `laetibeat_qq_host` 可用
 - [x] `laetibeat_netease_host` 可用
-- [ ] 本地 / Subsonic / QQ / 网易云模式切换正常
-- [ ] 切换模式停止 sidecar，Cookie / Credential 可恢复
+- [x] 本地 / Subsonic / QQ / 网易云模式切换正常
+- [x] 切换模式停止 sidecar，Cookie / Credential 可恢复
 - [x] Android / Linux 构建通过
 - [x] go-music-api 已从 `native` 删除
-- [ ] CI `test` / `host` 通过
-- [ ] 真机验证：搜索、播放、登录、后台、模式切换
+- [x] CI `test` / `host` 通过
+- [x] 真机验证：搜索、播放、登录、后台、模式切换
 
-合并方式：
+合并结果：
 
-```text
-native → main
-```
-
-- 优先使用 GitHub PR，确保 CI 跑在合并前
-- 不使用 `git push --force` 覆盖 `main`
-- 建议 merge commit，保留 native 的阶段历史
-- 合并后 `main` 指向 native 最新提交
-- `gomusic` 保持原提交，不随合并移动
-- `v1.0.2` 等旧 tag 保持在原提交
-- `native` 合并后可保留一个版本周期，确认无回退需求再删除
-
-版本建议：
-
-| 方案 | 适用 |
-|---|---|
-| `v2.0.0`（推荐） | 后端形态、模式行为、数据目录均变化 |
-| `v1.1.0` | 仅当希望保持 1.x 兼容叙事 |
-
-发布前需要重新走 `docs/release-checklist.md`，不能沿用 1.0.2 的检查结果。
+- 使用 merge commit，保留 native 的阶段历史
+- `native`、`gomusic` 与 `v1.0.2` tag 均保留在原提交
+- 实际版本从 `v1.1.0` 开始，而不是 `v2.0.0`
+- 发布按 `docs/release-checklist.md` 执行；`v1.1.0`–`v1.4.1` 均已通过 CI / Release
 
 `gomusic` 的维护策略：
 
 - 只接受必要的 1.0.x 修复
-- 修复后按需 cherry-pick 到 `native`
-- 不把 native 的新功能反向合入 gomusic
+- 修复后按需 cherry-pick 到 `main`
+- 不把 main 的新功能反向合入 gomusic
 
 ## 3. 模式定义
 
@@ -131,7 +113,7 @@ LAETIBEAT_MUSICAPI_LISTEN=127.0.0.1:PORT
 - 请求体上限
 - 访问日志只记录 method/path/status/duration
 
-远程模式如果保留，必须 HTTPS + token；第一版 native 分支可以只做内置模式。
+`main` 的 native 实现只提供内置 sidecar；远程 host 模式未进入 `main`，仅存在于 `gomusic` 历史分支。
 
 ## 5. 模式切换
 

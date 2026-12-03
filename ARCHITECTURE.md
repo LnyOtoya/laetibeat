@@ -1,15 +1,19 @@
 # Laetibeat Architecture
 
-> 最后更新：2026-12-01
-> 分支状态：`native` 已切换到两个 Rust sidecar；`gomusic` 保留 go-music-api 实现（v1.0.2），仅作回退。
+> 最后更新：2026-12-03
+> 当前版本：`main` @ `v1.4.1`（dd90f93）。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
 ```text
-main       稳定线（native 通过 PR 合并后更新）
-gomusic    保留 go-music-api 实现与 v1.0.2
-native     当前在线音源实现：QQMusicApi-rs + ncm-api-rs
+main       稳定线；v1.1.0 起在线音源为两个 Rust sidecar
+native     已合并 PR #1，保留历史
+gomusic    go-music-api 回退线，冻结
+api        旧网易云 Node API 历史，冻结
+mode-navigation / ui-skin-architecture / feature 分支  已合并并保留
 ```
+
+最近发布：`v1.0.0`（2026-11-26）至 `v1.4.1`（2026-12-01），CI 与 Release workflow 均已通过。
 
 模式：
 
@@ -88,6 +92,14 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
   - 默认音质、LX 后备
   - `onlineBaseUrlProvider` / `onlineTokenProvider` 从 `modeRuntimeProvider` 取值；local / subsonic 为空
 
+### 收藏
+
+- 统一状态入口：`lib/widgets/settings/favorites_provider.dart`。
+- 本地艺人 / 专辑 / 歌单：`SharedPreferences` 持久化 id 集合，键为 `library.favorite_artists` / `library.favorite_albums` / `library.favorite_playlists`。
+- 网易云：歌曲喜欢、歌单收藏、专辑收藏经当前 sidecar 读取和写入；写入后 invalidate 对应列表 provider。该能力随 1.4.0 发布。
+- OpenSubsonic：歌曲 starred 经 `laetibeat_remote` 读取和写入。
+- QQ 在线收藏尚未接入。
+
 ### 播放与 Android 系统媒体
 
 - 桌面端使用 `MediaKitBackend`；移动端使用 `JustAudioBackend`。
@@ -123,7 +135,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 
 - `HttpClient`：reqwest blocking，HTTPS-only（loopback 例外）、最多 5 跳重定向、远程不跨 host、25s 超时。
 - `model.rs`：兼容 DTO → `OnlineTrack` / `OnlinePlaylist` / ...；封面 URL 统一升级 HTTPS。
-- `musicapi.rs`：搜索、歌单、专辑、榜单、热门、直链、歌词、音质、扫码登录、平台状态、退出。
+- `musicapi.rs`：搜索、歌单、专辑、榜单、热门、直链、歌词、音质、扫码登录、平台状态、退出、最近播放、网易云收藏。
 - `laetibeat_flutter/rust/src/api/online.rs`：FRB facade。
 - `native_mode_probe`：可分别指向两个 host 做本地联调。
 
@@ -156,6 +168,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 依赖 `ncm-api-rs`（WTFPL）
 - 搜索 / URL / 歌词（原词、翻译、罗马音）/ 二维码登录 / Cookie
 - 登录后读取网易云最近播放歌曲；账号私有结果不进入 host 响应缓存
+- 登录后支持歌曲喜欢、歌单收藏、专辑收藏的读取与写入
 - 网易云原生全曲播放会话结束或切歌时，收听达到 30 秒或曲目时长一半后，通过 host 提交 `startplay` 与 `play`；试听片段和 LX 后备播放不提交
 - eapi 游客 token 注册；`song_url_v1` 失败时回退旧 `br` 接口
 - 兼容端点同上
@@ -219,10 +232,11 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 
 ## 8. 相关文档
 
-- `docs/native-modes-migration.md`：native 设计、N0–N6、验收
+- `docs/native-modes-migration.md`：native 设计、N0–N6、验收；已合入 main
 - `docs/ui-skins.md`：皮肤架构与 Spotify / Apple Music 后续计划
 - `docs/mode-pages.md`：各音源模式的导航与页面内容矩阵
-- `docs/musicapi-migration.md`：gomusic 分支历史
-- `PLAN.md`：当前计划
-- `TODO.md`：工程债
+- `docs/musicapi-migration.md`：gomusic 分支历史，不适用于 main
+- `PLAN.md`：当前计划与历史里程碑
+- `TODO.md`：工程债与待办
+- `CHANGELOG.md`：已发布版本说明
 - `THIRD_PARTY_NOTICES.md`：第三方许可与 native host 源码入口

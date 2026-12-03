@@ -1,8 +1,8 @@
 # Laetibeat 多音源计划
 
-> 状态（2026-11-27）：native 分支已完成 N0–N6，在线音源改为 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
-> 最后更新：2026-11-27
-> 关联文档：`docs/native-modes-migration.md`（native 分支设计）、`docs/musicapi-migration.md`（gomusic 分支设计与验收）、`docs/release-checklist.md`（发版）、`TODO.md`（工程债）、`THIRD_PARTY_NOTICES.md`（许可）
+> 状态（2026-12-03）：`native` 已通过 PR #1 合入 `main`；当前稳定版本 `v1.4.1`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
+> 最后更新：2026-12-03
+> 关联文档：`docs/native-modes-migration.md`（native 设计）、`docs/musicapi-migration.md`（gomusic 分支历史）、`docs/release-checklist.md`（发版）、`TODO.md`（工程债）、`THIRD_PARTY_NOTICES.md`（许可）
 
 ## 2026-11-27 方向调整：native 分支
 
@@ -24,7 +24,12 @@
 
 详细设计、阶段与验收见 `docs/native-modes-migration.md`。
 
-合并策略：`native` 验证完成后走 PR 合入 `main`；`gomusic` 冻结保留，旧 tag 不移动。推荐新版本从 `v2.0.0` 开始。
+2026-12-03 现状：
+
+- `native` 已于 2026-11-27 通过 PR #1 合入 `main`。
+- `v1.1.0` 起正式使用两个 Rust sidecar；`v1.2.0`、`v1.3.0`、`v1.4.0`、`v1.4.1` 已陆续发布。
+- 1.4.0 新增网易云歌曲 / 歌单 / 专辑收藏与 OpenSubsonic 歌曲收藏；1.4.1 更新 Android 自适应图标。
+- `gomusic` 冻结保留，旧 tag 不移动。
 
 > 下文为 `gomusic` 分支的历史计划，保留作为回退参考。
 
@@ -127,10 +132,11 @@ docs/musicapi-migration.md     迁移设计、阶段验收、风险
 
 - 扫码登录需要用户在设备上人工确认；自动化只覆盖二维码会话创建/轮询。
 - QQ 部分 VIP/版权歌曲直链返回 500；可开启洛雪后备或登录 QQ。
-- 远程 host 是单用户假设；多用户共享会串 Cookie。
+- QQ 在线收藏、QQ 首页 feed、QQ 在线媒体库与最近播放尚未接入。
+- 在线 sidecar 仅 Android / Linux 内置；iOS 尚未接入。
 - 桌面端在线音乐入口尚未补齐（Linux host 打包已就绪）。
-- iOS 只能使用远程模式。
-- `third_party/music-lib` 是本地补丁；上游修复网易云搜索后应删除并 bump 版本。
+- `gomusic` 分支的远程 host 是单用户假设；多用户共享会串 Cookie。该限制不适用于 `main` 的内置 sidecar。
+- `third_party/music-lib` 只存在于 `gomusic` 分支；上游修复网易云搜索后应删除并 bump 版本。
 
 ## M5：清理与合规
 
@@ -141,7 +147,7 @@ docs/musicapi-migration.md     迁移设计、阶段验收、风险
 - [x] `TODO.md` 顶部更新当前状态并标注历史条目
 - [x] `ARCHITECTURE.md` 与实现同步
 - [x] 发版预检脚本 `scripts/release_preflight.sh` 与 `docs/release-checklist.md`
-- [ ] 首次 CI / Release 验证
+- [x] 首次 CI / Release 验证（v1.0.0–v1.4.1 均成功）
 
 ## 历史
 
@@ -150,8 +156,12 @@ docs/musicapi-migration.md     迁移设计、阶段验收、风险
 
 ## 验收
 
+当前 `main`：
+
 - `flutter analyze`：0 error
 - `flutter test`：通过
 - `cargo test --workspace`：通过
-- `go test ./...`：通过
+- `scripts/release_preflight.sh vX.Y.Z --build`：通过
 - Android 真机 + Linux bundle：内置 host 可用
+
+`gomusic` 历史分支另行运行 `go test ./...`；该检查不适用于 `main`。

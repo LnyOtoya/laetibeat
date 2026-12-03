@@ -1,6 +1,7 @@
 # UI Skins / 设计语言架构
 
-> 状态：Phase 1 骨架已完成。默认皮肤为当前 Material 3 Expressive；Spotify 皮肤准备在功能稳定后再做。
+> 最后更新：2026-12-03
+> 状态：Phase 1 骨架已完成，当前稳定版本 `1.4.1`。默认皮肤为当前 Material 3 Expressive；Spotify 皮肤准备在功能稳定后再做。
 
 ## 1. 目标
 
