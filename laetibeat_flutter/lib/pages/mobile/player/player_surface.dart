@@ -1,4 +1,5 @@
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -285,163 +286,175 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
                 fullOpacity = 1;
               }
 
-              return PopScope(
-                canPop: !controller.isQueueOpen,
-                onPopInvokedWithResult: (bool didPop, Object? result) {
-                  if (!didPop && controller.isQueueOpen) {
-                    controller.closeQueue(reduceMotion: reduceMotion);
-                  }
-                },
-                child: Stack(
-                  children: <Widget>[
-                    const Positioned.fill(
-                      child: ModalBarrier(
-                        dismissible: false,
-                        color: Colors.transparent,
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: pageTop,
-                      height: pageHeight,
-                      child: ClipRRect(
-                        key: const ValueKey<String>('player_surface_sheet'),
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(topRadius),
-                          bottom: Radius.circular(bottomRadius),
-                        ),
-                        child: ClipRect(
-                          child: Stack(
-                            children: <Widget>[
-                              Positioned.fill(
-                                child: ColoredBox(color: surfaceColor),
-                              ),
-                              Positioned(
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                height: height,
-                                child: IgnorePointer(
-                                  ignoring: progress < 0.55,
-                                  child: Opacity(
-                                    key: const ValueKey<String>(
-                                      'player_surface_full_opacity',
-                                    ),
-                                    opacity: fullOpacity,
-                                    child: GestureDetector(
-                                      key: const ValueKey<String>(
-                                        'player_surface_collapse_drag',
-                                      ),
-                                      behavior: HitTestBehavior.translucent,
-                                      onVerticalDragStart:
-                                          (DragStartDetails details) {
-                                            // 底部控制区保留原有手势。
-                                            if (details.localPosition.dy >
-                                                height * 0.72) {
-                                              _activeDrag = false;
-                                              return;
-                                            }
-                                            _activeDrag = true;
-                                            controller.stop();
-                                          },
-                                      onVerticalDragUpdate:
-                                          (DragUpdateDetails details) {
-                                            if (!_activeDrag) return;
-                                            controller.dragUpdate(
-                                              deltaDy: details.delta.dy,
-                                              availableHeight: dragRange,
-                                            );
-                                          },
-                                      onVerticalDragEnd:
-                                          (DragEndDetails details) {
-                                            if (!_activeDrag) return;
-                                            _activeDrag = false;
-                                            _finishDrag(
-                                              context,
-                                              details.primaryVelocity ?? 0,
-                                            );
-                                          },
-                                      onVerticalDragCancel: () =>
-                                          _activeDrag = false,
-                                      child: MobilePlaybackPage(
-                                        onOpenQueue: () => controller.openQueue(
-                                          reduceMotion: reduceMotion,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                key: const ValueKey<String>(
-                                  'player_surface_mini_header',
-                                ),
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                height: sourceHeight,
-                                child: IgnorePointer(
-                                  child: Opacity(
-                                    key: const ValueKey<String>(
-                                      'player_surface_mini_opacity',
-                                    ),
-                                    opacity: miniOpacity,
-                                    child: const MiniPlayerShelf(),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (queueProgress > 0.001) ...[
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () =>
-                              controller.closeQueue(reduceMotion: reduceMotion),
-                          child: ColoredBox(
-                            color: theme.colorScheme.scrim.withValues(
-                              alpha: 0.18 * queueProgress,
-                            ),
-                          ),
+              final accent = PlaybackAccentColors.maybeOf(context);
+              final overlayStyle = _playerSystemUiStyle(
+                background: accent?.background ?? theme.colorScheme.surface,
+                foreground: accent?.foreground ?? theme.colorScheme.onSurface,
+              );
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: overlayStyle,
+                child: PopScope(
+                  canPop: !controller.isQueueOpen,
+                  onPopInvokedWithResult: (bool didPop, Object? result) {
+                    if (!didPop && controller.isQueueOpen) {
+                      controller.closeQueue(reduceMotion: reduceMotion);
+                    }
+                  },
+                  child: Stack(
+                    children: <Widget>[
+                      const Positioned.fill(
+                        child: ModalBarrier(
+                          dismissible: false,
+                          color: Colors.transparent,
                         ),
                       ),
                       Positioned(
                         left: 0,
                         right: 0,
-                        bottom: 0,
-                        height: queuePanelHeight,
-                        child: Transform.translate(
-                          offset: Offset(0, queueOffset),
-                          child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(AppRadii.xxl),
-                            ),
-                            child: QueuePanel(
-                              showGrabber: true,
-                              onClose: () => controller.closeQueue(
-                                reduceMotion: reduceMotion,
-                              ),
-                              onVerticalDragStart: (_) => controller.stop(),
-                              onVerticalDragUpdate:
-                                  (DragUpdateDetails details) {
-                                    controller.dragQueueUpdate(
-                                      deltaDy: details.delta.dy,
-                                      availableHeight: queuePanelHeight,
-                                    );
-                                  },
-                              onVerticalDragEnd: (DragEndDetails details) {
-                                _finishQueueDrag(details.primaryVelocity ?? 0);
-                              },
+                        top: pageTop,
+                        height: pageHeight,
+                        child: ClipRRect(
+                          key: const ValueKey<String>('player_surface_sheet'),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(topRadius),
+                            bottom: Radius.circular(bottomRadius),
+                          ),
+                          child: ClipRect(
+                            child: Stack(
+                              children: <Widget>[
+                                Positioned.fill(
+                                  child: ColoredBox(color: surfaceColor),
+                                ),
+                                Positioned(
+                                  top: 0,
+                                  left: 0,
+                                  right: 0,
+                                  height: height,
+                                  child: IgnorePointer(
+                                    ignoring: progress < 0.55,
+                                    child: Opacity(
+                                      key: const ValueKey<String>(
+                                        'player_surface_full_opacity',
+                                      ),
+                                      opacity: fullOpacity,
+                                      child: GestureDetector(
+                                        key: const ValueKey<String>(
+                                          'player_surface_collapse_drag',
+                                        ),
+                                        behavior: HitTestBehavior.translucent,
+                                        onVerticalDragStart:
+                                            (DragStartDetails details) {
+                                              // 底部控制区保留原有手势。
+                                              if (details.localPosition.dy >
+                                                  height * 0.72) {
+                                                _activeDrag = false;
+                                                return;
+                                              }
+                                              _activeDrag = true;
+                                              controller.stop();
+                                            },
+                                        onVerticalDragUpdate:
+                                            (DragUpdateDetails details) {
+                                              if (!_activeDrag) return;
+                                              controller.dragUpdate(
+                                                deltaDy: details.delta.dy,
+                                                availableHeight: dragRange,
+                                              );
+                                            },
+                                        onVerticalDragEnd:
+                                            (DragEndDetails details) {
+                                              if (!_activeDrag) return;
+                                              _activeDrag = false;
+                                              _finishDrag(
+                                                context,
+                                                details.primaryVelocity ?? 0,
+                                              );
+                                            },
+                                        onVerticalDragCancel: () =>
+                                            _activeDrag = false,
+                                        child: MobilePlaybackPage(
+                                          onOpenQueue: () =>
+                                              controller.openQueue(
+                                                reduceMotion: reduceMotion,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  key: const ValueKey<String>(
+                                    'player_surface_mini_header',
+                                  ),
+                                  top: 0,
+                                  left: 0,
+                                  right: 0,
+                                  height: sourceHeight,
+                                  child: IgnorePointer(
+                                    child: Opacity(
+                                      key: const ValueKey<String>(
+                                        'player_surface_mini_opacity',
+                                      ),
+                                      opacity: miniOpacity,
+                                      child: const MiniPlayerShelf(),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
+                      if (queueProgress > 0.001) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => controller.closeQueue(
+                              reduceMotion: reduceMotion,
+                            ),
+                            child: ColoredBox(
+                              color: theme.colorScheme.scrim.withValues(
+                                alpha: 0.18 * queueProgress,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: queuePanelHeight,
+                          child: Transform.translate(
+                            offset: Offset(0, queueOffset),
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(AppRadii.xxl),
+                              ),
+                              child: QueuePanel(
+                                showGrabber: true,
+                                onClose: () => controller.closeQueue(
+                                  reduceMotion: reduceMotion,
+                                ),
+                                onVerticalDragStart: (_) => controller.stop(),
+                                onVerticalDragUpdate:
+                                    (DragUpdateDetails details) {
+                                      controller.dragQueueUpdate(
+                                        deltaDy: details.delta.dy,
+                                        availableHeight: queuePanelHeight,
+                                      );
+                                    },
+                                onVerticalDragEnd: (DragEndDetails details) {
+                                  _finishQueueDrag(
+                                    details.primaryVelocity ?? 0,
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               );
             },
@@ -450,4 +463,25 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
       ),
     );
   }
+}
+
+SystemUiOverlayStyle _playerSystemUiStyle({
+  required Color background,
+  required Color foreground,
+}) {
+  final Brightness iconBrightness = foreground.computeLuminance() > 0.5
+      ? Brightness.dark
+      : Brightness.light;
+  final Brightness statusBarBrightness = background.computeLuminance() > 0.5
+      ? Brightness.light
+      : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    statusBarIconBrightness: iconBrightness,
+    systemNavigationBarIconBrightness: iconBrightness,
+    statusBarBrightness: statusBarBrightness,
+    systemStatusBarContrastEnforced: false,
+    systemNavigationBarContrastEnforced: false,
+  );
 }
