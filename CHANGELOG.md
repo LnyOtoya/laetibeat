@@ -20,6 +20,7 @@
 - 队列列表项改用 `M3EListItem` embedded scope，移除 standalone row surface 带来的逐项卡片阴影；只保留 Dismissible 卡片本身。
 - 播放页移除顶部“正在播放 / 播放来源”区域，释放的空间直接给封面与歌词主区域；页面顶部不再显示来源文本。
 - 播放页封面改为在可用宽高内取正方形边长，M3E shape 与图片等比缩放，不再因主区域变高而拉伸。
+- 修复进入播放页后退出状态栏图标仍为白色：根主题重新声明系统 UI overlay，播放器按 accent 背景显式设置状态栏/导航栏图标明暗。
 - `MaterialYouColorScheme` 支持 chroma multiplier，封面 seed 会自动选择 Monochrome / Vibrant / TonalSpot 风格。
 - MiniPlayer 与全屏播放页共用 `coverShapeProvider`；封面作为全屏页的一部分随页面上移，移除独立共享封面层。
 - 全屏播放页内容区支持下拉收起：底部控制区保留原有手势，其余区域拖动跟手收起，松手吸附回 mini；不改变播放页与歌词页视觉。

@@ -4,6 +4,7 @@
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
@@ -193,9 +194,27 @@ class _MaterialYouThemeHostState extends ConsumerState<MaterialYouThemeHost>
       canvasColor: data.colorScheme.surface,
     );
 
-    return Theme(
-      data: materialTheme,
-      child: M3ETheme(data: data, child: widget.child),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _systemUiOverlayStyle(data.colorScheme.brightness),
+      child: Theme(
+        data: materialTheme,
+        child: M3ETheme(data: data, child: widget.child),
+      ),
+    );
+  }
+
+  static SystemUiOverlayStyle _systemUiOverlayStyle(Brightness brightness) {
+    final Brightness iconBrightness = brightness == Brightness.dark
+        ? Brightness.light
+        : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      statusBarIconBrightness: iconBrightness,
+      systemNavigationBarIconBrightness: iconBrightness,
+      statusBarBrightness: brightness,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarContrastEnforced: false,
     );
   }
 }
