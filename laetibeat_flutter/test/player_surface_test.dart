@@ -90,7 +90,14 @@ void main() {
     expect(find.byType(PlayerSurfacePage), findsOneWidget);
     expect(find.byType(MobilePlaybackPage), findsOneWidget);
 
-    await mobileRootNavigatorKey.currentState!.maybePop();
+    final collapseGesture = await tester.startGesture(const Offset(400, 160));
+    await collapseGesture.moveBy(const Offset(0, 140));
+    await tester.pump();
+    await collapseGesture.moveBy(const Offset(0, 140));
+    await tester.pump();
+    await collapseGesture.moveBy(const Offset(0, 140));
+    await tester.pump();
+    await collapseGesture.up();
     await tester.pumpAndSettle();
 
     expect(find.byType(PlayerSurfacePage), findsNothing);

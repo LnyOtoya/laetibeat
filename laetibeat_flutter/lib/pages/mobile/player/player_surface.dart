@@ -6,8 +6,8 @@ import 'mobile_playback_page.dart';
 
 /// 控制 MiniPlayer 与全屏播放页之间的连续展开进度。
 ///
-/// 0 = 仅 MiniPlayer；1 = 全屏播放页。Phase 2 先用透明 route + 裁剪高度
-/// 实现跟手展开，播放页与歌词页 UI 保持原样。
+/// 0 = 仅 MiniPlayer；1 = 全屏播放页。使用透明 route + 裁剪高度实现
+/// 跟手展开，播放页与歌词页 UI 保持原样。
 class PlayerSurfaceController extends ChangeNotifier {
   PlayerSurfaceController({required TickerProvider vsync})
     : _animation = AnimationController(
@@ -49,6 +49,8 @@ class PlayerSurfaceController extends ChangeNotifier {
     );
   }
 
+  void stop() => _animation.stop();
+
   void reset() {
     _animation.stop();
     _animation.value = 0;
@@ -85,10 +87,31 @@ Future<void> openPlayerSurface(PlayerSurfaceController controller) {
   );
 }
 
-class PlayerSurfacePage extends StatelessWidget {
+class PlayerSurfacePage extends StatefulWidget {
   const PlayerSurfacePage({super.key, required this.controller});
 
   final PlayerSurfaceController controller;
+
+  @override
+  State<PlayerSurfacePage> createState() => _PlayerSurfacePageState();
+}
+
+class _PlayerSurfacePageState extends State<PlayerSurfacePage> {
+  bool _activeDrag = false;
+
+  PlayerSurfaceController get controller => widget.controller;
+
+  Future<void> _finishDrag(BuildContext context, double velocity) async {
+    final bool shouldCollapse = controller.progress < 0.7 || velocity > 500;
+    if (shouldCollapse) {
+      await controller.collapse();
+      if (context.mounted) {
+        Navigator.of(context).maybePop();
+      }
+    } else {
+      await controller.expand();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +123,7 @@ class PlayerSurfacePage extends StatelessWidget {
           builder: (BuildContext context, BoxConstraints constraints) {
             final double height = constraints.maxHeight;
             final double visibleHeight = height * progress;
+            final double dragLimit = height * 0.72;
             return Stack(
               children: <Widget>[
                 const Positioned.fill(
@@ -119,10 +143,38 @@ class PlayerSurfacePage extends StatelessWidget {
                         alignment: Alignment.bottomCenter,
                         minHeight: height,
                         maxHeight: height,
-                        child: SizedBox(
-                          width: constraints.maxWidth,
-                          height: height,
-                          child: const MobilePlaybackPage(),
+                        child: GestureDetector(
+                          key: const ValueKey<String>(
+                            'player_surface_collapse_drag',
+                          ),
+                          behavior: HitTestBehavior.translucent,
+                          onVerticalDragStart: (DragStartDetails details) {
+                            // 底部控制区（进度条、传输控制等）保留原有手势。
+                            if (details.localPosition.dy > dragLimit) {
+                              _activeDrag = false;
+                              return;
+                            }
+                            _activeDrag = true;
+                            controller.stop();
+                          },
+                          onVerticalDragUpdate: (DragUpdateDetails details) {
+                            if (!_activeDrag) return;
+                            controller.dragUpdate(
+                              deltaDy: details.delta.dy,
+                              availableHeight: height,
+                            );
+                          },
+                          onVerticalDragEnd: (DragEndDetails details) {
+                            if (!_activeDrag) return;
+                            _activeDrag = false;
+                            _finishDrag(context, details.primaryVelocity ?? 0);
+                          },
+                          onVerticalDragCancel: () => _activeDrag = false,
+                          child: SizedBox(
+                            width: constraints.maxWidth,
+                            height: height,
+                            child: const MobilePlaybackPage(),
+                          ),
                         ),
                       ),
                     ),

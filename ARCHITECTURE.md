@@ -123,7 +123,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - `/settings` 及其子路由隐藏 MiniPlayer；全屏播放器也不显示 MiniPlayer，避免遮挡全屏播放控件。
 - 页面通过 `AppBottomInsetScope` 获取当前可见底部 chrome 的高度；没有底部导航时，MiniPlayer 仍保留系统底部安全区。
 - 后续 UI 皮肤可以改变导航栏和页面外观，但必须复用相同的目的地状态、root 路由栈和返回语义，不创建第二套移动端 Navigator。
-- Phase 2 已实现：MiniPlayer 上拉时通过共享 `PlayerSurfaceController` 连续展开现有全屏播放页，拖动跟手、松手吸附；播放页与歌词页 UI 保持不变。向下拖动收起、队列第三 detent、横向滑动切歌待后续。
+- Phase 2 已实现：MiniPlayer 上拉时通过共享 `PlayerSurfaceController` 连续展开现有全屏播放页，拖动跟手、松手吸附；全屏播放页内容区（底部控制区除外）可下拉收起；系统返回与播放页退出按钮也可回到 mini。播放页与歌词页 UI 保持不变。队列第三 detent、横向滑动切歌待后续。
 
 ### UI
 
