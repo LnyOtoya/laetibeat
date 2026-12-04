@@ -15,6 +15,9 @@
 - 队列头部简化为放大的“播放队列”标题并下移，移除歌曲数 chip、右侧随机/重复按钮组与关闭按钮；关闭通过下拉、遮罩或系统返回完成。
 - 新增全局颜色来源：系统颜色 / 当前封面取色；封面取色不可用时回退系统配色。
 - 新增主题强度：标准 / 中等 / 鲜艳，分别映射到 contrast level 与 chroma multiplier，并同步应用到全局主题和播放页封面 scope。
+- 全屏播放页采用封面 accent canvas：背景使用封面 primary，前景使用 onPrimary，surface/control 角色重映射以保持对比度；MiniPlayer 仍使用普通封面 scheme。
+- 队列面板使用独立的普通封面 scheme + `surfaceContainerLow` 浅色背景，不再继承全屏 accent canvas；列表与标题保持普通 surface 对比度。
+- 队列列表项改用 `M3EListItem` embedded scope，移除 standalone row surface 带来的逐项卡片阴影；只保留 Dismissible 卡片本身。
 - `MaterialYouColorScheme` 支持 chroma multiplier，封面 seed 会自动选择 Monochrome / Vibrant / TonalSpot 风格。
 - MiniPlayer 与全屏播放页共用 `coverShapeProvider`；封面作为全屏页的一部分随页面上移，移除独立共享封面层。
 - 全屏播放页内容区支持下拉收起：底部控制区保留原有手势，其余区域拖动跟手收起，松手吸附回 mini；不改变播放页与歌词页视觉。

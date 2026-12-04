@@ -48,7 +48,7 @@ class MiniPlayerShelf extends ConsumerWidget {
           );
           final cover = ref.watch(playbackCoverProvider).value;
           final notifier = ref.read(playerProvider.notifier);
-          final background = playbackPanelBackground(theme, cover);
+          final background = playbackPanelBackground(context, theme, cover);
           final foreground = cover == null
               ? theme.colorScheme.onSurface
               : theme.colorScheme.onSecondaryContainer;

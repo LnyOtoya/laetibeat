@@ -17,7 +17,7 @@ class DesktopPlaybackPage extends ConsumerWidget {
           final theme = M3ETheme.of(inner);
           final coverInfo = ref.watch(playbackCoverProvider).value;
           return Scaffold(
-            backgroundColor: playbackPanelBackground(theme, coverInfo),
+            backgroundColor: playbackPanelBackground(inner, theme, coverInfo),
             body: SafeArea(
               child: Padding(
                 padding: EdgeInsets.all(theme.spacing.xxl),
