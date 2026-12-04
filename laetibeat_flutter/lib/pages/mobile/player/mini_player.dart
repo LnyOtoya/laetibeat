@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,20 +10,21 @@ import '../../../widgets/player/cover_provider.dart';
 import '../../../widgets/player/playback_panel.dart';
 import '../../../widgets/player/player_provider.dart';
 import '../mobile_navigation.dart';
-import 'mobile_playback_page.dart';
+import 'player_surface.dart';
 
 /// 移动端全局迷你播放器。
 ///
-/// Phase 1 形态：贴在底栏上方的播放器 shelf。点击或上拉打开现有全屏
-/// 播放页；不改变播放页与歌词页的 UI。
+/// Phase 2 形态：贴在底栏上方的播放器 shelf。点击或上拉时通过
+/// [PlayerSurfaceController] 连续展开现有全屏播放页；播放页与歌词页 UI
+/// 保持原样。
 class MiniPlayer extends ConsumerStatefulWidget {
-  const MiniPlayer({super.key});
+  const MiniPlayer({super.key, required this.controller});
+
+  final PlayerSurfaceController controller;
 
   static const double _height = 80;
   static const double _expandedHeight = 96;
   static const double _horizontalMargin = AppSpacing.sm;
-  static const double _dragLift = 12;
-  static const double _openThreshold = 24;
 
   /// shelf 高度，含文本放大时的余量。
   static double resolvedHeight(BuildContext context) {
@@ -34,36 +37,82 @@ class MiniPlayer extends ConsumerStatefulWidget {
 }
 
 class _MiniPlayerState extends ConsumerState<MiniPlayer> {
-  double _dragOffset = 0;
-  bool _dragging = false;
+  bool _surfaceOpen = false;
+
+  void _ensureSurface() {
+    if (_surfaceOpen) return;
+    _surfaceOpen = true;
+    unawaited(
+      openPlayerSurface(widget.controller).whenComplete(() {
+        _surfaceOpen = false;
+        widget.controller.reset();
+      }),
+    );
+  }
 
   void _openPlayer() {
     M3EHaptics.trigger(M3EHapticFeedback.light);
-    pushMobileFullPlayer(context, const MobilePlaybackPage());
+    _ensureSurface();
+    unawaited(widget.controller.expand());
   }
 
-  void _onDragStart(DragStartDetails details) {
-    setState(() => _dragging = true);
+  Future<void> _closeSurface() async {
+    await widget.controller.collapse();
+    if (!mounted || !_surfaceOpen) return;
+    _surfaceOpen = false;
+    final navigator = mobileRootNavigatorKey.currentState;
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+    }
   }
 
-  void _onDragUpdate(DragUpdateDetails details) {
-    setState(() {
-      _dragOffset = (_dragOffset + details.delta.dy).clamp(
-        -MiniPlayer._dragLift,
-        0.0,
-      );
-    });
+  double _dragStartY = 0;
+  Duration _lastEventTimestamp = Duration.zero;
+  double _verticalVelocity = 0;
+  bool _dragging = false;
+
+  void _onPointerDown(PointerDownEvent event) {
+    _dragStartY = event.position.dy;
+    _lastEventTimestamp = event.timeStamp;
+    _verticalVelocity = 0;
+    _dragging = false;
   }
 
-  void _onDragEnd(DragEndDetails details) {
-    final bool shouldOpen =
-        _dragOffset <= -MiniPlayer._openThreshold ||
-        (details.primaryVelocity ?? 0) < -400;
-    setState(() {
-      _dragging = false;
-      _dragOffset = 0;
-    });
-    if (shouldOpen) _openPlayer();
+  void _onPointerMove(PointerMoveEvent event) {
+    final int elapsedMicros =
+        (event.timeStamp - _lastEventTimestamp).inMicroseconds;
+    if (elapsedMicros > 0) {
+      _verticalVelocity = event.delta.dy / elapsedMicros * 1000000;
+    }
+    _lastEventTimestamp = event.timeStamp;
+
+    if (!_dragging) {
+      if (_dragStartY - event.position.dy <= 8) return;
+      _dragging = true;
+      _ensureSurface();
+    }
+    widget.controller.dragUpdate(
+      deltaDy: event.delta.dy,
+      availableHeight: MediaQuery.sizeOf(context).height,
+    );
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    if (!_dragging) return;
+    _dragging = false;
+    final bool shouldExpand =
+        widget.controller.progress > 0.3 || _verticalVelocity < -500;
+    if (shouldExpand) {
+      unawaited(widget.controller.expand());
+    } else {
+      unawaited(_closeSurface());
+    }
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    if (!_dragging) return;
+    _dragging = false;
+    if (_surfaceOpen) unawaited(_closeSurface());
   }
 
   @override
@@ -118,10 +167,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                         ),
                         child: Row(
                           children: <Widget>[
-                            Hero(
-                              tag: mobileNowPlayingCoverHeroTag,
-                              child: _MiniCover(cover: cover),
-                            ),
+                            _MiniCover(cover: cover),
                             const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: Column(
@@ -189,22 +235,15 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
             padding: const EdgeInsets.symmetric(
               horizontal: MiniPlayer._horizontalMargin,
             ),
-            child: GestureDetector(
+            child: Listener(
               behavior: HitTestBehavior.opaque,
-              onTap: _openPlayer,
-              onVerticalDragStart: _onDragStart,
-              onVerticalDragUpdate: _onDragUpdate,
-              onVerticalDragEnd: _onDragEnd,
-              onVerticalDragCancel: () {
-                setState(() {
-                  _dragging = false;
-                  _dragOffset = 0;
-                });
-              },
-              child: AnimatedContainer(
-                duration: _dragging ? Duration.zero : AppMotion.fast,
-                curve: AppMotion.standardCurve,
-                transform: Matrix4.translationValues(0, _dragOffset, 0),
+              onPointerDown: _onPointerDown,
+              onPointerMove: _onPointerMove,
+              onPointerUp: _onPointerUp,
+              onPointerCancel: _onPointerCancel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _openPlayer,
                 child: shelf,
               ),
             ),

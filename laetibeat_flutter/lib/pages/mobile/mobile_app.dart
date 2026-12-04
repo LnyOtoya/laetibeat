@@ -16,6 +16,7 @@ import 'library/mobile_library_page.dart';
 import 'library/mobile_library_subpages.dart';
 import 'mobile_navigation.dart';
 import 'player/mini_player.dart';
+import 'player/player_surface.dart';
 import 'routes.dart';
 import 'search/mobile_search_page.dart';
 import 'settings/about/mobile_about_settings_page.dart';
@@ -37,7 +38,22 @@ class MobileShell extends ConsumerStatefulWidget {
   ConsumerState<MobileShell> createState() => _MobileShellState();
 }
 
-class _MobileShellState extends ConsumerState<MobileShell> {
+class _MobileShellState extends ConsumerState<MobileShell>
+    with SingleTickerProviderStateMixin {
+  late final PlayerSurfaceController _playerSurfaceController;
+
+  @override
+  void initState() {
+    super.initState();
+    _playerSurfaceController = PlayerSurfaceController(vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _playerSurfaceController.dispose();
+    super.dispose();
+  }
+
   List<M3ENavigationBarDestination> _destinations(
     AppLocalizations l10n,
     List<AppDestination> tabs,
@@ -197,7 +213,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
 
         Widget? bottomBar;
         if (showNavigationBar || showMiniPlayer) {
-          Widget miniPlayer = const MiniPlayer();
+          Widget miniPlayer = MiniPlayer(controller: _playerSurfaceController);
           if (showMiniPlayer && !showNavigationBar) {
             miniPlayer = SafeArea(top: false, child: miniPlayer);
           }
@@ -214,7 +230,31 @@ class _MobileShellState extends ConsumerState<MobileShell> {
           children: <Widget>[
             Positioned.fill(child: widget.child),
             if (bottomBar != null)
-              Positioned(left: 0, right: 0, bottom: 0, child: bottomBar),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AnimatedBuilder(
+                  animation: _playerSurfaceController,
+                  builder: (BuildContext context, Widget? child) {
+                    final double progress = _playerSurfaceController.progress;
+                    return IgnorePointer(
+                      ignoring: progress > 0.01,
+                      child: Opacity(
+                        opacity: (1 - progress).clamp(0.0, 1.0),
+                        child: Transform.translate(
+                          offset: Offset(
+                            0,
+                            progress * (chromeHeight + AppSpacing.xl),
+                          ),
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: bottomBar,
+                ),
+              ),
           ],
         );
 
