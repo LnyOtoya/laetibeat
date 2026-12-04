@@ -99,6 +99,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                 indicatorColor: M3ETheme.of(context).colorScheme.primary,
               ),
               child: ListView(
+                controller: ref.watch(mobileHomeScrollControllerProvider),
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(
                   top: AppSpacing.xl,

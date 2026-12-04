@@ -29,21 +29,17 @@ enum AppMode {
   };
 
   /// 当前模式在移动端显示的一级导航目的地。
-  List<AppDestination> get mobileDestinations => switch (this) {
-    AppMode.local => const <AppDestination>[AppDestination.library],
-    AppMode.subsonic => const <AppDestination>[
-      AppDestination.home,
-      AppDestination.library,
-    ],
-    AppMode.qq || AppMode.netease => const <AppDestination>[
-      AppDestination.home,
-      AppDestination.library,
-    ],
-  };
+  ///
+  /// Phase 1 起所有模式统一为首页 / 搜索 / 媒体库；内容差异由页面和
+  /// provider 决定，不再改变底栏结构。
+  List<AppDestination> get mobileDestinations => const <AppDestination>[
+    AppDestination.home,
+    AppDestination.search,
+    AppDestination.library,
+  ];
 
   /// 进入该模式时默认落地的一级目的地。
-  AppDestination get mobileInitialDestination =>
-      this == AppMode.local ? AppDestination.library : AppDestination.home;
+  AppDestination get mobileInitialDestination => AppDestination.home;
 
   static AppMode fromId(String? id) {
     for (final mode in values) {

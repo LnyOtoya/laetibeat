@@ -35,7 +35,7 @@ class _ShellDestinationPage extends ConsumerWidget {
 }
 
 void main() {
-  testWidgets('mobile shell uses the floating nav bar for top-level tabs', (
+  testWidgets('mobile shell uses the M3E navigation bar for top-level tabs', (
     WidgetTester tester,
   ) async {
     addTearDown(() {
@@ -67,18 +67,25 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.byType(AppFloatingNavBar), findsOneWidget);
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('mobile_floating_nav_bar')),
+      find.byKey(const ValueKey('mobile_m3e_navigation_bar')),
       findsOneWidget,
     );
-    expect(find.byType(M3ENavigationBar), findsNothing);
+    expect(find.byType(AppFloatingNavBar), findsNothing);
     expect(find.text(AppDestination.home.name), findsOneWidget);
+    expect(find.byIcon(M3EIcons.search), findsOneWidget);
 
     await tester.tap(find.byIcon(M3EIcons.music_note));
     await tester.pumpAndSettle();
 
     expect(find.text(AppDestination.library.name), findsOneWidget);
-    expect(find.byType(AppFloatingNavBar), findsOneWidget);
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
+
+    await tester.tap(find.byIcon(M3EIcons.search));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppDestination.search.name), findsOneWidget);
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
   });
 }

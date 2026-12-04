@@ -6,13 +6,10 @@ import 'package:laetibeat/design/design.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:laetibeat/pages/mobile/mobile_app.dart';
 import 'package:laetibeat/pages/mobile/mobile_navigation.dart';
-import 'package:laetibeat/pages/mobile/search/mobile_search_page.dart';
 import 'package:laetibeat/pages/mobile/routes.dart';
 import 'package:laetibeat/widgets/player/player_provider.dart';
-import 'package:laetibeat/widgets/settings/persistence.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakePlayerNotifier extends PlayerNotifier {
   @override
@@ -38,12 +35,9 @@ class _ShellDestinationPage extends ConsumerWidget {
 }
 
 void main() {
-  testWidgets('mobile shell search FAB opens the search route', (
+  testWidgets('search is a shell destination reached from the nav bar', (
     WidgetTester tester,
   ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-
     addTearDown(() {
       mobileCurrentRouteName.value = MobileRoutes.home;
     });
@@ -53,7 +47,6 @@ void main() {
         overrides: [
           playerProvider.overrideWith(_FakePlayerNotifier.new),
           appModeProvider.overrideWith(_FakeAppModeNotifier.new),
-          sharedPreferencesProvider.overrideWithValue(prefs),
         ],
         child: M3EMaterialApp(
           data: AppTheme.light(),
@@ -74,25 +67,20 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.byType(AppFloatingNavBar), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey<String>('app_floating_nav_search')),
-      findsOneWidget,
-    );
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
+    expect(find.byIcon(M3EIcons.search), findsOneWidget);
+    expect(find.text(AppDestination.home.name), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('app_floating_nav_search')),
-    );
+    await tester.tap(find.byIcon(M3EIcons.search));
     await tester.pumpAndSettle();
 
-    expect(find.byType(MobileSearchPage), findsOneWidget);
-    expect(mobileCurrentRouteName.value, MobileRoutes.search);
-    expect(find.byType(AppFloatingNavBar), findsNothing);
+    expect(find.text(AppDestination.search.name), findsOneWidget);
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
+    expect(mobileCurrentRouteName.value, MobileRoutes.home);
 
-    mobileRootNavigatorKey.currentState!.pop();
+    await tester.tap(find.byIcon(M3EIcons.home));
     await tester.pumpAndSettle();
 
     expect(find.text(AppDestination.home.name), findsOneWidget);
-    expect(find.byType(AppFloatingNavBar), findsOneWidget);
   });
 }

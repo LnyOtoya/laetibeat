@@ -1,9 +1,32 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-12-03
+> 最后更新：2026-12-04
 > 当前阶段：`main` 稳定线，版本 `1.4.1`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
+
+## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
+
+- [x] 底栏改用 `material_3_expressive` 的 `M3ENavigationBar`
+- [x] 一级目的地统一为首页 / 搜索 / 媒体库；所有模式一致，本地模式补齐首页
+- [x] 搜索改为 Shell 目的地，不再 push 搜索页面
+- [x] 搜索结果仍为二级路由；底栏只在一级页面显示
+- [x] 底栏不再随滚动隐藏；键盘打开时底栏与 MiniPlayer 隐藏
+- [x] MiniPlayer 改为 80dp 播放器 shelf，新增 grabber 与 2dp 进度线
+- [x] MiniPlayer 点击/快速上拉打开现有全屏播放页；Hero 保留
+- [x] 重复点击当前 tab：首页 / 媒体库回顶，搜索聚焦
+- [x] 播放页与歌词页 UI 保持不变
+- [x] Phase 2：MiniPlayer 与全屏播放器合并为同一播放器表面整页上移；拖动跟手，松手吸附
+- [x] Phase 2：展开/收起使用 M3E spatial spring，顶部圆角 24dp → 0dp morph，支持减少动画
+- [x] Phase 2：播放器 sheet 顶边上移、底边快速下移覆盖导航栏，使用独立不透明背景
+- [x] Phase 2：Shell 按同一 `bottomProgress` 裁剪导航栏可见高度，解决导航栏位于 Navigator 之上时遮挡播放页的问题
+- [x] Phase 2：MiniPlayer shelf 作为页面头部，从拖动开始逐渐淡出，0.88 时完全透明；播放页 0.30 开始淡入，0.50 到 30%，1.00 到 100%
+- [x] Phase 2：外层 sheet 通过 `PlaybackCoverScope` 使用封面派生取色
+- [x] Phase 2：MiniPlayer 与全屏封面共用 `coverShapeProvider`，移除独立共享封面层
+- [x] Phase 2：系统返回和播放页现有全屏退出按钮可回到 mini
+- [x] Phase 2：全屏播放页内容区可下拉收起（底部控制区保留原有手势）
+- [ ] Phase 2：队列第三 detent
+- [ ] Phase 2：横向滑动切歌
 
 ## 2026-12-03 当前状态
 

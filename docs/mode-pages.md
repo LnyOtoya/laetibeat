@@ -1,35 +1,39 @@
 # 模式页面与导航矩阵
 
-> 最后更新：2026-12-03
-> 状态：导航层按 `AppMode` 动态变化。当前版本 `1.4.1`；网易云移动端首页、媒体库、搜索、最近播放与收藏已接入在线数据；剩余占位与缺失能力见「当前实现状态」。
+> 最后更新：2026-12-04
+> 状态：所有模式的一级导航统一为 **首页 / 搜索 / 媒体库**。移动端底栏已改用 `M3ENavigationBar`；搜索是 Shell 目的地；MiniPlayer 为 80dp 播放器 shelf。当前版本仍为 `1.4.1`，本次改动在 `feature/m3e-shell-miniplayer`。
 
 ## 1. 一级导航
 
-搜索按钮独立于底部 tab，所有模式保留。最近、统计、一起听、设置通过首页 AppBar actions 进入，不占用底部 tab。
+一级导航固定为三个目的地：首页、搜索、媒体库。搜索不再作为独立按钮或 route；最近、统计、一起听、设置通过首页 AppBar actions 进入，不占用底部 tab。
 
 | 模式 | 底部 tab | 默认落地 |
 |---|---|---|
-| 本地 | 媒体库 | 媒体库 |
-| Subsonic | 首页 / 媒体库 | 首页 |
-| QQ 音乐 | 首页 / 媒体库 | 首页 |
-| 网易云音乐 | 首页 / 媒体库 | 首页 |
+| 本地 | 首页 / 搜索 / 媒体库 | 首页 |
+| Subsonic | 首页 / 搜索 / 媒体库 | 首页 |
+| QQ 音乐 | 首页 / 搜索 / 媒体库 | 首页 |
+| 网易云音乐 | 首页 / 搜索 / 媒体库 | 首页 |
 
 实现位置：
 
-- `AppMode.mobileDestinations`
-- `AppMode.mobileInitialDestination`
-- `MobileShell` 按模式配置动态生成 `AppFloatingNavBar`
-- `MobileShellPage` 使用共享的目的地状态显示一级页面；切换 Tab 不 push 页面
-- `MobileShell` 的 AppBar actions 提供最近、统计、一起听、设置
+- `AppMode.mobileDestinations` / `AppMode.mobileInitialDestination`
+- `MobileShell` 使用 `material_3_expressive` 的 `M3ENavigationBar`（64dp、标签常显、pill indicator）
+- `MobileShellPage` 使用共享目的地状态和 `IndexedStack`；切换 Tab 不 push 页面
+- 搜索是 `MobileShellPage` 的一级目的地；搜索结果仍 push 到 root Navigator
+- 重复点击当前 tab：首页 / 媒体库回到顶部，搜索聚焦搜索框
+- 底栏只在一级页面（Shell 根路由）显示，不随滚动隐藏
+- 键盘打开时底栏和 MiniPlayer 一起隐藏；搜索返回先收键盘，再回到上一个一级 tab
 - 所有业务页面和播放器共用 MaterialApp root Navigator；Tab 选择与详情路由栈分离
 - 有正在播放的曲目时，MiniPlayer 在全屏播放器以外的非设置页面显示，不依赖底部导航栏是否显示
+- MiniPlayer 为 80dp 播放器 shelf：封面、标题/歌手、传输控制、2dp 进度线；点击或上拉打开现有全屏播放页
 - 设置路由和全屏播放器隐藏 MiniPlayer；无底部导航栏时仍为 MiniPlayer 保留系统底部安全区
 - 切换模式后如果当前目的地在新目标集合中则保留，否则回到 Shell 并选择该模式默认页
 - 发现页已移除，原发现页的推荐歌单与排行榜迁入首页
 
 返回规则：
 
-- 详情、设置、搜索、播放器等页面依进入顺序 push / pop 同一条 root 页面栈。
+- 搜索 tab 返回：先收键盘；键盘关闭后回到上一个一级 tab。
+- 详情、设置、搜索结果、播放器等页面依进入顺序 push / pop 同一条 root 页面栈。
 - Full Player 不使用独立 Navigator；从播放器返回时恢复打开它的详情页和 Shell 状态。
 - 页面栈回到 Shell 根页面后，系统返回才交还给 Android。
 - 皮肤可以改变导航的视觉呈现，但不能改变共享路由栈或页面返回语义。
@@ -85,7 +89,12 @@
 
 已完成：
 
-- 一级导航数量与默认落地页
+- 一级导航统一为首页 / 搜索 / 媒体库，所有模式一致
+- 移动端底栏改为 `M3ENavigationBar`，标签常显，不随滚动隐藏
+- 搜索改为 Shell 目的地；搜索结果仍为二级路由
+- 底栏只在一级页面显示；键盘打开时底栏与 MiniPlayer 隐藏
+- MiniPlayer 改为 80dp 播放器 shelf，新增进度线、点击/上拉打开播放页
+- 重复点击当前 tab：首页 / 媒体库回顶，搜索聚焦
 - 模式切换时路由集合校验
 - 发现页已移除，原发现页的推荐歌单迁入首页「个性化推荐」
 - 原发现页排行榜迁入首页，采用 Metrolist 曲风流派式两行横向网格
@@ -134,6 +143,7 @@
 待实现：
 
 - 网易云首页重设计真机验证（当前仅通过 analyze / test）
+- MiniPlayer 队列第三 detent 与横向滑动切歌
 - QQ 首页对应的动态 feed
 - QQ 在线媒体库、最近播放、在线收藏及账号统计
 - 网易云艺人主页与艺人搜索分类（账号创作者资料页已接入）

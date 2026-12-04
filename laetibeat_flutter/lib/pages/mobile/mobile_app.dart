@@ -1,5 +1,6 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:m3e_core/m3e_core.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +16,7 @@ import 'library/mobile_library_page.dart';
 import 'library/mobile_library_subpages.dart';
 import 'mobile_navigation.dart';
 import 'player/mini_player.dart';
+import 'player/player_surface.dart';
 import 'routes.dart';
 import 'search/mobile_search_page.dart';
 import 'settings/about/mobile_about_settings_page.dart';
@@ -36,62 +38,23 @@ class MobileShell extends ConsumerStatefulWidget {
   ConsumerState<MobileShell> createState() => _MobileShellState();
 }
 
-class _NavigationBarScrollThreshold extends StatefulWidget {
-  const _NavigationBarScrollThreshold({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_NavigationBarScrollThreshold> createState() =>
-      _NavigationBarScrollThresholdState();
-}
-
-class _NavigationBarScrollThresholdState
-    extends State<_NavigationBarScrollThreshold> {
-  double _accumulatedScroll = 0;
-  bool _thresholdReached = false;
-
-  bool _filterScrollNotification(ScrollNotification notification) {
-    if (notification.metrics.axis != Axis.vertical) return true;
-
-    if (notification is ScrollUpdateNotification && !_thresholdReached) {
-      _accumulatedScroll += notification.scrollDelta ?? 0;
-      if (_accumulatedScroll.abs() <
-          M3EFloatingToolbarDefaults.scrollDistanceThreshold) {
-        return true;
-      }
-      _thresholdReached = true;
-      _accumulatedScroll = 0;
-    } else if (notification is ScrollEndNotification) {
-      _accumulatedScroll = 0;
-      _thresholdReached = false;
-    }
-
-    return false;
-  }
+class _MobileShellState extends ConsumerState<MobileShell>
+    with SingleTickerProviderStateMixin {
+  late final PlayerSurfaceController _playerSurfaceController;
 
   @override
-  Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: _filterScrollNotification,
-      child: widget.child,
-    );
+  void initState() {
+    super.initState();
+    _playerSurfaceController = PlayerSurfaceController(vsync: this);
   }
-}
-
-class _MobileShellState extends ConsumerState<MobileShell> {
-  final M3EFloatingToolbarScrollBehavior _navBarScrollBehavior =
-      M3EFloatingToolbarScrollBehavior.exitAlways(
-        exitDirection: M3EFloatingToolbarExitDirection.bottom,
-      );
 
   @override
   void dispose() {
-    _navBarScrollBehavior.state.dispose();
+    _playerSurfaceController.dispose();
     super.dispose();
   }
 
-  List<AppFloatingNavTab> _destinations(
+  List<M3ENavigationBarDestination> _destinations(
     AppLocalizations l10n,
     List<AppDestination> tabs,
   ) {
@@ -99,19 +62,21 @@ class _MobileShellState extends ConsumerState<MobileShell> {
         .map((tab) {
           final icon = switch (tab) {
             AppDestination.home => M3EIcons.home,
+            AppDestination.search => M3EIcons.search,
             AppDestination.library => M3EIcons.music_note,
             AppDestination.stats => M3EIcons.bar_chart,
             _ => M3EIcons.more_horiz,
           };
           final label = switch (tab) {
             AppDestination.home => l10n.navHome,
+            AppDestination.search => l10n.searchTitle,
             AppDestination.library => l10n.navLibrary,
             AppDestination.stats => l10n.statisticsTitle,
             _ => tab.name,
           };
-          return AppFloatingNavTab(
-            icon: icon,
-            selectedIcon: icon,
+          return M3ENavigationBarDestination(
+            icon: Icon(icon),
+            selectedIcon: Icon(icon),
             label: label,
           );
         })
@@ -119,8 +84,23 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   }
 
   bool _showNavigationBar(String? route) {
-    if (route == null || route == MobileRoutes.home) return true;
-    return route == MobileRoutes.library || route.startsWith('/library/');
+    return route == null || route == MobileRoutes.home;
+  }
+
+  double _resolvedNavigationBarHeight(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double labelHeight = scaler.scale(M3ENavBarConstants.labelLineHeight);
+    final double naturalHeight =
+        M3ENavBarConstants.verticalPaddingTop +
+        M3ENavBarConstants.indicatorHeight +
+        M3ENavBarConstants.verticalIconLabelGap +
+        labelHeight +
+        M3ENavBarConstants.verticalPaddingBottom;
+    final double contentHeight = math.max(
+      M3ENavBarConstants.heightSmall,
+      naturalHeight,
+    );
+    return contentHeight + MediaQuery.paddingOf(context).bottom;
   }
 
   bool _showMiniPlayer(String? route) {
@@ -132,26 +112,41 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     return true;
   }
 
+  void _scrollToTop(ScrollController controller) {
+    if (!controller.hasClients) return;
+    controller.animateTo(
+      0,
+      duration: AppMotion.standard,
+      curve: AppMotion.standardCurve,
+    );
+  }
+
   void _selectTab(AppDestination destination) {
     final mode = ref.read(appModeProvider);
     if (!mode.mobileDestinations.contains(destination)) return;
 
-    final navigator = mobileRootNavigatorKey.currentState;
-    if (navigator == null) return;
+    final current = ref.read(mobileSelectedDestinationProvider);
+    if (current == destination) {
+      switch (destination) {
+        case AppDestination.home:
+          _scrollToTop(ref.read(mobileHomeScrollControllerProvider));
+        case AppDestination.library:
+          _scrollToTop(ref.read(mobileLibraryScrollControllerProvider));
+        case AppDestination.search:
+          ref.read(mobileSearchFocusRequestProvider.notifier).request();
+        default:
+          break;
+      }
+      return;
+    }
 
-    if (mobileCurrentRouteName.value != MobileRoutes.home) {
-      navigator.popUntil((Route<dynamic> route) => route.isFirst);
+    if (current == AppDestination.search) {
+      FocusManager.instance.primaryFocus?.unfocus();
     }
     ref.read(mobileSelectedDestinationProvider.notifier).select(destination);
-  }
-
-  void _openSearch() {
-    if (mobileCurrentRouteName.value?.startsWith('/search') ?? false) return;
-    pushMobileRootPage(
-      context,
-      const MobileSearchPage(),
-      name: MobileRoutes.search,
-    );
+    if (destination == AppDestination.search) {
+      ref.read(mobileSearchFocusRequestProvider.notifier).request();
+    }
   }
 
   @override
@@ -166,27 +161,11 @@ class _MobileShellState extends ConsumerState<MobileShell> {
 
     ref.listen<AppMode>(appModeProvider, (AppMode? previous, AppMode next) {
       if (previous == next) return;
-      final currentRoute = mobileCurrentRouteName.value;
-      final nextTabs = next.mobileDestinations;
       final selectedDestination = ref.read(mobileSelectedDestinationProvider);
-      final isShellRoute =
-          currentRoute == null || currentRoute == MobileRoutes.home;
-      final isLibraryRoute =
-          currentRoute == MobileRoutes.library ||
-          (currentRoute?.startsWith('/library/') ?? false);
-      final currentRouteAvailable =
-          nextTabs.contains(selectedDestination) &&
-          (isShellRoute ||
-              (isLibraryRoute && nextTabs.contains(AppDestination.library)));
-      if (currentRouteAvailable) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final navigator = mobileRootNavigatorKey.currentState;
-        if (navigator == null) return;
-        navigator.popUntil((Route<dynamic> route) => route.isFirst);
-        ref
-            .read(mobileSelectedDestinationProvider.notifier)
-            .select(next.mobileInitialDestination);
-      });
+      if (next.mobileDestinations.contains(selectedDestination)) return;
+      ref
+          .read(mobileSelectedDestinationProvider.notifier)
+          .select(next.mobileInitialDestination);
     });
 
     final selectedDestination = ref.watch(mobileSelectedDestinationProvider);
@@ -197,65 +176,109 @@ class _MobileShellState extends ConsumerState<MobileShell> {
             ? selectedDestination
             : tabs.first;
         final int selectedIndex = tabs.indexOf(destination);
-        final bool showNavigationBar = _showNavigationBar(routeName);
-        final bool showMiniPlayer = hasTrack && _showMiniPlayer(routeName);
-        final AppFloatingNavBar? navBar = showNavigationBar
-            ? AppFloatingNavBar(
-                key: const ValueKey<String>('mobile_floating_nav_bar'),
-                tabs: _destinations(l10n, tabs),
+        final bool keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+        final bool showNavigationBar =
+            _showNavigationBar(routeName) && !keyboardOpen;
+        final bool showMiniPlayer =
+            hasTrack && _showMiniPlayer(routeName) && !keyboardOpen;
+
+        final M3ENavigationBar? navBar = showNavigationBar
+            ? M3ENavigationBar(
+                key: const ValueKey<String>('mobile_m3e_navigation_bar'),
+                destinations: _destinations(l10n, tabs),
                 selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
-                onTabSelected: (int index) {
+                onDestinationSelected: (int index) {
                   if (index < 0 || index >= tabs.length) return;
                   _selectTab(tabs[index]);
                 },
-                onSearchPressed: _openSearch,
-                searchLabel: l10n.searchHint,
-                scrollBehavior: _navBarScrollBehavior,
+                size: M3ENavBarSize.small,
+                labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
+                backgroundColor: theme.colorScheme.surfaceContainer,
+                indicatorColor: theme.colorScheme.secondaryContainer,
+                elevation: 0,
+                autoLayout: true,
+                safeArea: true,
               )
             : null;
 
-        final double navigationBarHeight =
-            navBar?.resolvedHeight(context) ??
-            (showMiniPlayer ? MediaQuery.paddingOf(context).bottom : 0);
-        final Widget? bottomBar = navBar == null && !showMiniPlayer
-            ? null
-            : AppBottomOverlay(
-                navigationBar: navBar ?? const SizedBox.shrink(),
-                navigationBarHeight: navigationBarHeight,
-                miniPlayer: const MiniPlayer(),
-                miniVisible: showMiniPlayer,
-                miniPlayerHeight: AppComponentSize.miniPlayerAccessory,
-                navBarScrollState: showNavigationBar
-                    ? _navBarScrollBehavior.state
-                    : null,
-              );
+        final double safeBottom = MediaQuery.paddingOf(context).bottom;
+        final double navigationBarHeight = showNavigationBar
+            ? _resolvedNavigationBarHeight(context)
+            : 0;
+        final double miniPlayerHeight = showMiniPlayer
+            ? MiniPlayer.resolvedHeight(context) +
+                  (showNavigationBar ? 0 : safeBottom)
+            : 0;
+        final double chromeHeight = navigationBarHeight + miniPlayerHeight;
 
-        // This is a metric for page-owned scroll/content padding. The Shell
-        // never wraps the page in this padding, so page layout stays full-bleed.
-        final double floatingChromeInset =
-            (showNavigationBar ? navigationBarHeight : 0) +
-            (showMiniPlayer ? AppComponentSize.miniPlayerAccessory : 0);
+        Widget? miniPlayer;
+        if (showMiniPlayer) {
+          miniPlayer = MiniPlayer(controller: _playerSurfaceController);
+          if (!showNavigationBar) {
+            miniPlayer = SafeArea(top: false, child: miniPlayer);
+          }
+        }
 
         final body = Stack(
           children: <Widget>[
-            Positioned.fill(
-              child: M3EFloatingToolbarScrollWrapper(
-                behavior: _navBarScrollBehavior,
-                child: _NavigationBarScrollThreshold(child: widget.child),
+            Positioned.fill(child: widget.child),
+            if (showNavigationBar || showMiniPlayer)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AnimatedBuilder(
+                  animation: _playerSurfaceController,
+                  builder: (BuildContext context, Widget? child) {
+                    final double progress = _playerSurfaceController.progress;
+                    final double screenHeight = MediaQuery.sizeOf(
+                      context,
+                    ).height;
+                    final double navTop = screenHeight - navigationBarHeight;
+                    final double sourceBottom =
+                        (_playerSurfaceController.sourceTop +
+                                _playerSurfaceController.sourceHeight)
+                            .clamp(0.0, screenHeight);
+                    final double pageBottom =
+                        sourceBottom +
+                        (screenHeight - sourceBottom) *
+                            _playerSurfaceController.bottomProgress;
+                    final double coveredNav = (pageBottom - navTop).clamp(
+                      0.0,
+                      navigationBarHeight,
+                    );
+                    return IgnorePointer(
+                      ignoring: progress > 0.01,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (miniPlayer != null)
+                            Opacity(
+                              opacity: progress > 0.001 ? 0 : 1,
+                              child: miniPlayer,
+                            ),
+                          if (showNavigationBar)
+                            ClipRect(
+                              key: const ValueKey<String>(
+                                'mobile_shell_nav_cover_clip',
+                              ),
+                              clipper: _BottomCoveredClipper(coveredNav),
+                              child: navBar!,
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-            if (bottomBar != null)
-              Positioned(left: 0, right: 0, bottom: 0, child: bottomBar),
           ],
         );
 
         return TapHapticDetector(
           child: Scaffold(
             backgroundColor: theme.colorScheme.surface,
-            body: AppBottomInsetScope(
-              bottomInset: floatingChromeInset,
-              child: body,
-            ),
+            resizeToAvoidBottomInset: false,
+            body: AppBottomInsetScope(bottomInset: chromeHeight, child: body),
           ),
         );
       },
@@ -312,6 +335,7 @@ class _MobileShellPageState extends ConsumerState<MobileShellPage> {
   Widget _pageFor(AppDestination destination) {
     return switch (destination) {
       AppDestination.home => const MobileHomePage(),
+      AppDestination.search => const MobileSearchPage(),
       AppDestination.library => const MobileLibraryPage(),
       AppDestination.stats => const MobileStatsPage(),
       _ => const MobileHomePage(),
@@ -342,4 +366,21 @@ Route<dynamic>? mobileOnGenerateRoute(RouteSettings settings) {
 
   if (page == null) return null;
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
+}
+
+class _BottomCoveredClipper extends CustomClipper<Rect> {
+  const _BottomCoveredClipper(this.coveredHeight);
+
+  final double coveredHeight;
+
+  @override
+  Rect getClip(Size size) {
+    final double top = coveredHeight.clamp(0.0, size.height);
+    return Rect.fromLTRB(0, top, size.width, size.height);
+  }
+
+  @override
+  bool shouldReclip(covariant _BottomCoveredClipper oldClipper) {
+    return oldClipper.coveredHeight != coveredHeight;
+  }
 }

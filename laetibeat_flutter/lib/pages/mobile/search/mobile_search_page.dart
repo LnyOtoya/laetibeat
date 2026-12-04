@@ -19,6 +19,7 @@ import 'package:laetibeat/widgets/settings/subsonic_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_destination.dart';
 import '../../../app/app_mode.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/layout/app_bottom_inset.dart';
@@ -51,7 +52,7 @@ class _MobileSearchPageState extends ConsumerState<MobileSearchPage> {
 
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
-  late final String _recentSearchKey;
+  String _recentSearchKey = '';
   List<String> _recentSearches = const <String>[];
 
   @override
@@ -186,36 +187,74 @@ class _MobileSearchPageState extends ConsumerState<MobileSearchPage> {
     final l10n = AppLocalizations.of(context);
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
 
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surfaceContainerLow,
-      appBar: M3EAppBar.top(
+    ref.listen<int>(mobileSearchFocusRequestProvider, (previous, next) {
+      if (previous == next) return;
+      _focusNode.requestFocus();
+      final text = _controller.text;
+      _controller.selection = TextSelection.collapsed(offset: text.length);
+    });
+
+    ref.listen<AppMode>(appModeProvider, (previous, next) {
+      if (previous == next) return;
+      final key = searchHistoryKeyForMode(next);
+      final preferences = ref.read(sharedPreferencesProvider);
+      setState(() {
+        _recentSearchKey = key;
+        _recentSearches =
+            preferences.getStringList(key) ??
+            preferences.getStringList(legacySearchHistoryKey) ??
+            const <String>[];
+      });
+    });
+
+    final isShellPage = ModalRoute.of(context)?.isFirst ?? true;
+    final isSearchSelected =
+        ref.watch(mobileSelectedDestinationProvider) == AppDestination.search;
+    return PopScope(
+      canPop: !isShellPage || !isSearchSelected,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) return;
+        if (_focusNode.hasFocus) {
+          _focusNode.unfocus();
+          return;
+        }
+        final notifier = ref.read(mobileSelectedDestinationProvider.notifier);
+        final previous = notifier.previous;
+        notifier.select(
+          previous == AppDestination.search ? AppDestination.home : previous,
+        );
+      },
+      child: Scaffold(
         backgroundColor: theme.colorScheme.surfaceContainerLow,
-        density: M3EAppBarDensity.compact,
-        shapeFamily: M3EAppBarShapeFamily.square,
-        title: M3ESearchBar(
-          controller: _controller,
-          focusNode: _focusNode,
-          hintText: l10n.searchHint,
-          leading: const Icon(M3EIcons.search),
-          showClearButton: true,
-          textInputAction: TextInputAction.search,
-          expandOnFocus: false,
-          autoFocus: true,
-          constraints: const BoxConstraints.tightFor(height: 48),
-          backgroundColor: WidgetStatePropertyAll<Color?>(
-            theme.colorScheme.surfaceContainerHigh,
+        appBar: M3EAppBar.top(
+          backgroundColor: theme.colorScheme.surfaceContainerLow,
+          density: M3EAppBarDensity.compact,
+          shapeFamily: M3EAppBarShapeFamily.square,
+          title: M3ESearchBar(
+            controller: _controller,
+            focusNode: _focusNode,
+            hintText: l10n.searchHint,
+            leading: const Icon(M3EIcons.search),
+            showClearButton: true,
+            textInputAction: TextInputAction.search,
+            expandOnFocus: false,
+            autoFocus: true,
+            constraints: const BoxConstraints.tightFor(height: 48),
+            backgroundColor: WidgetStatePropertyAll<Color?>(
+              theme.colorScheme.surfaceContainerHigh,
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: _openResults,
           ),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: _openResults,
         ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + bottomInset),
-          child: _controller.text.trim().isEmpty
-              ? _buildHistory(theme, l10n)
-              : _buildQuerySuggestion(theme, _controller.text.trim()),
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + bottomInset),
+            child: _controller.text.trim().isEmpty
+                ? _buildHistory(theme, l10n)
+                : _buildQuerySuggestion(theme, _controller.text.trim()),
+          ),
         ),
       ),
     );

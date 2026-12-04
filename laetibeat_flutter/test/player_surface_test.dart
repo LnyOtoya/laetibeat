@@ -1,0 +1,154 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:laetibeat/app/app_mode.dart';
+import 'package:laetibeat/design/theme/app_theme.dart';
+import 'package:laetibeat/l10n/generated/app_localizations.dart';
+import 'package:laetibeat/pages/mobile/mobile_app.dart';
+import 'package:laetibeat/pages/mobile/mobile_navigation.dart';
+import 'package:laetibeat/pages/mobile/player/mobile_playback_page.dart';
+import 'package:laetibeat/pages/mobile/player/mini_player.dart';
+import 'package:laetibeat/pages/mobile/player/player_surface.dart';
+import 'package:laetibeat/pages/mobile/routes.dart';
+import 'package:laetibeat/src/rust/api/simple.dart' as rust;
+import 'package:laetibeat/widgets/player/player_provider.dart';
+import 'package:laetibeat/widgets/settings/persistence.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => PlayerState(
+    queue: <rust.UiTrack>[
+      rust.UiTrack(
+        id: 'test-track',
+        title: 'Test track',
+        artist: 'Test artist',
+        album: 'Test album',
+        albumArtist: 'Test artist',
+        albumId: 'test-album',
+        artistId: 'test-artist',
+        duration: '1:00',
+        durationSeconds: BigInt.from(60),
+        path: '',
+        source: 'local',
+        sourceId: 'local',
+      ),
+    ],
+  );
+}
+
+class _FakeAppModeNotifier extends AppModeNotifier {
+  @override
+  AppMode build() => AppMode.local;
+}
+
+void main() {
+  testWidgets('dragging mini player opens the continuous player surface', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+
+    addTearDown(() {
+      mobileCurrentRouteName.value = MobileRoutes.home;
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playerProvider.overrideWith(_FakePlayerNotifier.new),
+          appModeProvider.overrideWith(_FakeAppModeNotifier.new),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: M3EMaterialApp(
+          data: AppTheme.light(),
+          locale: const Locale('zh'),
+          localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          navigatorKey: mobileRootNavigatorKey,
+          navigatorObservers: <NavigatorObserver>[mobileNavigatorObserver],
+          home: const SizedBox.shrink(),
+          appBuilder: (BuildContext context, Widget? child) =>
+              MobileShell(child: child ?? const SizedBox.shrink()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final Rect miniRect = tester.getRect(find.byType(MiniPlayer));
+    final double navTop = tester.getTopLeft(find.byType(M3ENavigationBar)).dy;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(MiniPlayer)),
+    );
+    await gesture.moveBy(const Offset(0, -360));
+    await tester.pump();
+    await tester.pump();
+    final headerFinder = find.byKey(
+      const ValueKey<String>('player_surface_mini_header'),
+    );
+    expect(headerFinder, findsOneWidget);
+    expect(tester.getTopLeft(headerFinder).dy, lessThan(miniRect.top));
+    final Rect sheetRect = tester.getRect(
+      find.byKey(const ValueKey<String>('player_surface_sheet')),
+    );
+    expect(sheetRect.top, lessThan(miniRect.top));
+    expect(sheetRect.bottom, greaterThan(miniRect.bottom));
+    expect(tester.getTopLeft(find.byType(M3ENavigationBar)).dy, navTop);
+
+    final Opacity miniOpacity = tester.widget<Opacity>(
+      find.byKey(const ValueKey<String>('player_surface_mini_opacity')),
+    );
+    final Opacity fullOpacity = tester.widget<Opacity>(
+      find.byKey(const ValueKey<String>('player_surface_full_opacity')),
+    );
+    expect(miniOpacity.opacity, greaterThan(0));
+    expect(miniOpacity.opacity, lessThan(1));
+    expect(fullOpacity.opacity, greaterThan(0.5));
+    expect(fullOpacity.opacity, lessThan(1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlayerSurfacePage), findsOneWidget);
+    expect(find.byType(MobilePlaybackPage), findsOneWidget);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey<String>('player_surface_mini_opacity')),
+          )
+          .opacity,
+      0,
+    );
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey<String>('player_surface_full_opacity')),
+          )
+          .opacity,
+      1,
+    );
+
+    final navClipFinder = find.byKey(
+      const ValueKey<String>('mobile_shell_nav_cover_clip'),
+    );
+    final ClipRect navClip = tester.widget<ClipRect>(navClipFinder);
+    final Size navClipSize = tester.getSize(navClipFinder);
+    expect(navClip.clipper!.getClip(navClipSize).top, navClipSize.height);
+
+    final collapseGesture = await tester.startGesture(const Offset(400, 160));
+    await collapseGesture.moveBy(const Offset(0, 140));
+    await tester.pump();
+    await collapseGesture.moveBy(const Offset(0, 140));
+    await tester.pump();
+    await collapseGesture.moveBy(const Offset(0, 140));
+    await tester.pump();
+    await collapseGesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlayerSurfacePage), findsNothing);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+  });
+}
