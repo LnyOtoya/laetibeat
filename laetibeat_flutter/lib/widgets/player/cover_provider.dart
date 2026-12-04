@@ -45,7 +45,22 @@ class PlaybackCover {
   /// 封面主色(采样量化出的主导色),作为本页取色的 seed
   final Color coverColor;
 
-  const PlaybackCover(this.bytes, this.coverColor);
+  /// 封面是否基本为黑白/低饱和内容。
+  final bool isMonochrome;
+
+  /// 封面平均色，用于亮度/极性判断。
+  final Color averageColor;
+
+  /// 封面平均亮度 0..1。
+  final double? averageLuminance;
+
+  const PlaybackCover(
+    this.bytes,
+    this.coverColor, {
+    this.isMonochrome = false,
+    Color? averageColor,
+    this.averageLuminance,
+  }) : averageColor = averageColor ?? coverColor;
 }
 
 /// 本地封面来源:从 track.path 的音频文件读内嵌封面,按曲目 id 做 LRU 缓存。
@@ -387,7 +402,14 @@ final playbackCoverProvider = FutureProvider<PlaybackCover?>((ref) async {
   }
   if (bytes == null || bytes.isEmpty) return null;
 
-  return PlaybackCover(bytes, await dominantCoverColor(bytes));
+  final palette = await extractCoverPalette(bytes);
+  return PlaybackCover(
+    bytes,
+    palette.seedColor,
+    isMonochrome: palette.isMonochrome,
+    averageColor: palette.averageColor,
+    averageLuminance: palette.averageLuminance,
+  );
 });
 
 /// 按曲目取封面字节(供音乐库列表等并行展示)。以 track 对象作 family key,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -976,9 +977,37 @@ class PlaybackCoverScope extends ConsumerWidget {
         intensity: intensity,
       );
       if (accentCanvas) {
-        accentBg = coverScheme.primary;
-        accentFg = coverScheme.onPrimary;
-        coverScheme = _accentCanvasScheme(coverScheme);
+        final Brightness brightness = baseTheme.colorScheme.brightness;
+        final bool monochromeCover =
+            coverInfo.isMonochrome ||
+            (paletteStyle.variant == null &&
+                MaterialYouColorScheme.artworkVariantForSeed(
+                      coverInfo.coverColor,
+                    ) ==
+                    AppColorVariant.monochrome);
+        if (monochromeCover) {
+          // Match Rhythm: monochrome artwork uses a neutral accent canvas,
+          // not SchemeMonochrome.primary (light primary is pure black).
+          accentBg = brightness == Brightness.dark
+              ? const Color(0xFF1E1E1E)
+              : const Color(0xFFE5E5E5);
+          accentFg = brightness == Brightness.dark
+              ? const Color(0xFFFFFFFF)
+              : const Color(0xFF000000);
+        } else {
+          // Avoid pure black/white accent backgrounds even for colorful art.
+          final hct = mcu.Hct.fromInt(coverScheme.primary.toARGB32());
+          final double tone = hct.tone.clamp(24.0, 76.0);
+          accentBg = Color(mcu.Hct.from(hct.hue, hct.chroma, tone).toInt());
+          accentFg = accentBg.computeLuminance() > 0.5
+              ? const Color(0xFF000000)
+              : const Color(0xFFFFFFFF);
+        }
+        coverScheme = _accentCanvasScheme(
+          coverScheme,
+          background: accentBg,
+          foreground: accentFg,
+        );
       }
     }
 
@@ -1027,9 +1056,13 @@ class PlaybackAccentColors extends InheritedWidget {
 /// foreground and surface containers become subtle blends over the artwork
 /// primary background. This keeps existing playback controls readable without
 /// changing their layout.
-M3EColorScheme _accentCanvasScheme(M3EColorScheme base) {
-  final Color bg = base.primary;
-  final Color fg = base.onPrimary;
+M3EColorScheme _accentCanvasScheme(
+  M3EColorScheme base, {
+  Color? background,
+  Color? foreground,
+}) {
+  final Color bg = background ?? base.primary;
+  final Color fg = foreground ?? base.onPrimary;
   Color blend(double alpha) =>
       Color.alphaBlend(fg.withValues(alpha: alpha), bg);
   return base.copyWith(
