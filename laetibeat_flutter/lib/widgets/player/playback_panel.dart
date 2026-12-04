@@ -1011,18 +1011,106 @@ class PlaybackCoverScope extends ConsumerWidget {
       }
     }
 
-    final themed = M3ETheme(
-      data: coverScheme == null
-          ? baseTheme
-          : baseTheme.withColorScheme(coverScheme),
+    final targetScheme = coverScheme ?? baseTheme.colorScheme;
+    final schemeKey = Object.hash(
+      coverInfo?.bytes,
+      coverInfo?.coverColor,
+      coverInfo?.isMonochrome,
+      baseTheme.colorScheme.brightness,
+      paletteStyle,
+      intensity,
+      accentCanvas,
+      identityHashCode(baseTheme.colorScheme),
+    );
+    return _AnimatedPlaybackTheme(
+      baseTheme: baseTheme,
+      target: targetScheme,
+      schemeKey: schemeKey,
+      accentCanvas: accentCanvas && coverInfo != null,
       child: child,
     );
-    // Always install a boundary. A nested regular scope (MiniPlayer / desktop
-    // panel) must not inherit an ancestor accent canvas.
-    return PlaybackAccentColors(
-      background: accentBg,
-      foreground: accentFg,
-      child: themed,
+  }
+}
+
+/// Interpolates the cover-derived theme over ~380ms so switching tracks does
+/// not snap the whole playback surface to a new palette in one frame.
+class _AnimatedPlaybackTheme extends StatefulWidget {
+  const _AnimatedPlaybackTheme({
+    required this.baseTheme,
+    required this.target,
+    required this.schemeKey,
+    required this.accentCanvas,
+    required this.child,
+  });
+
+  final M3EThemeData baseTheme;
+  final M3EColorScheme target;
+  final Object schemeKey;
+  final bool accentCanvas;
+  final Widget child;
+
+  @override
+  State<_AnimatedPlaybackTheme> createState() => _AnimatedPlaybackThemeState();
+}
+
+class _AnimatedPlaybackThemeState extends State<_AnimatedPlaybackTheme>
+    with SingleTickerProviderStateMixin {
+  static const Duration _duration = Duration(milliseconds: 380);
+
+  late M3EColorScheme _from;
+  late M3EColorScheme _to;
+  late M3EColorSchemeTween _tween;
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = widget.target;
+    _to = widget.target;
+    _tween = M3EColorSchemeTween(begin: _from, end: _to);
+    _controller = AnimationController(vsync: this, duration: _duration);
+    _controller.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedPlaybackTheme oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.schemeKey == widget.schemeKey) return;
+    _from = _currentScheme;
+    _to = widget.target;
+    _tween = M3EColorSchemeTween(begin: _from, end: _to);
+    _controller.forward(from: 0);
+  }
+
+  M3EColorScheme get _currentScheme {
+    return _tween.transform(Curves.easeInOutCubic.transform(_controller.value));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (BuildContext context, Widget? child) {
+        final M3EColorScheme scheme = _currentScheme;
+        final themed = M3ETheme(
+          data: widget.baseTheme.withColorScheme(scheme),
+          child: child!,
+        );
+        // Always install a boundary. A nested regular scope (MiniPlayer /
+        // desktop panel) must not inherit an ancestor accent canvas.
+        return PlaybackAccentColors(
+          background: widget.accentCanvas ? scheme.surface : null,
+          foreground: widget.accentCanvas ? scheme.onSurface : null,
+          child: themed,
+        );
+      },
     );
   }
 }

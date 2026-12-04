@@ -319,3 +319,84 @@ Color detailContentColor(M3EColorScheme scheme, {double toneDelta = 14}) {
   hct.tone = target;
   return Color(hct.toInt());
 }
+
+/// Interpolates two [M3EColorScheme]s for animated cover/theme transitions.
+class M3EColorSchemeTween extends Tween<M3EColorScheme> {
+  M3EColorSchemeTween({super.begin, super.end});
+
+  @override
+  M3EColorScheme lerp(double t) {
+    final M3EColorScheme? from = begin;
+    final M3EColorScheme? to = end;
+    if (from == null) return to!;
+    if (to == null) return from;
+    if (t <= 0) return from;
+    if (t >= 1) return to;
+
+    Color blend(Color a, Color b) => Color.lerp(a, b, t)!;
+    return from.copyWith(
+      brightness: t < 0.5 ? from.brightness : to.brightness,
+      primary: blend(from.primary, to.primary),
+      onPrimary: blend(from.onPrimary, to.onPrimary),
+      primaryContainer: blend(from.primaryContainer, to.primaryContainer),
+      onPrimaryContainer: blend(from.onPrimaryContainer, to.onPrimaryContainer),
+      secondary: blend(from.secondary, to.secondary),
+      onSecondary: blend(from.onSecondary, to.onSecondary),
+      secondaryContainer: blend(from.secondaryContainer, to.secondaryContainer),
+      onSecondaryContainer: blend(
+        from.onSecondaryContainer,
+        to.onSecondaryContainer,
+      ),
+      tertiary: blend(from.tertiary, to.tertiary),
+      onTertiary: blend(from.onTertiary, to.onTertiary),
+      tertiaryContainer: blend(from.tertiaryContainer, to.tertiaryContainer),
+      onTertiaryContainer: blend(
+        from.onTertiaryContainer,
+        to.onTertiaryContainer,
+      ),
+      error: blend(from.error, to.error),
+      onError: blend(from.onError, to.onError),
+      errorContainer: blend(from.errorContainer, to.errorContainer),
+      onErrorContainer: blend(from.onErrorContainer, to.onErrorContainer),
+      surface: blend(from.surface, to.surface),
+      onSurface: blend(from.onSurface, to.onSurface),
+      onSurfaceVariant: blend(from.onSurfaceVariant, to.onSurfaceVariant),
+      surfaceContainerLowest: blend(
+        from.surfaceContainerLowest,
+        to.surfaceContainerLowest,
+      ),
+      surfaceContainerLow: blend(
+        from.surfaceContainerLow,
+        to.surfaceContainerLow,
+      ),
+      surfaceContainer: blend(from.surfaceContainer, to.surfaceContainer),
+      surfaceContainerHigh: blend(
+        from.surfaceContainerHigh,
+        to.surfaceContainerHigh,
+      ),
+      surfaceContainerHighest: blend(
+        from.surfaceContainerHighest,
+        to.surfaceContainerHighest,
+      ),
+      surfaceDim: blend(from.surfaceDim, to.surfaceDim),
+      surfaceBright: blend(from.surfaceBright, to.surfaceBright),
+      inverseSurface: blend(from.inverseSurface, to.inverseSurface),
+      onInverseSurface: blend(from.onInverseSurface, to.onInverseSurface),
+      inversePrimary: blend(from.inversePrimary, to.inversePrimary),
+      outline: blend(from.outline, to.outline),
+      outlineVariant: blend(from.outlineVariant, to.outlineVariant),
+      shadow: blend(from.shadow, to.shadow),
+      scrim: blend(from.scrim, to.scrim),
+      surfaceTint: blend(from.surfaceTint, to.surfaceTint),
+      emphasis: blend(from.emphasis, to.emphasis),
+      onEmphasis: blend(from.onEmphasis, to.onEmphasis),
+      info: blend(from.info, to.info),
+      success: blend(from.success, to.success),
+      warning: blend(from.warning, to.warning),
+      danger: blend(from.danger, to.danger),
+      surfaceStrong: blend(from.surfaceStrong, to.surfaceStrong),
+      onSurfaceStrong: blend(from.onSurfaceStrong, to.onSurfaceStrong),
+      outlineStrong: blend(from.outlineStrong, to.outlineStrong),
+    );
+  }
+}
