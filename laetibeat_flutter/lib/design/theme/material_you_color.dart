@@ -156,6 +156,21 @@ abstract final class MaterialYouColorScheme {
     return M3EColorScheme.fromColorScheme(resolved).harmonized();
   }
 
+  /// Applies Rhythm's expressive surface remap to a resolved scheme.
+  ///
+  /// Light: page surface uses the low container; lowest/container become white.
+  /// Dark: page surface uses the lowest container (deepest neutral).
+  static M3EColorScheme expressiveSurfaces(M3EColorScheme base) {
+    if (base.brightness == Brightness.dark) {
+      return base.copyWith(surface: base.surfaceContainerLowest);
+    }
+    return base.copyWith(
+      surface: base.surfaceContainerLow,
+      surfaceContainerLowest: const Color(0xFFFFFFFF),
+      surfaceContainer: const Color(0xFFFFFFFF),
+    );
+  }
+
   /// Automatic scheme style for an artwork-derived seed.
   ///
   /// Neutral artwork stays monochrome; saturated artwork gets Vibrant;

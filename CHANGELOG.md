@@ -23,6 +23,7 @@
 - 修复进入播放页后退出状态栏图标仍为白色：根主题重新声明系统 UI overlay，播放器按 accent 背景显式设置状态栏/导航栏图标明暗。
 - 封面取色迁移为 Rhythm 风格：128px 缩略图、透明像素处理、QuantizerCelebi 量化、中性色检测、12 色相桶评分，并输出平均色/平均亮度。
 - 修复黑白/灰阶封面导致播放页纯黑或纯白：monochrome 封面改用固定中性灰 accent canvas；彩色封面背景增加 HCT tone clamp。
+- 全局主题接入 Rhythm 风格 Expressive surface 重映射：浅色 `surface=surfaceContainerLow`、`surfaceContainerLowest/Container=white`，深色 `surface=surfaceContainerLowest`；播放页普通封面 scheme 同步。
 - `MaterialYouColorScheme` 支持 chroma multiplier，封面 seed 会自动选择 Monochrome / Vibrant / TonalSpot 风格。
 - MiniPlayer 与全屏播放页共用 `coverShapeProvider`；封面作为全屏页的一部分随页面上移，移除独立共享封面层。
 - 全屏播放页内容区支持下拉收起：底部控制区保留原有手势，其余区域拖动跟手收起，松手吸附回 mini；不改变播放页与歌词页视觉。

@@ -23,6 +23,24 @@ void main() {
     expect(dark.surface, isNot(scheme.surface));
   });
 
+  test('expressive surface remap follows Rhythm containers', () {
+    final light = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.light,
+    );
+    final expressiveLight = MaterialYouColorScheme.expressiveSurfaces(light);
+    expect(expressiveLight.surface, light.surfaceContainerLow);
+    expect(expressiveLight.surfaceContainerLowest, const Color(0xFFFFFFFF));
+    expect(expressiveLight.surfaceContainer, const Color(0xFFFFFFFF));
+
+    final dark = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.dark,
+    );
+    final expressiveDark = MaterialYouColorScheme.expressiveSurfaces(dark);
+    expect(expressiveDark.surface, dark.surfaceContainerLowest);
+  });
+
   test('detail list text uses emphasized theme roles', () {
     final theme = AppTheme.withDetailTextEmphasis(AppTheme.light());
     final scheme = theme.colorScheme;

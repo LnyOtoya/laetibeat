@@ -1108,14 +1108,16 @@ M3EColorScheme _playbackCoverScheme(
   required AppColorPaletteStyle paletteStyle,
   required AppThemeIntensity intensity,
 }) {
-  return MaterialYouColorScheme.fromSeed(
-    cover.coverColor,
-    brightness: brightness,
-    variant:
-        paletteStyle.variant ??
-        MaterialYouColorScheme.artworkVariantForSeed(cover.coverColor),
-    contrastLevel: intensity.contrastLevel,
-    chromaMultiplier: intensity.chromaMultiplier,
+  return MaterialYouColorScheme.expressiveSurfaces(
+    MaterialYouColorScheme.fromSeed(
+      cover.coverColor,
+      brightness: brightness,
+      variant:
+          paletteStyle.variant ??
+          MaterialYouColorScheme.artworkVariantForSeed(cover.coverColor),
+      contrastLevel: intensity.contrastLevel,
+      chromaMultiplier: intensity.chromaMultiplier,
+    ),
   );
 }
 

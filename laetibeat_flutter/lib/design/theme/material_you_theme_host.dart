@@ -173,7 +173,7 @@ class _MaterialYouThemeHostState extends ConsumerState<MaterialYouThemeHost>
 
     final data = AppTheme.build(
       brightness: brightness,
-      colorScheme: colorScheme,
+      colorScheme: MaterialYouColorScheme.expressiveSurfaces(colorScheme),
       density: widget.density,
     );
 
