@@ -950,7 +950,8 @@
 - [x] Material You：`MaterialYouColorScheme.fromSeed()` / `fromCorePalette()`；支持 tonalSpot / fidelity / content / vibrant / expressive / neutral / monochrome / rainbow / fruitSalad
 - [x] 全局颜色来源：系统颜色 / 当前封面取色；封面不可用时回退系统
 - [x] 主题强度：标准 / 中等 / 鲜艳，映射 contrast level + chroma multiplier
-- [x] 全屏播放页使用封面 accent canvas（primary 背景、onPrimary 前景、surface/control 重映射）
+- [x] 全屏播放页使用封面 accent canvas（primary 背景、onPrimary 前景、surface/control 重映射）；monochrome 封面使用固定中性灰，彩色背景做 tone clamp
+- [x] 封面取色迁移 Rhythm 风格：128px 量化、alpha 处理、中性色检测、12 色相桶评分、平均色/亮度
 - [x] `MaterialYouThemeHost`：Android 使用系统 CorePalette 全部 palettes；桌面回退 accent color / 品牌 seed；resume 时刷新
 - [x] `AppTheme.light/dark/build` 统一 typography / spacing / iconTheme / visualDensity
 - [x] 封面组件：`AppArtwork`、`AppArtworkSize`、`AppArtworkShape`、`AppArtworkPlaceholder`

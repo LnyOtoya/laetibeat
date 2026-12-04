@@ -90,7 +90,11 @@ void main() {
           appModeProvider.overrideWith(_FakeAppModeNotifier.new),
           sharedPreferencesProvider.overrideWithValue(prefs),
           playbackCoverProvider.overrideWith(
-            (ref) async => PlaybackCover(Uint8List(0), const Color(0xFFE91E63)),
+            (ref) async => PlaybackCover(
+              Uint8List(0),
+              const Color(0xFFE91E63),
+              isMonochrome: true,
+            ),
           ),
         ],
         child: M3EMaterialApp(
@@ -168,6 +172,9 @@ void main() {
     ).colorScheme;
     expect(accentScheme.surface, accentScheme.onPrimary);
     expect(accentScheme.onSurface, accentScheme.primary);
+    // Monochrome artwork must use Rhythm's neutral canvas, never pure black.
+    expect(accentScheme.surface, const Color(0xFFE5E5E5));
+    expect(accentScheme.onSurface, const Color(0xFF000000));
 
     final navClipFinder = find.byKey(
       const ValueKey<String>('mobile_shell_nav_cover_clip'),
