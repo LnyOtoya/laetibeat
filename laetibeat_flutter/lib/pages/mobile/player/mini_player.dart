@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,24 +11,71 @@ import '../mobile_navigation.dart';
 import 'mobile_playback_page.dart';
 
 /// 移动端全局迷你播放器。
-class MiniPlayer extends ConsumerWidget {
+///
+/// Phase 1 形态：贴在底栏上方的播放器 shelf。点击或上拉打开现有全屏
+/// 播放页；不改变播放页与歌词页的 UI。
+class MiniPlayer extends ConsumerStatefulWidget {
   const MiniPlayer({super.key});
 
-  /// 与导航栏保持一致的屏幕左右留白。
-  static const double _horizontalMargin = AppSpacing.xxl;
-  static const double _height = 64;
+  static const double _height = 80;
+  static const double _expandedHeight = 96;
+  static const double _horizontalMargin = AppSpacing.sm;
+  static const double _dragLift = 12;
+  static const double _openThreshold = 24;
+
+  /// shelf 高度，含文本放大时的余量。
+  static double resolvedHeight(BuildContext context) {
+    final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    return textScale > 1.3 ? _expandedHeight : _height;
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MiniPlayer> createState() => _MiniPlayerState();
+}
+
+class _MiniPlayerState extends ConsumerState<MiniPlayer> {
+  double _dragOffset = 0;
+  bool _dragging = false;
+
+  void _openPlayer() {
+    M3EHaptics.trigger(M3EHapticFeedback.light);
+    pushMobileFullPlayer(context, const MobilePlaybackPage());
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    setState(() => _dragging = true);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    setState(() {
+      _dragOffset = (_dragOffset + details.delta.dy).clamp(
+        -MiniPlayer._dragLift,
+        0.0,
+      );
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final bool shouldOpen =
+        _dragOffset <= -MiniPlayer._openThreshold ||
+        (details.primaryVelocity ?? 0) < -400;
+    setState(() {
+      _dragging = false;
+      _dragOffset = 0;
+    });
+    if (shouldOpen) _openPlayer();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final track = ref.watch(playerProvider.select((state) => state.current));
-    if (track == null) {
-      return const SizedBox.shrink();
-    }
+    if (track == null) return const SizedBox.shrink();
 
     return PlaybackCoverScope(
       child: Builder(
-        builder: (context) {
+        builder: (BuildContext context) {
           final theme = M3ETheme.of(context);
+          final l10n = AppLocalizations.of(context);
           final isPlaying = ref.watch(
             playerProvider.select((state) => state.isPlaying),
           );
@@ -43,89 +88,124 @@ class MiniPlayer extends ConsumerWidget {
           final foreground = cover == null
               ? theme.colorScheme.onSurface
               : theme.colorScheme.onSecondaryContainer;
+          final double height = MiniPlayer.resolvedHeight(context);
 
-          final Widget player = Material(
-            color: background,
-            elevation: 3,
-            shadowColor: theme.colorScheme.shadow.withValues(alpha: 0.24),
-            shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(
-              height: _height,
-              child: Row(
-                children: <Widget>[
-                  const SizedBox(width: AppSpacing.sm),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _openPlayer(context),
-                    child: Hero(
-                      tag: mobileNowPlayingCoverHeroTag,
-                      child: _MiniCover(cover: cover),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        _tappableTitle(
-                          context,
-                          track.title,
-                          theme.typeScale.titleSmall.copyWith(
-                            color: foreground,
-                            fontWeight: FontWeight.w600,
-                          ),
+          final Widget shelf = Semantics(
+            container: true,
+            explicitChildNodes: true,
+            button: true,
+            label: l10n.nowPlaying,
+            onTap: _openPlayer,
+            child: Material(
+              color: background,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(
+                  top: const Radius.circular(AppRadii.xl),
+                  bottom: const Radius.circular(AppRadii.xs),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                height: height,
+                child: Column(
+                  children: <Widget>[
+                    _ShelfGrabber(color: foreground.withValues(alpha: 0.38)),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
                         ),
-                        const SizedBox(height: 2),
-                        _tappableTitle(
-                          context,
-                          isPreview ? '${track.artist} · 试听' : track.artist,
-                          theme.typeScale.bodySmall.copyWith(
-                            color: foreground.withValues(alpha: 0.8),
-                          ),
+                        child: Row(
+                          children: <Widget>[
+                            Hero(
+                              tag: mobileNowPlayingCoverHeroTag,
+                              child: _MiniCover(cover: cover),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    track.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typeScale.titleSmall.copyWith(
+                                      color: foreground,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xxs),
+                                  Text(
+                                    isPreview
+                                        ? '${track.artist} · 试听'
+                                        : track.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typeScale.bodySmall.copyWith(
+                                      color: foreground.withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            M3EIconButton(
+                              variant: M3EIconButtonVariant.standard,
+                              size: M3EIconButtonSize.sm,
+                              icon: Icon(
+                                M3EIcons.skip_previous,
+                                color: foreground,
+                              ),
+                              semanticLabel: l10n.previousTrack,
+                              onPressed: notifier.prev,
+                            ),
+                            _ShapePlayPauseButton(
+                              isPlaying: isPlaying,
+                              semanticLabel: isPlaying ? l10n.pause : l10n.play,
+                              onPressed: notifier.toggle,
+                            ),
+                            M3EIconButton(
+                              variant: M3EIconButtonVariant.standard,
+                              size: M3EIconButtonSize.sm,
+                              icon: Icon(M3EIcons.skip_next, color: foreground),
+                              semanticLabel: l10n.nextTrack,
+                              onPressed: notifier.next,
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  M3EIconButton(
-                    variant: M3EIconButtonVariant.standard,
-                    icon: Icon(M3EIcons.skip_previous, color: foreground),
-                    semanticLabel: AppLocalizations.of(context).previousTrack,
-                    onPressed: notifier.prev,
-                  ),
-                  _ShapePlayPauseButton(
-                    isPlaying: isPlaying,
-                    semanticLabel: isPlaying
-                        ? AppLocalizations.of(context).pause
-                        : AppLocalizations.of(context).play,
-                    onPressed: notifier.toggle,
-                  ),
-                  M3EIconButton(
-                    variant: M3EIconButtonVariant.standard,
-                    icon: Icon(M3EIcons.skip_next, color: foreground),
-                    semanticLabel: AppLocalizations.of(context).nextTrack,
-                    onPressed: notifier.next,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                ],
+                    _MiniProgress(color: foreground),
+                  ],
+                ),
               ),
             ),
           );
 
-          return _MiniPlayerDragRegion(
-            onOpen: () => _openPlayer(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: _horizontalMargin,
-              ),
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: player,
-                ),
+          return Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: MiniPlayer._horizontalMargin,
+            ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _openPlayer,
+              onVerticalDragStart: _onDragStart,
+              onVerticalDragUpdate: _onDragUpdate,
+              onVerticalDragEnd: _onDragEnd,
+              onVerticalDragCancel: () {
+                setState(() {
+                  _dragging = false;
+                  _dragOffset = 0;
+                });
+              },
+              child: AnimatedContainer(
+                duration: _dragging ? Duration.zero : AppMotion.fast,
+                curve: AppMotion.standardCurve,
+                transform: Matrix4.translationValues(0, _dragOffset, 0),
+                child: shelf,
               ),
             ),
           );
@@ -133,30 +213,81 @@ class MiniPlayer extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _tappableTitle(BuildContext context, String text, TextStyle style) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _openPlayer(context),
-      child: SizedBox(
-        width: double.infinity,
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: style,
+class _ShelfGrabber extends StatelessWidget {
+  const _ShelfGrabber({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: AppSpacing.sm,
+      child: Center(
+        child: Container(
+          width: AppSpacing.xxl,
+          height: AppSpacing.xs,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: AppRadii.fullAll,
+          ),
         ),
       ),
     );
   }
+}
 
-  void _openPlayer(BuildContext context) {
-    pushMobileFullPlayer(context, const MobilePlaybackPage());
+class _MiniProgress extends ConsumerWidget {
+  const _MiniProgress({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final double progress = ref.watch(
+      playerProvider.select((state) {
+        final int total = state.duration.inMilliseconds;
+        if (total <= 0) return 0.0;
+        return (state.position.inMilliseconds / total).clamp(0.0, 1.0);
+      }),
+    );
+    final scheme = M3ETheme.of(context).colorScheme;
+
+    return Semantics(
+      label: '播放进度',
+      value: '${(progress * 100).round()}%',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.xs,
+        ),
+        child: ClipRRect(
+          borderRadius: AppRadii.fullAll,
+          child: SizedBox(
+            height: AppSpacing.xxs,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                ColoredBox(color: color.withValues(alpha: 0.18)),
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: progress,
+                  child: ColoredBox(color: scheme.primary),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
 /// Play/pause control whose background morphs between a circle and a
-/// rotating nine-sided cookie shape.
+/// nine-sided cookie shape. Phase 1 停止持续旋转，只保留一次状态 morph。
 class _ShapePlayPauseButton extends StatefulWidget {
   const _ShapePlayPauseButton({
     required this.isPlaying,
@@ -173,13 +304,11 @@ class _ShapePlayPauseButton extends StatefulWidget {
 }
 
 class _ShapePlayPauseButtonState extends State<_ShapePlayPauseButton>
-    with TickerProviderStateMixin {
-  static const Duration _rotationDuration = Duration(seconds: 8);
+    with SingleTickerProviderStateMixin {
   static const double _shapeSize = 40;
   static const double _buttonSize = 48;
 
   late final AnimationController _morphController;
-  late final AnimationController _rotationController;
   late final Morph _morph;
 
   @override
@@ -194,13 +323,6 @@ class _ShapePlayPauseButtonState extends State<_ShapePlayPauseButton>
       duration: AppMotion.standard,
       value: widget.isPlaying ? 1 : 0,
     );
-    _rotationController = AnimationController(
-      vsync: this,
-      duration: _rotationDuration,
-    );
-    if (widget.isPlaying) {
-      _rotationController.repeat();
-    }
   }
 
   @override
@@ -208,19 +330,22 @@ class _ShapePlayPauseButtonState extends State<_ShapePlayPauseButton>
     super.didUpdateWidget(oldWidget);
     if (widget.isPlaying == oldWidget.isPlaying) return;
 
+    final bool reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _morphController.value = widget.isPlaying ? 1 : 0;
+      return;
+    }
     if (widget.isPlaying) {
       _morphController.forward();
-      _rotationController.repeat();
     } else {
       _morphController.reverse();
-      _rotationController.stop();
     }
   }
 
   @override
   void dispose() {
     _morphController.dispose();
-    _rotationController.dispose();
     super.dispose();
   }
 
@@ -243,28 +368,20 @@ class _ShapePlayPauseButtonState extends State<_ShapePlayPauseButton>
             alignment: Alignment.center,
             children: <Widget>[
               AnimatedBuilder(
-                animation: Listenable.merge(<Listenable>[
-                  _morphController,
-                  _rotationController,
-                ]),
+                animation: _morphController,
                 builder: (BuildContext context, Widget? child) {
                   final double progress = Curves.easeInOutCubic.transform(
                     _morphController.value,
                   );
-                  final double rotation =
-                      _rotationController.value * 2 * math.pi;
-                  return Transform.rotate(
-                    angle: rotation,
-                    child: SizedBox.square(
-                      dimension: _shapeSize,
-                      child: CustomPaint(
-                        painter: _MorphShapePainter(
-                          morph: _morph,
-                          progress: progress,
-                          color: scheme.primary,
-                        ),
-                        child: const SizedBox.expand(),
+                  return SizedBox.square(
+                    dimension: _shapeSize,
+                    child: CustomPaint(
+                      painter: _MorphShapePainter(
+                        morph: _morph,
+                        progress: progress,
+                        color: scheme.primary,
                       ),
+                      child: const SizedBox.expand(),
                     ),
                   );
                 },
@@ -326,62 +443,23 @@ class _MorphShapePainter extends CustomPainter {
   }
 }
 
-class _MiniPlayerDragRegion extends StatefulWidget {
-  const _MiniPlayerDragRegion({required this.child, required this.onOpen});
-
-  final Widget child;
-  final VoidCallback onOpen;
-
-  @override
-  State<_MiniPlayerDragRegion> createState() => _MiniPlayerDragRegionState();
-}
-
-class _MiniPlayerDragRegionState extends State<_MiniPlayerDragRegion> {
-  static const double _openThreshold = 32;
-
-  double _dragDistance = 0;
-
-  void _reset() {
-    _dragDistance = 0;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragStart: (_) => _reset(),
-      onVerticalDragUpdate: (DragUpdateDetails details) {
-        _dragDistance += -details.delta.dy;
-      },
-      onVerticalDragEnd: (DragEndDetails details) {
-        final bool shouldOpen =
-            _dragDistance >= _openThreshold ||
-            (details.primaryVelocity ?? 0) < -500;
-        _reset();
-        if (shouldOpen) widget.onOpen();
-      },
-      onVerticalDragCancel: _reset,
-      child: widget.child,
-    );
-  }
-}
-
 class _MiniCover extends StatelessWidget {
   const _MiniCover({this.cover});
 
   final PlaybackCover? cover;
 
+  static const double _size = 56;
+
   @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
-    final size = theme.spacing.xxl * 1.25;
     final bytes = cover?.bytes;
     final hasArt = bytes != null && bytes.isNotEmpty;
 
     return M3EShapeContainer.cookie4Sided(
-      width: size,
-      height: size,
+      width: _size,
+      height: _size,
       clipBehavior: Clip.antiAlias,
       child: hasArt
           ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
@@ -389,7 +467,7 @@ class _MiniCover extends StatelessWidget {
               color: scheme.secondaryContainer,
               child: Icon(
                 M3EIcons.music_note,
-                size: size * 0.5,
+                size: _size * 0.5,
                 color: scheme.onSecondaryContainer,
               ),
             ),

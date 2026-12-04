@@ -1,9 +1,24 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-12-03
+> 最后更新：2026-12-04
 > 当前阶段：`main` 稳定线，版本 `1.4.1`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
+
+## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
+
+- [x] 底栏改用 `material_3_expressive` 的 `M3ENavigationBar`
+- [x] 一级目的地统一为首页 / 搜索 / 媒体库；所有模式一致，本地模式补齐首页
+- [x] 搜索改为 Shell 目的地，不再 push 搜索页面
+- [x] 搜索结果仍为二级路由；底栏只在一级页面显示
+- [x] 底栏不再随滚动隐藏；键盘打开时底栏与 MiniPlayer 隐藏
+- [x] MiniPlayer 改为 80dp 播放器 shelf，新增 grabber 与 2dp 进度线
+- [x] MiniPlayer 点击/快速上拉打开现有全屏播放页；Hero 保留
+- [x] 重复点击当前 tab：首页 / 媒体库回顶，搜索聚焦
+- [x] 播放页与歌词页 UI 保持不变
+- [ ] Phase 2：MiniPlayer 与全屏播放器合并为同一播放器表面连续展开；拖动过程中跟手扩展，不再只是触发 route
+- [ ] Phase 2：队列第三 detent
+- [ ] Phase 2：横向滑动切歌
 
 ## 2026-12-03 当前状态
 

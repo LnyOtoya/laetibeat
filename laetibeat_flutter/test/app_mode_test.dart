@@ -25,18 +25,22 @@ void main() {
     expect(AppMode.local.usesOnlineHost, isFalse);
     expect(AppMode.subsonic.usesOnlineHost, isFalse);
     expect(AppMode.local.mobileDestinations, <AppDestination>[
+      AppDestination.home,
+      AppDestination.search,
       AppDestination.library,
     ]);
     expect(AppMode.subsonic.mobileDestinations, <AppDestination>[
       AppDestination.home,
+      AppDestination.search,
       AppDestination.library,
     ]);
     expect(AppMode.qq.mobileDestinations, <AppDestination>[
       AppDestination.home,
+      AppDestination.search,
       AppDestination.library,
     ]);
     expect(AppMode.netease.mobileDestinations, AppMode.qq.mobileDestinations);
-    expect(AppMode.local.mobileInitialDestination, AppDestination.library);
+    expect(AppMode.local.mobileInitialDestination, AppDestination.home);
     expect(AppMode.subsonic.mobileInitialDestination, AppDestination.home);
     expect(AppMode.qq.mobileInitialDestination, AppDestination.home);
 

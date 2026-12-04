@@ -17,14 +17,47 @@ final mobileSelectedDestinationProvider =
     );
 
 class MobileSelectedDestinationNotifier extends Notifier<AppDestination> {
+  AppDestination _previous = AppDestination.home;
+
+  /// 进入搜索 tab 前的一级目的地，用于搜索页返回。
+  AppDestination get previous => _previous;
+
   @override
   AppDestination build() => ref.read(appModeProvider).mobileInitialDestination;
 
   void select(AppDestination destination) {
     if (state == destination) return;
+    _previous = state;
     state = destination;
   }
 }
+
+/// 请求搜索页聚焦搜索框。每次自增触发一次焦点请求。
+class MobileSearchFocusRequestNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void request() => state++;
+}
+
+final mobileSearchFocusRequestProvider =
+    NotifierProvider<MobileSearchFocusRequestNotifier, int>(
+      MobileSearchFocusRequestNotifier.new,
+    );
+
+/// 首页一级页面的滚动控制器，供重复点击首页 tab 时回到顶部。
+final mobileHomeScrollControllerProvider = Provider<ScrollController>((ref) {
+  final controller = ScrollController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
+/// 媒体库一级页面的滚动控制器，供重复点击媒体库 tab 时回到顶部。
+final mobileLibraryScrollControllerProvider = Provider<ScrollController>((ref) {
+  final controller = ScrollController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
 
 /// 移动端唯一的页面 Navigator。
 ///
@@ -38,12 +71,20 @@ final ValueNotifier<String?> mobileCurrentRouteName = ValueNotifier<String?>(
   MobileRoutes.home,
 );
 
-/// 打开全局搜索页。
+/// 打开搜索一级目的地。
 ///
-/// 二级页顶部栏的搜索动作统一走这里，页面不再各自判断路由。
+/// 二级页顶部栏的搜索动作统一走这里：先回到 Shell 根路由，再选中搜索
+/// 目的地；搜索不再是 push 出来的页面。
 void openMobileSearch(BuildContext context) {
-  if (mobileCurrentRouteName.value == MobileRoutes.search) return;
-  _mobileRootNavigator(context).pushNamed(MobileRoutes.search);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final navigator = mobileRootNavigatorKey.currentState;
+  if (navigator != null && navigator.canPop()) {
+    navigator.popUntil((Route<dynamic> route) => route.isFirst);
+  }
+  container
+      .read(mobileSelectedDestinationProvider.notifier)
+      .select(AppDestination.search);
+  container.read(mobileSearchFocusRequestProvider.notifier).request();
 }
 
 /// 一级页面折叠 AppBar 的公共动作：最近 / 统计 / 一起听 / 设置。

@@ -101,12 +101,14 @@ lib/pages/mobile/mobile_app.dart
 
 `MobileApp` 是移动端唯一入口：
 
-- `AppMode` 提供当前模式可用的一级目的地；Tab 切换只更新 Shell 选中状态
-- `MobileShellPage` 以 `IndexedStack` 保留已访问的一级页面状态
-- 整个移动端只有一个 root `Navigator`；详情、设置、搜索和全屏播放器都进入同一个路由栈
-- `MobileShell` 在 root `Navigator` 外持续管理 MiniPlayer、底部导航和页面底部 inset
+- `AppMode` 提供当前模式可用的一级目的地；所有模式统一为 **首页 / 搜索 / 媒体库**
+- `MobileShellPage` 以 `IndexedStack` 保留三个一级页面状态；搜索是 Shell 目的地，不再 push 搜索页面
+- 整个移动端只有一个 root `Navigator`；详情、设置、搜索结果和全屏播放器都进入同一个路由栈
+- `MobileShell` 在 root `Navigator` 外持续管理 MiniPlayer、`M3ENavigationBar` 底部导航和页面底部 inset
+- 底栏只在一级页面（Shell 根路由）显示，不随滚动隐藏；键盘打开时底栏与 MiniPlayer 一起隐藏
+- MiniPlayer 当前为 80dp 播放器 shelf：点击或上拉打开现有全屏播放页；Phase 2 再合并为同一播放器表面连续展开
 - 移动端搜索由 `AppMode` 限定数据源与可用分类；在线结果分页加载，搜索历史按模式保存
-- 系统返回按统一路由栈逐层 pop；Android 预测性返回动画仍需真机验收
+- 系统返回按统一路由栈逐层 pop；搜索页返回先收键盘，再回到上一个一级 tab；Android 预测性返回动画仍需真机验收
 - AndroidManifest 已开启 `android:enableOnBackInvokedCallback="true"`
 
 移动端目录：

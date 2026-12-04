@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/app/app_mode.dart';
-import 'package:laetibeat/design/components/navigation/app_bottom_overlay.dart';
 import 'package:laetibeat/design/theme/app_theme.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:laetibeat/pages/mobile/mobile_app.dart';
 import 'package:laetibeat/pages/mobile/mobile_navigation.dart';
+import 'package:laetibeat/pages/mobile/player/mini_player.dart';
 import 'package:laetibeat/pages/mobile/routes.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/widgets/player/player_provider.dart';
@@ -40,7 +40,7 @@ class _FakeAppModeNotifier extends AppModeNotifier {
 }
 
 void main() {
-  testWidgets('mini player remains on non-settings routes only', (
+  testWidgets('mini player shelf remains on non-settings routes only', (
     WidgetTester tester,
   ) async {
     addTearDown(() {
@@ -71,16 +71,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+
     mobileCurrentRouteName.value = MobileRoutes.recent;
     await tester.pumpAndSettle();
 
-    final overlayFinder = find.byType(AppBottomOverlay);
-    expect(overlayFinder, findsOneWidget);
-    expect(tester.widget<AppBottomOverlay>(overlayFinder).miniVisible, isTrue);
+    expect(find.byType(M3ENavigationBar), findsNothing);
+    expect(find.byType(MiniPlayer), findsOneWidget);
 
-    mobileCurrentRouteName.value = MobileRoutes.opensubsonicConfig;
+    mobileCurrentRouteName.value = MobileRoutes.settings;
     await tester.pumpAndSettle();
 
-    expect(find.byType(AppBottomOverlay), findsNothing);
+    expect(find.byType(M3ENavigationBar), findsNothing);
+    expect(find.byType(MiniPlayer), findsNothing);
   });
 }

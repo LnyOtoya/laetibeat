@@ -1,8 +1,10 @@
 # Laetibeat 多音源计划
 
 > 状态（2026-12-03）：`native` 已通过 PR #1 合入 `main`；当前稳定版本 `v1.4.1`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
-> 最后更新：2026-12-03
+> 最后更新：2026-12-04
 > 关联文档：`docs/native-modes-migration.md`（native 设计）、`docs/musicapi-migration.md`（gomusic 分支历史）、`docs/release-checklist.md`（发版）、`TODO.md`（工程债）、`THIRD_PARTY_NOTICES.md`（许可）
+>
+> 2026-12-04：`feature/m3e-shell-miniplayer` 完成 Phase 1 移动端导航与 MiniPlayer：底栏改为 `M3ENavigationBar`，一级目的地统一为首页 / 搜索 / 媒体库；搜索改为 Shell 目的地；MiniPlayer 改为 80dp 播放器 shelf。Phase 2（同一播放器表面连续展开、队列 detent）待后续实现。
 
 ## 2026-11-27 方向调整：native 分支
 

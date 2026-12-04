@@ -172,6 +172,7 @@ class MobileLibraryPage extends ConsumerWidget {
         actionsBuilder: (bool _) => mobileTabBarActions(context),
       ),
       body: ListView(
+        controller: ref.watch(mobileLibraryScrollControllerProvider),
         padding: EdgeInsets.only(
           top: AppSpacing.sm,
           bottom: AppSpacing.lg + bottomInset,
@@ -364,9 +365,7 @@ class _OnlineUserProfileContent extends StatelessWidget {
                             : profile.signature,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: bodySmall?.copyWith(
-                          color: scheme.onSurface,
-                        ),
+                        style: bodySmall?.copyWith(color: scheme.onSurface),
                       ),
                     ),
                   ],

@@ -53,6 +53,7 @@ class MobileHomeContent extends ConsumerWidget {
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
 
     return ListView(
+      controller: ref.watch(mobileHomeScrollControllerProvider),
       padding: EdgeInsets.only(
         top: AppSpacing.lg,
         bottom: AppSpacing.xxl + bottomInset,
@@ -541,10 +542,7 @@ class _DiscoverySongTile extends StatelessWidget {
 }
 
 class _DiscoveryArtistCover extends ConsumerWidget {
-  const _DiscoveryArtistCover({
-    required this.sourceId,
-    required this.coverId,
-  });
+  const _DiscoveryArtistCover({required this.sourceId, required this.coverId});
 
   final String sourceId;
   final String? coverId;
@@ -677,8 +675,6 @@ List<RecommendedAlbum> _artistsFromRecommendations(
   return artists;
 }
 
-
-
 class _LongLostArtist extends StatelessWidget {
   const _LongLostArtist({required this.album});
 
@@ -750,8 +746,6 @@ class _RecommendedAlbumCover extends ConsumerWidget {
     return null;
   }
 }
-
-
 
 class _LatestAlbum {
   const _LatestAlbum({
@@ -933,10 +927,7 @@ int _compareByRelease(_LatestAlbum a, _LatestAlbum b) {
 }
 
 class _AlbumCover extends ConsumerWidget {
-  const _AlbumCover({
-    required this.album,
-    this.iconSize = AppIconSize.lg,
-  });
+  const _AlbumCover({required this.album, this.iconSize = AppIconSize.lg});
 
   final _LatestAlbum album;
   final double iconSize;

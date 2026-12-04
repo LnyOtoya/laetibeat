@@ -67,8 +67,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // QQ mode: 首页 / 媒体库
+    // QQ mode: 首页 / 搜索 / 媒体库
     expect(find.byIcon(M3EIcons.home), findsOneWidget);
+    expect(find.byIcon(M3EIcons.search), findsOneWidget);
     expect(find.byIcon(M3EIcons.explore), findsNothing);
     expect(find.byIcon(M3EIcons.music_note), findsOneWidget);
     expect(find.byIcon(M3EIcons.bar_chart), findsNothing);
@@ -77,11 +78,12 @@ void main() {
     await container.read(appModeProvider.notifier).setMode(AppMode.local);
     await tester.pumpAndSettle();
 
-    // Local mode: 仅媒体库，并落到媒体库。
-    expect(find.byIcon(M3EIcons.home), findsNothing);
+    // Local mode 同样保留首页 / 搜索 / 媒体库，并保留当前首页。
+    expect(find.byIcon(M3EIcons.home), findsOneWidget);
+    expect(find.byIcon(M3EIcons.search), findsOneWidget);
     expect(find.byIcon(M3EIcons.explore), findsNothing);
     expect(find.byIcon(M3EIcons.music_note), findsOneWidget);
     expect(find.byIcon(M3EIcons.bar_chart), findsNothing);
-    expect(find.text(AppDestination.library.name), findsOneWidget);
+    expect(find.text(AppDestination.home.name), findsOneWidget);
   });
 }

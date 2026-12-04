@@ -9,7 +9,6 @@ import 'package:laetibeat/pages/mobile/routes.dart';
 import 'package:laetibeat/widgets/player/player_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:m3e_core/m3e_core.dart';
 
 class _FakePlayerNotifier extends PlayerNotifier {
   @override
@@ -39,10 +38,7 @@ class _ScrollablePage extends StatelessWidget {
   }
 }
 
-Future<M3EFloatingToolbarState> _pumpShell(
-  WidgetTester tester, {
-  required Axis axis,
-}) async {
+Future<void> _pumpShell(WidgetTester tester, {required Axis axis}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -66,11 +62,6 @@ Future<M3EFloatingToolbarState> _pumpShell(
     ),
   );
   await tester.pumpAndSettle();
-
-  return tester
-      .widget<AppFloatingNavBar>(find.byType(AppFloatingNavBar))
-      .scrollBehavior!
-      .state;
 }
 
 void main() {
@@ -78,30 +69,30 @@ void main() {
     mobileCurrentRouteName.value = MobileRoutes.home;
   });
 
-  testWidgets('small vertical scroll does not hide navigation bar', (
+  testWidgets('vertical scroll keeps navigation bar visible', (
     WidgetTester tester,
   ) async {
-    final scrollState = await _pumpShell(tester, axis: Axis.vertical);
+    await _pumpShell(tester, axis: Axis.vertical);
 
     await tester.drag(
       find.byKey(const ValueKey<String>('scroll-vertical')),
       const Offset(0, -32),
     );
     await tester.pumpAndSettle();
-    expect(scrollState.offset, 0);
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
 
     await tester.drag(
       find.byKey(const ValueKey<String>('scroll-vertical')),
       const Offset(0, -160),
     );
     await tester.pumpAndSettle();
-    expect(scrollState.offset, lessThan(0));
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
   });
 
-  testWidgets('horizontal scroll does not hide navigation bar', (
+  testWidgets('horizontal scroll keeps navigation bar visible', (
     WidgetTester tester,
   ) async {
-    final scrollState = await _pumpShell(tester, axis: Axis.horizontal);
+    await _pumpShell(tester, axis: Axis.horizontal);
 
     await tester.drag(
       find.byKey(const ValueKey<String>('scroll-horizontal')),
@@ -109,6 +100,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(scrollState.offset, 0);
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
   });
 }

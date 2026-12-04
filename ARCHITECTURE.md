@@ -111,13 +111,19 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 ### 移动端导航
 
 - `MaterialApp` 的 root Navigator 是唯一移动端页面栈；`MobileShell` 在 Navigator 外层管理底部导航和 MiniPlayer。
-- 首页 / 媒体库是 Shell 内的目的地状态，不通过 push 在彼此之间切换；目的地集合与默认页由 `AppMode.mobileDestinations` / `mobileInitialDestination` 提供。
-- 搜索、详情、设置、播放器等页面都 push 到同一 root Navigator。Tab 切换时先回到 Shell 根页面，再更新选中目的地。
+- 一级目的地统一为 **首页 / 搜索 / 媒体库**，由 `AppMode.mobileDestinations` / `mobileInitialDestination` 提供；所有模式结构一致。
+- 搜索是一级 Shell 目的地，不再 push 搜索页面；`MobileShellPage` 用 `IndexedStack` 保留三个一级页面状态。
+- 重复点击当前 tab：首页 / 媒体库回到顶部，搜索聚焦搜索框。
+- 详情、设置、搜索结果和全屏播放器仍 push 到同一 root Navigator；底栏只在一级页面（Shell 根路由）显示。
 - `MobileNavigatorObserver` 观察 root 页面栈并驱动 Shell chrome 显示；未知命名路由不再回退成首页。
-- 底部导航只在首页和媒体库路由显示；有正在播放的曲目时，MiniPlayer 在普通内容页面显示，不依赖底部导航栏是否显示。
+- 底栏使用 `material_3_expressive` 的 `M3ENavigationBar`（64dp、标签常显、pill indicator）；不随滚动隐藏。
+- 键盘打开时底栏和 MiniPlayer 一起隐藏；搜索返回先收键盘，再回到上一个一级 tab。
+- 有正在播放的曲目时，MiniPlayer 在普通内容页面显示，不依赖底部导航栏是否显示。
+- MiniPlayer 当前为 80dp 播放器 shelf：封面、标题/歌手、上一首/播放暂停/下一首、2dp 进度线；点击或上拉打开现有全屏播放页。
 - `/settings` 及其子路由隐藏 MiniPlayer；全屏播放器也不显示 MiniPlayer，避免遮挡全屏播放控件。
 - 页面通过 `AppBottomInsetScope` 获取当前可见底部 chrome 的高度；没有底部导航时，MiniPlayer 仍保留系统底部安全区。
 - 后续 UI 皮肤可以改变导航栏和页面外观，但必须复用相同的目的地状态、root 路由栈和返回语义，不创建第二套移动端 Navigator。
+- Phase 2 计划：MiniPlayer 与全屏播放器合并为同一播放器表面连续展开，增加队列第三 detent；Phase 1 的上拉仍以“触发打开全屏播放页”为边界。
 
 ### UI
 
