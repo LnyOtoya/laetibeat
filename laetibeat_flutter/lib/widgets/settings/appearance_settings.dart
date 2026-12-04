@@ -20,6 +20,7 @@ class AppearanceSettings extends ConsumerWidget {
     final paletteStyle = ref.watch(colorPaletteStyleProvider);
     final colorSource = ref.watch(appColorSourceProvider);
     final intensity = ref.watch(appThemeIntensityProvider);
+    final amoled = ref.watch(amoledThemeProvider);
 
     return SettingsPane(
       title: l10n.appearanceTitle,
@@ -56,7 +57,7 @@ class AppearanceSettings extends ConsumerWidget {
         ),
         SizedBox(height: theme.spacing.sm),
         M3EList(
-          itemCount: 3,
+          itemCount: 4,
           onTap: (int index) {
             switch (index) {
               case 0:
@@ -65,23 +66,28 @@ class AppearanceSettings extends ConsumerWidget {
                 _pickColorSource(context, ref);
               case 2:
                 _pickThemeIntensity(context, ref);
+              case 3:
+                ref.read(amoledThemeProvider.notifier).setEnabled(!amoled);
             }
           },
           itemBuilder: (context, index) {
             final icon = switch (index) {
               0 => M3EIcons.palette,
               1 => M3EIcons.image,
-              _ => M3EIcons.tune,
+              2 => M3EIcons.tune,
+              _ => M3EIcons.contrast,
             };
             final headline = switch (index) {
               0 => l10n.colorPaletteStyle,
               1 => l10n.colorSource,
-              _ => l10n.themeIntensity,
+              2 => l10n.themeIntensity,
+              _ => l10n.amoledTheme,
             };
             final supporting = switch (index) {
               0 => colorPaletteStyleLabel(paletteStyle, l10n),
               1 => colorSourceLabel(colorSource, l10n),
-              _ => themeIntensityLabel(intensity, l10n),
+              2 => themeIntensityLabel(intensity, l10n),
+              _ => l10n.amoledThemeSupporting,
             };
             return M3EListItem(
               headline: headline,
@@ -92,6 +98,14 @@ class AppearanceSettings extends ConsumerWidget {
                 color: scheme.secondaryContainer,
                 child: Icon(icon),
               ),
+              trailing: index == 3
+                  ? M3ESwitch(
+                      value: amoled,
+                      onChanged: (value) => ref
+                          .read(amoledThemeProvider.notifier)
+                          .setEnabled(value),
+                    )
+                  : null,
             );
           },
         ),

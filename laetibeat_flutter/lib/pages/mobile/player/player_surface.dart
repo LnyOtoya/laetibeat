@@ -258,6 +258,7 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
               final double bottomRadius = AppRadii.xs * (1 - progress);
               const double miniFadeEnd = 0.88;
               const double pageFadeStart = 0.30;
+              const double sheetFadeEnd = 0.70;
               const double pageHalf = 0.50;
               const double pageHalfOpacity = 0.30;
               const double pageFull = 1.0;
@@ -267,6 +268,8 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
                 0.0,
                 1.0,
               );
+              final double sheetSurfaceOpacity = Curves.easeInOutCubic
+                  .transform((progress / sheetFadeEnd).clamp(0.0, 1.0));
               final double queueProgress = controller.queueProgress;
               final double queuePanelHeight = height * 0.62;
               final double queueOffset = (1 - queueProgress) * queuePanelHeight;
@@ -323,7 +326,11 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
                             child: Stack(
                               children: <Widget>[
                                 Positioned.fill(
-                                  child: ColoredBox(color: surfaceColor),
+                                  child: ColoredBox(
+                                    color: surfaceColor.withValues(
+                                      alpha: sheetSurfaceOpacity,
+                                    ),
+                                  ),
                                 ),
                                 Positioned(
                                   top: 0,

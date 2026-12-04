@@ -16,9 +16,13 @@ import '../../../widgets/settings/cover_shape_settings.dart';
 /// Shell 正常态和播放器表面展开态共用这一份内容，保证尺寸、封面和
 /// 控件状态一致；位置和手势由外层负责。
 class MiniPlayerShelf extends ConsumerWidget {
-  const MiniPlayerShelf({super.key, this.onTap});
+  const MiniPlayerShelf({super.key, this.onTap, this.standalone = false});
 
   final VoidCallback? onTap;
+
+  /// When true, all four corners use the large radius because no navigation
+  /// bar is attached below the shelf.
+  final bool standalone;
 
   static const double height = 80;
   static const double expandedHeight = 96;
@@ -70,7 +74,9 @@ class MiniPlayerShelf extends ConsumerWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.vertical(
                     top: const Radius.circular(AppRadii.xl),
-                    bottom: const Radius.circular(AppRadii.xs),
+                    bottom: Radius.circular(
+                      standalone ? AppRadii.xl : AppRadii.xs,
+                    ),
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,

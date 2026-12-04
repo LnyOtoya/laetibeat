@@ -644,6 +644,18 @@ abstract class AppLocalizations {
   /// **'Vivid'**
   String get themeIntensityVivid;
 
+  /// No description provided for @amoledTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'AMOLED dark'**
+  String get amoledTheme;
+
+  /// No description provided for @amoledThemeSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Use pure black surfaces in dark mode'**
+  String get amoledThemeSupporting;
+
   /// No description provided for @coverShape.
   ///
   /// In en, this message translates to:

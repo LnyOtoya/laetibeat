@@ -106,6 +106,7 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
     final colorPaletteStyle = ref.watch(colorPaletteStyleProvider);
     final colorSource = ref.watch(appColorSourceProvider);
     final themeIntensity = ref.watch(appThemeIntensityProvider);
+    final amoled = ref.watch(amoledThemeProvider);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -166,6 +167,8 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
                     _pickColorSource(context, ref);
                   case 2:
                     _pickThemeIntensity(context, ref);
+                  case 3:
+                    ref.read(amoledThemeProvider.notifier).setEnabled(!amoled);
                 }
               },
               children: [
@@ -189,6 +192,17 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
                   supportingText: themeIntensityLabel(themeIntensity, l10n),
                   leading: const Icon(M3EIcons.tune),
                   trailing: const Icon(M3EIcons.chevron_right),
+                ),
+                MobileSettingsRow(
+                  title: l10n.amoledTheme,
+                  supportingText: l10n.amoledThemeSupporting,
+                  leading: const Icon(M3EIcons.contrast),
+                  trailing: M3ESwitch(
+                    value: amoled,
+                    onChanged: (value) => ref
+                        .read(amoledThemeProvider.notifier)
+                        .setEnabled(value),
+                  ),
                 ),
               ],
             ),

@@ -193,9 +193,8 @@ class _MobileShellState extends ConsumerState<MobileShell>
                 },
                 size: M3ENavBarSize.small,
                 labelBehavior: M3ENavBarLabelBehavior.alwaysShow,
-                backgroundColor: theme.colorScheme.surfaceContainer,
+                backgroundColor: theme.colorScheme.surfaceContainerHigh,
                 indicatorColor: theme.colorScheme.secondaryContainer,
-                elevation: 0,
                 autoLayout: true,
                 safeArea: true,
               )
@@ -213,7 +212,10 @@ class _MobileShellState extends ConsumerState<MobileShell>
 
         Widget? miniPlayer;
         if (showMiniPlayer) {
-          miniPlayer = MiniPlayer(controller: _playerSurfaceController);
+          miniPlayer = MiniPlayer(
+            controller: _playerSurfaceController,
+            standalone: !showNavigationBar,
+          );
           if (!showNavigationBar) {
             miniPlayer = SafeArea(top: false, child: miniPlayer);
           }

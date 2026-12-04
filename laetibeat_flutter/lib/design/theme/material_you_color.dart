@@ -171,6 +171,23 @@ abstract final class MaterialYouColorScheme {
     );
   }
 
+  /// Applies pure-black AMOLED surfaces for dark themes.
+  ///
+  /// Light themes are returned unchanged; AMOLED is a dark-only treatment.
+  static M3EColorScheme amoledSurfaces(M3EColorScheme base) {
+    if (base.brightness != Brightness.dark) return base;
+    return base.copyWith(
+      surface: const Color(0xFF000000),
+      surfaceContainerLowest: const Color(0xFF000000),
+      surfaceContainerLow: const Color(0xFF0A0A0A),
+      surfaceContainer: const Color(0xFF121212),
+      surfaceContainerHigh: const Color(0xFF1E1E1E),
+      surfaceContainerHighest: const Color(0xFF2A2A2A),
+      surfaceDim: const Color(0xFF000000),
+      surfaceBright: const Color(0xFF2A2A2A),
+    );
+  }
+
   /// Automatic scheme style for an artwork-derived seed.
   ///
   /// Neutral artwork stays monochrome; saturated artwork gets Vibrant;

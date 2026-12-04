@@ -168,7 +168,7 @@ class MobileLibraryPage extends ConsumerWidget {
       safeArea: false,
       appBar: AppPageBar.tab(
         title: l10n.libraryTitle,
-        backgroundColor: scheme.surfaceContainer,
+        backgroundColor: scheme.surfaceContainerHigh,
         actionsBuilder: (bool _) => mobileTabBarActions(context),
       ),
       body: ListView(

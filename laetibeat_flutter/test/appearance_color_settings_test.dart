@@ -22,6 +22,7 @@ void main() {
       container.read(appThemeIntensityProvider),
       AppThemeIntensity.standard,
     );
+    expect(container.read(amoledThemeProvider), isFalse);
 
     await container
         .read(appColorSourceProvider.notifier)
@@ -29,11 +30,14 @@ void main() {
     await container
         .read(appThemeIntensityProvider.notifier)
         .select(AppThemeIntensity.vivid);
+    await container.read(amoledThemeProvider.notifier).setEnabled(true);
 
     expect(container.read(appColorSourceProvider), AppColorSource.albumArt);
     expect(container.read(appThemeIntensityProvider), AppThemeIntensity.vivid);
+    expect(container.read(amoledThemeProvider), isTrue);
     expect(prefs.getString(kAppColorSourceKey), 'albumArt');
     expect(prefs.getString(kAppThemeIntensityKey), 'vivid');
+    expect(prefs.getBool(kAppAmoledThemeKey), isTrue);
   });
 
   test('theme intensity maps to contrast and chroma multipliers', () {

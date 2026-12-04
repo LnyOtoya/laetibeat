@@ -34,6 +34,7 @@ class ExpressiveSkin implements AppSkin {
     final paletteStyle = ref.watch(colorPaletteStyleProvider);
     final colorSource = ref.watch(appColorSourceProvider);
     final intensity = ref.watch(appThemeIntensityProvider);
+    final amoled = ref.watch(amoledThemeProvider);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -85,6 +86,7 @@ class ExpressiveSkin implements AppSkin {
           paletteStyle: paletteStyle,
           colorSource: colorSource,
           intensity: intensity,
+          amoled: amoled,
           density: formFactor == AppFormFactor.desktop
               ? AppThemeDensity.regular
               : AppThemeDensity.compact,
