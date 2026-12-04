@@ -158,17 +158,8 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _sourceArea(
-                          context,
-                          theme,
-                          scheme,
-                          player,
-                          bottomGap: compact
-                              ? theme.spacing.sm
-                              : theme.spacing.lg,
-                        ),
                         // 封面/歌词区:封面向上滑出淡出,歌词平滑进入(反向亦然)。
-                        // 歌词态同时放大可用高度,把来源区收起释放的空间让给歌词;
+                        // 来源区已移除,主区域直接占用顶部空间;
                         // 沉浸模式下底部控件再收起,歌词进一步扩展。
                         TweenAnimationBuilder<double>(
                           tween: Tween<double>(
@@ -225,17 +216,6 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // 来源区顶部留缝;窄屏收紧,让来源文字上移、封面获得更多空间
-                      _sourceArea(
-                        context,
-                        theme,
-                        scheme,
-                        player,
-                        topGap: compact ? theme.spacing.sm : theme.spacing.xl,
-                        bottomGap: compact
-                            ? theme.spacing.sm
-                            : theme.spacing.lg,
-                      ),
                       Expanded(child: _mainArea(theme, bytes)),
                       // 信息行距离控制区: 间距稍大
                       SizedBox(
@@ -344,71 +324,6 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     );
   }
 
-  // 来源区外壳:歌词态整体收起(高度+透明度同步收缩),把纵向空间让给歌词。
-  // 默认态显示"正在播放"与来源名;收起用 Align.heightFactor + ClipRect,
-  // 固定尺寸内容不会被压缩变形。
-  Widget _sourceArea(
-    BuildContext context,
-    M3EThemeData theme,
-    M3EColorScheme scheme,
-    PlayerState player, {
-    double topGap = 0,
-    double? bottomGap,
-  }) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 1, end: _showLyrics ? 0 : 1),
-      duration: kSectionAnimDuration,
-      curve: kSectionAnimCurve,
-      builder: (context, t, child) {
-        if (t == 0) return const SizedBox.shrink();
-        return ClipRect(
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: t,
-            child: Opacity(opacity: t, child: child),
-          ),
-        );
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (topGap > 0) SizedBox(height: topGap),
-          _sourceRegion(context, theme, scheme, player),
-          SizedBox(height: bottomGap ?? theme.spacing.lg),
-        ],
-      ),
-    );
-  }
-
-  //区域1:来源区 - 居中显示'正在播放' + 来源名
-  Widget _sourceRegion(
-    BuildContext context,
-    M3EThemeData theme,
-    M3EColorScheme scheme,
-    PlayerState player,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: Alignment.center,
-          child: Text(
-            AppLocalizations.of(context).nowPlaying,
-            style: theme.typeScale.labelLarge.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        SizedBox(height: theme.spacing.xs),
-        Align(
-          alignment: Alignment.center,
-          child: Text(player.source, style: theme.typeScale.titleLarge),
-        ),
-      ],
-    );
-  }
-
   // 主内容区:大封面与歌词共用同一块区域,切换时封面向上滑出淡出、
   // 歌词淡入;反向切换时动画自动倒放。两者用同一时长/曲线保持节奏一致。
   Widget _mainArea(M3EThemeData theme, Uint8List? bytes) {
@@ -440,12 +355,17 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
           : LayoutBuilder(
               key: const ValueKey('cover'),
               builder: (context, constraints) {
-                final width = math.min(_controlMaxWidth, constraints.maxWidth);
+                // 封面必须保持正方形，M3E shape 才能等比缩放；
+                // 去掉来源区后主区域会变高，不能再用 constraints.maxHeight
+                // 直接作为封面高度，否则会拉伸形状和图片。
+                final double side = math.min(
+                  math.min(_controlMaxWidth, constraints.maxWidth),
+                  constraints.maxHeight,
+                );
                 final cover = _cover(theme, bytes: bytes);
                 return Center(
-                  child: SizedBox(
-                    width: width,
-                    height: constraints.maxHeight,
+                  child: SizedBox.square(
+                    dimension: side,
                     child: widget.heroTag == null
                         ? cover
                         : Hero(tag: widget.heroTag!, child: cover),
