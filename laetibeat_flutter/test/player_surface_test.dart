@@ -79,16 +79,64 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final Rect miniRect = tester.getRect(find.byType(MiniPlayer));
+    final double navTop = tester.getTopLeft(find.byType(M3ENavigationBar)).dy;
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(MiniPlayer)),
     );
     await gesture.moveBy(const Offset(0, -360));
     await tester.pump();
+    await tester.pump();
+    final headerFinder = find.byKey(
+      const ValueKey<String>('player_surface_mini_header'),
+    );
+    expect(headerFinder, findsOneWidget);
+    expect(tester.getTopLeft(headerFinder).dy, lessThan(miniRect.top));
+    final Rect sheetRect = tester.getRect(
+      find.byKey(const ValueKey<String>('player_surface_sheet')),
+    );
+    expect(sheetRect.top, lessThan(miniRect.top));
+    expect(sheetRect.bottom, greaterThan(miniRect.bottom));
+    expect(tester.getTopLeft(find.byType(M3ENavigationBar)).dy, navTop);
+
+    final Opacity miniOpacity = tester.widget<Opacity>(
+      find.byKey(const ValueKey<String>('player_surface_mini_opacity')),
+    );
+    final Opacity fullOpacity = tester.widget<Opacity>(
+      find.byKey(const ValueKey<String>('player_surface_full_opacity')),
+    );
+    expect(miniOpacity.opacity, greaterThan(0));
+    expect(miniOpacity.opacity, lessThan(1));
+    expect(fullOpacity.opacity, greaterThan(0.5));
+    expect(fullOpacity.opacity, lessThan(1));
     await gesture.up();
     await tester.pumpAndSettle();
 
     expect(find.byType(PlayerSurfacePage), findsOneWidget);
     expect(find.byType(MobilePlaybackPage), findsOneWidget);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey<String>('player_surface_mini_opacity')),
+          )
+          .opacity,
+      0,
+    );
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey<String>('player_surface_full_opacity')),
+          )
+          .opacity,
+      1,
+    );
+
+    final navClipFinder = find.byKey(
+      const ValueKey<String>('mobile_shell_nav_cover_clip'),
+    );
+    final ClipRect navClip = tester.widget<ClipRect>(navClipFinder);
+    final Size navClipSize = tester.getSize(navClipFinder);
+    expect(navClip.clipper!.getClip(navClipSize).top, navClipSize.height);
 
     final collapseGesture = await tester.startGesture(const Offset(400, 160));
     await collapseGesture.moveBy(const Offset(0, 140));

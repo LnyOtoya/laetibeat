@@ -211,25 +211,18 @@ class _MobileShellState extends ConsumerState<MobileShell>
             : 0;
         final double chromeHeight = navigationBarHeight + miniPlayerHeight;
 
-        Widget? bottomBar;
-        if (showNavigationBar || showMiniPlayer) {
-          Widget miniPlayer = MiniPlayer(controller: _playerSurfaceController);
-          if (showMiniPlayer && !showNavigationBar) {
+        Widget? miniPlayer;
+        if (showMiniPlayer) {
+          miniPlayer = MiniPlayer(controller: _playerSurfaceController);
+          if (!showNavigationBar) {
             miniPlayer = SafeArea(top: false, child: miniPlayer);
           }
-          bottomBar = Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (showMiniPlayer) miniPlayer,
-              if (showNavigationBar) navBar!,
-            ],
-          );
         }
 
         final body = Stack(
           children: <Widget>[
             Positioned.fill(child: widget.child),
-            if (bottomBar != null)
+            if (showNavigationBar || showMiniPlayer)
               Positioned(
                 left: 0,
                 right: 0,
@@ -238,21 +231,44 @@ class _MobileShellState extends ConsumerState<MobileShell>
                   animation: _playerSurfaceController,
                   builder: (BuildContext context, Widget? child) {
                     final double progress = _playerSurfaceController.progress;
+                    final double screenHeight = MediaQuery.sizeOf(
+                      context,
+                    ).height;
+                    final double navTop = screenHeight - navigationBarHeight;
+                    final double sourceBottom =
+                        (_playerSurfaceController.sourceTop +
+                                _playerSurfaceController.sourceHeight)
+                            .clamp(0.0, screenHeight);
+                    final double pageBottom =
+                        sourceBottom +
+                        (screenHeight - sourceBottom) *
+                            _playerSurfaceController.bottomProgress;
+                    final double coveredNav = (pageBottom - navTop).clamp(
+                      0.0,
+                      navigationBarHeight,
+                    );
                     return IgnorePointer(
                       ignoring: progress > 0.01,
-                      child: Opacity(
-                        opacity: (1 - progress).clamp(0.0, 1.0),
-                        child: Transform.translate(
-                          offset: Offset(
-                            0,
-                            progress * (chromeHeight + AppSpacing.xl),
-                          ),
-                          child: child,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (miniPlayer != null)
+                            Opacity(
+                              opacity: progress > 0.001 ? 0 : 1,
+                              child: miniPlayer,
+                            ),
+                          if (showNavigationBar)
+                            ClipRect(
+                              key: const ValueKey<String>(
+                                'mobile_shell_nav_cover_clip',
+                              ),
+                              clipper: _BottomCoveredClipper(coveredNav),
+                              child: navBar!,
+                            ),
+                        ],
                       ),
                     );
                   },
-                  child: bottomBar,
                 ),
               ),
           ],
@@ -350,4 +366,21 @@ Route<dynamic>? mobileOnGenerateRoute(RouteSettings settings) {
 
   if (page == null) return null;
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
+}
+
+class _BottomCoveredClipper extends CustomClipper<Rect> {
+  const _BottomCoveredClipper(this.coveredHeight);
+
+  final double coveredHeight;
+
+  @override
+  Rect getClip(Size size) {
+    final double top = coveredHeight.clamp(0.0, size.height);
+    return Rect.fromLTRB(0, top, size.width, size.height);
+  }
+
+  @override
+  bool shouldReclip(covariant _BottomCoveredClipper oldClipper) {
+    return oldClipper.coveredHeight != coveredHeight;
+  }
 }

@@ -9,8 +9,10 @@ import 'package:laetibeat/pages/mobile/player/mini_player.dart';
 import 'package:laetibeat/pages/mobile/routes.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/widgets/player/player_provider.dart';
+import 'package:laetibeat/widgets/settings/persistence.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakePlayerNotifier extends PlayerNotifier {
   @override
@@ -43,6 +45,9 @@ void main() {
   testWidgets('mini player shelf remains on non-settings routes only', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+
     addTearDown(() {
       mobileCurrentRouteName.value = MobileRoutes.home;
     });
@@ -52,6 +57,7 @@ void main() {
         overrides: [
           playerProvider.overrideWith(_FakePlayerNotifier.new),
           appModeProvider.overrideWith(_FakeAppModeNotifier.new),
+          sharedPreferencesProvider.overrideWithValue(prefs),
         ],
         child: M3EMaterialApp(
           data: AppTheme.light(),
