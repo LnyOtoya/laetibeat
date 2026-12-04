@@ -16,6 +16,7 @@ import 'player_provider.dart';
 import 'squish_button_row.dart';
 import 'lyrics_search_dialog.dart';
 import 'lyrics_view.dart';
+import 'queue_panel.dart';
 
 //共享播放面板:三个区域(来源区/播放显示区/控制区)
 //主页/搜索/音乐库右侧默认显示;全屏页复用同一面板
@@ -25,6 +26,7 @@ class PlaybackPanel extends ConsumerStatefulWidget {
     this.fullscreen = false,
     this.onOpenFullscreen,
     this.heroTag,
+    this.onOpenQueue,
   });
 
   //是否处于全屏布局
@@ -35,6 +37,9 @@ class PlaybackPanel extends ConsumerStatefulWidget {
 
   /// Optional shared-element tag for the large artwork.
   final String? heroTag;
+
+  /// Mobile full-screen player 注入：打开第三队列 detent。
+  final VoidCallback? onOpenQueue;
 
   @override
   ConsumerState<PlaybackPanel> createState() => _PlaybackPanelState();
@@ -276,7 +281,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                           );
                         },
                         child: _showQueue
-                            ? _queueOverlay(context, theme, scheme, player)
+                            ? _queueOverlay(theme, scheme)
                             : const SizedBox.shrink(
                                 key: ValueKey('queue-closed'),
                               ),
@@ -848,6 +853,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       M3EButton(
+                        key: const ValueKey<String>('player_queue_button'),
                         size: M3EButtonSize.sm,
                         isSelected: false,
                         icon: Icon(
@@ -860,8 +866,13 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                         ),
                         style: M3EButtonStyle.filled,
                         shape: M3EButtonShape.square,
-                        onPressed: () =>
-                            setState(() => _showQueue = !_showQueue),
+                        onPressed: () {
+                          if (widget.onOpenQueue != null) {
+                            widget.onOpenQueue!();
+                            return;
+                          }
+                          setState(() => _showQueue = !_showQueue);
+                        },
                       ),
                       _moreMenu(context),
                     ],
@@ -902,14 +913,8 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
   // 播放队列浮层
   // -------------------------------------------------------------------------
 
-  /// 面板内遮罩 + 底部队列卡片。覆盖范围就是当前播放面板,
-  /// 不会像 showModalBottomSheet 那样弹到整个窗口底部。
-  Widget _queueOverlay(
-    BuildContext context,
-    M3EThemeData theme,
-    M3EColorScheme scheme,
-    PlayerState player,
-  ) {
+  /// 桌面/侧栏使用面板内浮层；移动全屏页通过 onOpenQueue 进入队列 detent。
+  Widget _queueOverlay(M3EThemeData theme, M3EColorScheme scheme) {
     return GestureDetector(
       key: const ValueKey('queue-open'),
       behavior: HitTestBehavior.opaque,
@@ -917,14 +922,11 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // 面板内遮罩
           ColoredBox(color: scheme.scrim.withValues(alpha: 0.22)),
-          // 底部浮层:高度约占面板 2/3,四周留出与面板一致的内边距
           Align(
             alignment: Alignment.bottomCenter,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              // 点卡片空白处不冒泡到遮罩,避免误关闭
               onTap: () {},
               child: FractionallySizedBox(
                 heightFactor: 0.68,
@@ -936,132 +938,12 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                     theme.spacing.md,
                     theme.spacing.md,
                   ),
-                  child: _queueSheet(context, theme, scheme, player),
+                  child: QueuePanel(onClose: _closeQueue),
                 ),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _queueSheet(
-    BuildContext context,
-    M3EThemeData theme,
-    M3EColorScheme scheme,
-    PlayerState player,
-  ) {
-    final queue = player.queue;
-    final l10n = AppLocalizations.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(theme.spacing.lg),
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          theme.spacing.lg,
-          theme.spacing.md,
-          theme.spacing.md,
-          theme.spacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 标题行:标题 + 数量 + 关闭
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.queueTitle,
-                    style: theme.typeScale.titleLarge,
-                  ),
-                ),
-                Text(
-                  l10n.queueCount(queue.length),
-                  style: theme.typeScale.labelMedium.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                SizedBox(width: theme.spacing.sm),
-                M3EIconButton(
-                  size: M3EIconButtonSize.xs,
-                  icon: const Icon(Icons.close),
-                  tooltip: l10n.closeQueue,
-                  onPressed: _closeQueue,
-                ),
-              ],
-            ),
-            SizedBox(height: theme.spacing.sm),
-            Expanded(
-              child: player.shuffle
-                  ? Center(
-                      child: Text(
-                        l10n.shufflePlaying,
-                        style: theme.typeScale.titleMedium.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    )
-                  : queue.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.queue_music,
-                            size: 40,
-                            color: scheme.onSurfaceVariant.withValues(
-                              alpha: 0.4,
-                            ),
-                          ),
-                          SizedBox(height: theme.spacing.sm),
-                          Text(
-                            l10n.queueEmpty,
-                            style: theme.typeScale.titleMedium,
-                          ),
-                          SizedBox(height: theme.spacing.xs),
-                          Text(
-                            l10n.queueEmptySubtitle,
-                            style: theme.typeScale.bodyMedium.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : M3EList.scrollable(
-                      itemCount: queue.length,
-                      onTap: (i) {
-                        ref.read(playerProvider.notifier).play(i);
-                        _closeQueue();
-                      },
-                      itemBuilder: (context, i) {
-                        final track = queue[i];
-                        final selected = i == player.currentIndex;
-                        return M3EListItem(
-                          selected: selected,
-                          leading: Icon(
-                            selected
-                                ? (player.isPlaying
-                                      ? Icons.graphic_eq
-                                      : Icons.pause_circle_outline)
-                                : Icons.music_note,
-                            size: 20,
-                            color: selected
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                          ),
-                          headline: track.title,
-                          supportingText: track.artist,
-                          trailingText: track.duration,
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/app/app_mode.dart';
@@ -11,6 +13,7 @@ import 'package:laetibeat/pages/mobile/player/player_surface.dart';
 import 'package:laetibeat/pages/mobile/routes.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/widgets/player/player_provider.dart';
+import 'package:laetibeat/widgets/player/queue_panel.dart';
 import 'package:laetibeat/widgets/settings/persistence.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,6 +47,29 @@ class _FakeAppModeNotifier extends AppModeNotifier {
 }
 
 void main() {
+  testWidgets('closing the queue never pushes the player below full screen', (
+    WidgetTester tester,
+  ) async {
+    final controller = PlayerSurfaceController(vsync: const TestVSync());
+    addTearDown(controller.dispose);
+
+    await controller.openQueue(reduceMotion: true);
+    expect(controller.queueProgress, 1);
+
+    double minProgress = 2;
+    controller.addListener(() {
+      minProgress = math.min(minProgress, controller.progress);
+    });
+
+    final closeFuture = controller.closeQueue();
+    for (int i = 0; i < 120; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await closeFuture;
+
+    expect(minProgress, greaterThanOrEqualTo(1.0));
+  });
+
   testWidgets('dragging mini player opens the continuous player surface', (
     WidgetTester tester,
   ) async {
@@ -137,6 +163,16 @@ void main() {
     final ClipRect navClip = tester.widget<ClipRect>(navClipFinder);
     final Size navClipSize = tester.getSize(navClipFinder);
     expect(navClip.clipper!.getClip(navClipSize).top, navClipSize.height);
+
+    await tester.tap(find.byKey(const ValueKey<String>('player_queue_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(QueuePanel), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('queue_title')), findsOneWidget);
+
+    // 点击队列面板上方的遮罩关闭队列。
+    await tester.tapAt(const Offset(400, 100));
+    await tester.pumpAndSettle();
+    expect(find.byType(QueuePanel), findsNothing);
 
     final collapseGesture = await tester.startGesture(const Offset(400, 160));
     await collapseGesture.moveBy(const Offset(0, 140));

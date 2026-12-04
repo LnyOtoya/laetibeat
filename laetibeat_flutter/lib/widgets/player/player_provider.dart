@@ -569,6 +569,112 @@ class PlayerNotifier extends Notifier<PlayerState> {
     unawaited(_saveQueue());
   }
 
+  /// 从播放队列移除一项；只移除队列入口，不删除音乐文件。
+  ///
+  /// 删除当前播放项时自动播放移除后同一位置的下一首（末尾则回到开头）。
+  void removeFromQueue(int index) {
+    if (index < 0 || index >= state.queue.length) return;
+
+    final queue = List<rust.UiTrack>.of(state.queue);
+    final int oldCurrent = state.currentIndex;
+    final bool removingCurrent = index == oldCurrent;
+    queue.removeAt(index);
+
+    if (queue.isEmpty) {
+      _openGeneration++;
+      _wantsPlayback = false;
+      _cancelFade();
+      _mediaLoaded = false;
+      _pendingPosition = Duration.zero;
+      _shuffleVisited.clear();
+      _sessionTracker.onTrackChanged(null);
+      unawaited(_backend.stop());
+      state = state.copyWith(
+        queue: const <rust.UiTrack>[],
+        currentIndex: 0,
+        isPlaying: false,
+        isPreview: false,
+        position: Duration.zero,
+        bufferedPosition: Duration.zero,
+        duration: Duration.zero,
+        phase: PlaybackPhase.idle,
+        audioParams: null,
+        audioBitrate: null,
+      );
+      unawaited(_saveQueue());
+      unawaited(_saveState());
+      return;
+    }
+
+    if (removingCurrent) {
+      final int nextIndex = index % queue.length;
+      state = state.copyWith(queue: queue, currentIndex: nextIndex);
+      _shuffleVisited.clear();
+      if (state.shuffle) _resetShuffleHistory(nextIndex);
+      _openAndPlay(nextIndex, state.source);
+      unawaited(_saveQueue());
+      return;
+    }
+
+    final int nextIndex = index < oldCurrent ? oldCurrent - 1 : oldCurrent;
+    state = state.copyWith(queue: queue, currentIndex: nextIndex);
+    _shuffleVisited.clear();
+    if (state.shuffle) _resetShuffleHistory(nextIndex);
+    unawaited(_saveQueue());
+    unawaited(_saveState());
+  }
+
+  /// 将队列项移动到当前曲目之后，作为下一首播放。
+  void moveToNextInQueue(int index) {
+    if (index < 0 || index >= state.queue.length) return;
+    if (index == state.currentIndex) return;
+
+    final queue = List<rust.UiTrack>.of(state.queue);
+    final track = queue.removeAt(index);
+    int nextCurrent = state.currentIndex;
+    if (index < nextCurrent) nextCurrent -= 1;
+    final insertAt = (nextCurrent + 1).clamp(0, queue.length);
+    queue.insert(insertAt, track);
+
+    state = state.copyWith(queue: queue, currentIndex: nextCurrent);
+    _shuffleVisited.clear();
+    if (state.shuffle) _resetShuffleHistory(nextCurrent);
+    unawaited(_saveQueue());
+    unawaited(_saveState());
+  }
+
+  /// 拖动排序队列；索引遵循 Flutter ReorderableListView 的语义。
+  void reorderQueue(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= state.queue.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (newIndex < 0 || newIndex >= state.queue.length) return;
+    if (newIndex == oldIndex) return;
+
+    final queue = List<rust.UiTrack>.of(state.queue);
+    final track = queue.removeAt(oldIndex);
+    queue.insert(newIndex, track);
+
+    int nextCurrent = state.currentIndex;
+    if (oldIndex == nextCurrent) {
+      nextCurrent = newIndex;
+    } else if (oldIndex < nextCurrent && newIndex >= nextCurrent) {
+      nextCurrent -= 1;
+    } else if (oldIndex > nextCurrent && newIndex <= nextCurrent) {
+      nextCurrent += 1;
+    }
+
+    final currentTrack = state.current;
+    state = state.copyWith(queue: queue, currentIndex: nextCurrent);
+    _shuffleVisited.clear();
+    if (state.shuffle) _resetShuffleHistory(nextCurrent);
+    // 防御性检查：当前曲目身份必须保持不变。
+    assert(
+      identical(state.current, currentTrack) || state.current == currentTrack,
+    );
+    unawaited(_saveQueue());
+    unawaited(_saveState());
+  }
+
   //以给定曲目为队列顺序播放(重置随机模式)
   void playSequential(List<rust.UiTrack> tracks, {String? source}) {
     if (tracks.isEmpty) return;
