@@ -1,7 +1,7 @@
 # Release Checklist
 
-> 最近发布：`1.4.1`（2026-12-01）；下一次发版时把下文示例替换为目标版本。
-> 当前基线：`main` 稳定线；CI 与 Release workflow 已在 `v1.0.0`–`v1.4.1` 上通过。
+> 最近发布：`1.4.2`（2026-12-04）；下一次发版时把下文示例替换为目标版本。
+> 当前基线：`main` 稳定线；CI 与 Release workflow 已在 `v1.0.0`–`v1.4.2` 上通过。
 > 版本策略：tag `vMAJOR.MINOR.PATCH`；`pubspec` 使用 `X.Y.Z+VERSION_CODE`。
 > `versionCode = MAJOR * 1000000 + MINOR * 1000 + PATCH`。
 > split APK 会在 base versionCode 上叠加 ABI offset：armv7 `+1000`、arm64 `+2000`、x86_64 `+4000`。

@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.4.2] - 2026-12-04
+
+### Changed
+
+- 封面取色迁移为 Rhythm 风格：128px 缩略图、透明像素处理、QuantizerCelebi 量化、中性色检测与 12 色相桶评分，并输出平均色/平均亮度。
+- 全屏播放页改用封面 accent canvas；黑白封面使用中性灰，彩色背景增加 HCT tone clamp，避免纯黑/纯白页面。
+- 全局主题接入 Expressive surface 重映射，并为系统色/封面色/主题样式切换增加 380ms 颜色过渡。
+- 新增 AMOLED 纯黑模式与外观设置开关；封面 scheme 使用 LRU 缓存。
+- 一级页面 AppBar 与导航栏统一 `surfaceContainerHigh`，无导航栏页面的 MiniPlayer 四角统一大圆角。
+- 播放器展开时最外层 sheet 背景前 70% 渐显，顶部 MiniPlayer 继续按原曲线淡出。
+
+### Fixed
+
+- 修复进入播放页后退出状态栏图标仍为白色的问题。
+- 修复队列面板继承 accent canvas 导致过暗、列表项逐项出现卡片阴影的问题。
+- 修复播放页顶部来源区与封面拉伸问题，封面改为等比正方形。
+
 ## [Unreleased]
 
 ### Added
