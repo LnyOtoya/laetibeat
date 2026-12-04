@@ -107,6 +107,7 @@ lib/pages/mobile/mobile_app.dart
 - `MobileShell` 在 root `Navigator` 外持续管理 MiniPlayer、`M3ENavigationBar` 底部导航和页面底部 inset
 - 底栏只在一级页面（Shell 根路由）显示，不随滚动隐藏；键盘打开时底栏与 MiniPlayer 一起隐藏
 - MiniPlayer 当前为 80dp 播放器 shelf：点击或上拉时通过 `PlayerSurfaceController` 驱动 top-anchored 播放页上移；sheet 顶边上移、底边快速下移覆盖固定导航栏，并使用独立不透明背景；播放页与歌词页 UI 保持不变
+- 播放器队列使用第三 detent：`QueuePanel` 复用现有队列样式，`M3EReorderableDismissibleList` 提供左滑移除、右滑下一首播放和长按拖动排序；删除只影响队列，不删除音乐文件
 - 移动端搜索由 `AppMode` 限定数据源与可用分类；在线结果分页加载，搜索历史按模式保存
 - 系统返回按统一路由栈逐层 pop；搜索页返回先收键盘，再回到上一个一级 tab；Android 预测性返回动画仍需真机验收
 - AndroidManifest 已开启 `android:enableOnBackInvokedCallback="true"`

@@ -10,7 +10,9 @@ const String mobileNowPlayingCoverHeroTag = 'mobile_now_playing_cover';
 
 /// 移动端全屏播放页。只负责页面外壳，播放面板本身是共享展示核心。
 class MobilePlaybackPage extends ConsumerWidget {
-  const MobilePlaybackPage({super.key});
+  const MobilePlaybackPage({super.key, this.onOpenQueue});
+
+  final VoidCallback? onOpenQueue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,6 +27,7 @@ class MobilePlaybackPage extends ConsumerWidget {
               child: PlaybackPanel(
                 fullscreen: true,
                 heroTag: mobileNowPlayingCoverHeroTag,
+                onOpenQueue: onOpenQueue,
               ),
             ),
           );
