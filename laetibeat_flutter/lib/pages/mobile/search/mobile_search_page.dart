@@ -227,7 +227,7 @@ class _MobileSearchPageState extends ConsumerState<MobileSearchPage> {
       child: Scaffold(
         backgroundColor: theme.colorScheme.surfaceContainerLow,
         appBar: M3EAppBar.top(
-          backgroundColor: theme.colorScheme.surfaceContainerLow,
+          backgroundColor: theme.colorScheme.surfaceContainerHigh,
           density: M3EAppBarDensity.compact,
           shapeFamily: M3EAppBarShapeFamily.square,
           title: M3ESearchBar(
@@ -241,7 +241,7 @@ class _MobileSearchPageState extends ConsumerState<MobileSearchPage> {
             autoFocus: true,
             constraints: const BoxConstraints.tightFor(height: 48),
             backgroundColor: WidgetStatePropertyAll<Color?>(
-              theme.colorScheme.surfaceContainerHigh,
+              theme.colorScheme.surfaceContainerHighest,
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: _openResults,
@@ -417,7 +417,7 @@ class _MobileSearchResultsPageState
     return Scaffold(
       backgroundColor: theme.colorScheme.surfaceContainerLow,
       appBar: M3EAppBar.top(
-        backgroundColor: theme.colorScheme.surfaceContainerLow,
+        backgroundColor: theme.colorScheme.surfaceContainerHigh,
         density: M3EAppBarDensity.compact,
         shapeFamily: M3EAppBarShapeFamily.square,
         title: Row(
@@ -439,7 +439,7 @@ class _MobileSearchResultsPageState
                 expandOnFocus: false,
                 constraints: const BoxConstraints.tightFor(height: 48),
                 backgroundColor: WidgetStatePropertyAll<Color?>(
-                  theme.colorScheme.surfaceContainerHigh,
+                  theme.colorScheme.surfaceContainerHighest,
                 ),
                 textInputAction: TextInputAction.search,
                 onChanged: _onQueryChanged,

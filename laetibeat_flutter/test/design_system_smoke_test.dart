@@ -41,6 +41,23 @@ void main() {
     expect(expressiveDark.surface, dark.surfaceContainerLowest);
   });
 
+  test('AMOLED surfaces use pure black in dark themes only', () {
+    final dark = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.dark,
+    );
+    final amoled = MaterialYouColorScheme.amoledSurfaces(dark);
+    expect(amoled.surface, const Color(0xFF000000));
+    expect(amoled.surfaceContainerLow, const Color(0xFF0A0A0A));
+    expect(amoled.surfaceContainerHighest, const Color(0xFF2A2A2A));
+
+    final light = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.light,
+    );
+    expect(MaterialYouColorScheme.amoledSurfaces(light).surface, light.surface);
+  });
+
   test('artwork scheme cache reuses resolved schemes', () {
     final cache = ArtworkSchemeCache.instance..clear();
     final scheme = MaterialYouColorScheme.fromSeed(

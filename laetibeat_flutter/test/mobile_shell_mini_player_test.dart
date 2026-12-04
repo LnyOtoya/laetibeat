@@ -79,12 +79,20 @@ void main() {
 
     expect(find.byType(M3ENavigationBar), findsOneWidget);
     expect(find.byType(MiniPlayer), findsOneWidget);
+    expect(
+      tester.widget<MiniPlayer>(find.byType(MiniPlayer)).standalone,
+      isFalse,
+    );
 
     mobileCurrentRouteName.value = MobileRoutes.recent;
     await tester.pumpAndSettle();
 
     expect(find.byType(M3ENavigationBar), findsNothing);
     expect(find.byType(MiniPlayer), findsOneWidget);
+    expect(
+      tester.widget<MiniPlayer>(find.byType(MiniPlayer)).standalone,
+      isTrue,
+    );
 
     mobileCurrentRouteName.value = MobileRoutes.settings;
     await tester.pumpAndSettle();

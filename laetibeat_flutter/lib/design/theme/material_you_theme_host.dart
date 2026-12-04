@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/player/cover_provider.dart';
 import '../../widgets/settings/appearance_color_settings.dart';
+import 'artwork_scheme_cache.dart';
 import '../tokens/app_color_tokens.dart';
 import 'app_theme.dart';
 import 'material_you_color.dart';
@@ -31,6 +32,7 @@ class MaterialYouThemeHost extends ConsumerStatefulWidget {
     this.paletteStyle = AppColorPaletteStyle.system,
     this.colorSource = AppColorSource.system,
     this.intensity = AppThemeIntensity.standard,
+    this.amoled = false,
     this.fallbackSeed = AppColorTokens.brandSeed,
   });
 
@@ -39,6 +41,7 @@ class MaterialYouThemeHost extends ConsumerStatefulWidget {
   final AppColorPaletteStyle paletteStyle;
   final AppColorSource colorSource;
   final AppThemeIntensity intensity;
+  final bool amoled;
   final Color fallbackSeed;
 
   @override
@@ -117,16 +120,26 @@ class _MaterialYouThemeHostState extends ConsumerState<MaterialYouThemeHost>
 
     final M3EColorScheme? albumArtScheme = albumCover == null
         ? null
-        : MaterialYouColorScheme.fromSeed(
-            albumCover.coverColor,
-            brightness: brightness,
-            variant:
-                widget.paletteStyle.variant ??
-                MaterialYouColorScheme.artworkVariantForSeed(
-                  albumCover.coverColor,
-                ),
-            contrastLevel: widget.intensity.contrastLevel,
-            chromaMultiplier: widget.intensity.chromaMultiplier,
+        : ArtworkSchemeCache.instance.resolve(
+            Object.hash(
+              albumCover.coverColor,
+              albumCover.isMonochrome,
+              brightness,
+              widget.paletteStyle,
+              widget.intensity,
+              0x484F5354, // host scheme, distinct from the player accent cache
+            ),
+            () => MaterialYouColorScheme.fromSeed(
+              albumCover.coverColor,
+              brightness: brightness,
+              variant:
+                  widget.paletteStyle.variant ??
+                  MaterialYouColorScheme.artworkVariantForSeed(
+                    albumCover.coverColor,
+                  ),
+              contrastLevel: widget.intensity.contrastLevel,
+              chromaMultiplier: widget.intensity.chromaMultiplier,
+            ),
           );
 
     final bool useFinalSystemRoles =
@@ -171,7 +184,10 @@ class _MaterialYouThemeHostState extends ConsumerState<MaterialYouThemeHost>
                 chromaMultiplier: widget.intensity.chromaMultiplier,
               ));
 
-    final target = MaterialYouColorScheme.expressiveSurfaces(colorScheme);
+    final expressive = MaterialYouColorScheme.expressiveSurfaces(colorScheme);
+    final target = widget.amoled
+        ? MaterialYouColorScheme.amoledSurfaces(expressive)
+        : expressive;
     return _AnimatedMaterialYouTheme(
       target: target,
       schemeSignature: _schemeSignature(target),

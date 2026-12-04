@@ -294,6 +294,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeIntensityVivid => '鲜艳';
 
   @override
+  String get amoledTheme => 'AMOLED 纯黑';
+
+  @override
+  String get amoledThemeSupporting => '深色模式下使用纯黑背景与容器';
+
+  @override
   String get coverShape => '封面形状';
 
   @override

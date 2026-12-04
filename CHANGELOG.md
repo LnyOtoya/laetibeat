@@ -26,6 +26,11 @@
 - 全局主题接入 Rhythm 风格 Expressive surface 重映射：浅色 `surface=surfaceContainerLow`、`surfaceContainerLowest/Container=white`，深色 `surface=surfaceContainerLowest`；播放页普通封面 scheme 同步。
 - 全局主题与播放页封面 accent 配色增加 380ms 平滑过渡：切换颜色来源/主题模式/切歌时不再瞬间跳色。
 - 增加封面 scheme LRU 缓存（封面色 + brightness + 调色板 + 强度），避免播放页重建时重复生成 MCU 色板。
+- 新增 AMOLED 纯黑模式与设置开关：深色主题下 surface/容器使用纯黑与深灰层级；全局封面色 scheme 复用 LRU 缓存。
+- 一级页 AppBar（首页/音乐库/搜索）与底部导航栏统一使用 `surfaceContainerLow`，避免 expressive 重映射后出现纯白顶栏。
+- 一级 AppBar 与导航栏统一使用稍深的 `surfaceContainerHigh`，与页面 `surfaceContainerLow` 拉开层级。
+- 无导航栏的二级/详情页中，MiniPlayer 四角统一使用大圆角；有导航栏时保留上方大圆角、下方小圆角。
+- 展开播放器时最外层 sheet 背景在前 70% 从透明渐到不透明（easeInOutCubic），避免一开始突然出现整块不透明底色。
 - `MaterialYouColorScheme` 支持 chroma multiplier，封面 seed 会自动选择 Monochrome / Vibrant / TonalSpot 风格。
 - MiniPlayer 与全屏播放页共用 `coverShapeProvider`；封面作为全屏页的一部分随页面上移，移除独立共享封面层。
 - 全屏播放页内容区支持下拉收起：底部控制区保留原有手势，其余区域拖动跟手收起，松手吸附回 mini；不改变播放页与歌词页视觉。

@@ -7,6 +7,7 @@ import 'persistence.dart';
 
 const String kAppColorSourceKey = 'appearance.color_source';
 const String kAppThemeIntensityKey = 'appearance.theme_intensity';
+const String kAppAmoledThemeKey = 'appearance.amoled';
 
 /// 全局配色的 seed 来源。
 enum AppColorSource {
@@ -93,6 +94,27 @@ final appThemeIntensityProvider =
     NotifierProvider<AppThemeIntensityNotifier, AppThemeIntensity>(
       AppThemeIntensityNotifier.new,
     );
+
+/// Whether dark mode should use pure-black AMOLED surfaces.
+class AppAmoledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    return ref.read(sharedPreferencesProvider).getBool(kAppAmoledThemeKey) ??
+        false;
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    if (enabled == state) return;
+    state = enabled;
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool(kAppAmoledThemeKey, enabled);
+  }
+}
+
+final amoledThemeProvider = NotifierProvider<AppAmoledNotifier, bool>(
+  AppAmoledNotifier.new,
+);
 
 String colorSourceLabel(AppColorSource source, AppLocalizations l10n) {
   return switch (source) {

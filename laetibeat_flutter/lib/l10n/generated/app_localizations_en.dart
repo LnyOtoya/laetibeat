@@ -300,6 +300,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeIntensityVivid => 'Vivid';
 
   @override
+  String get amoledTheme => 'AMOLED dark';
+
+  @override
+  String get amoledThemeSupporting => 'Use pure black surfaces in dark mode';
+
+  @override
   String get coverShape => 'Cover shape';
 
   @override

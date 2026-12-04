@@ -72,6 +72,14 @@ void main() {
       find.byKey(const ValueKey('mobile_m3e_navigation_bar')),
       findsOneWidget,
     );
+    final navBar = tester.widget<M3ENavigationBar>(
+      find.byType(M3ENavigationBar),
+    );
+    final navScheme = M3ETheme.of(
+      tester.element(find.byType(M3ENavigationBar)),
+    ).colorScheme;
+    expect(navBar.backgroundColor, navScheme.surfaceContainerHigh);
+    expect(navBar.elevation, isNull);
     expect(find.byType(AppFloatingNavBar), findsNothing);
     expect(find.text(AppDestination.home.name), findsOneWidget);
     expect(find.byIcon(M3EIcons.search), findsOneWidget);

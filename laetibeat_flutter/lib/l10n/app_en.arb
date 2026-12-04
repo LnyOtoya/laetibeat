@@ -133,6 +133,8 @@
   "themeIntensityStandard": "Standard",
   "themeIntensityMedium": "Medium",
   "themeIntensityVivid": "Vivid",
+  "amoledTheme": "AMOLED dark",
+  "amoledThemeSupporting": "Use pure black surfaces in dark mode",
   "coverShape": "Cover shape",
 
   "searchCoverShape": "Search cover shape",

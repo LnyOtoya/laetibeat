@@ -15,9 +15,16 @@ import 'player_surface.dart';
 /// shelf 视觉由 [MiniPlayerShelf] 提供，展开态会在播放器表面顶部复用同一
 /// 份内容。
 class MiniPlayer extends ConsumerStatefulWidget {
-  const MiniPlayer({super.key, required this.controller});
+  const MiniPlayer({
+    super.key,
+    required this.controller,
+    this.standalone = false,
+  });
 
   final PlayerSurfaceController controller;
+
+  /// True when the shelf is shown without the bottom navigation bar beneath it.
+  final bool standalone;
 
   /// shelf 高度，含文本放大时的余量。
   static double resolvedHeight(BuildContext context) {
@@ -130,7 +137,10 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _openPlayer,
-        child: MiniPlayerShelf(onTap: _openPlayer),
+        child: MiniPlayerShelf(
+          onTap: _openPlayer,
+          standalone: widget.standalone,
+        ),
       ),
     );
   }
