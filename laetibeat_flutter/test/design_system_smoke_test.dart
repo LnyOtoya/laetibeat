@@ -41,6 +41,26 @@ void main() {
     expect(expressiveDark.surface, dark.surfaceContainerLowest);
   });
 
+  test('artwork scheme cache reuses resolved schemes', () {
+    final cache = ArtworkSchemeCache.instance..clear();
+    final scheme = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.light,
+    );
+    var builds = 0;
+    final first = cache.resolve(1, () {
+      builds++;
+      return scheme;
+    });
+    final second = cache.resolve(1, () {
+      builds++;
+      return scheme;
+    });
+    expect(identical(first, second), isTrue);
+    expect(builds, 1);
+    cache.clear();
+  });
+
   test('M3E color tween interpolates palette roles', () {
     final from = MaterialYouColorScheme.fromSeed(
       const Color(0xFF4C5C78),

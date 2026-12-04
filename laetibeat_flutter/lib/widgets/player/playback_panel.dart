@@ -9,6 +9,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import '../../l10n/generated/app_localizations.dart';
 import '../../animations.dart';
+import '../../design/theme/artwork_scheme_cache.dart';
 import '../../design/theme/material_you_color.dart';
 import '../settings/appearance_color_settings.dart';
 import '../settings/color_palette_settings.dart';
@@ -1196,15 +1197,25 @@ M3EColorScheme _playbackCoverScheme(
   required AppColorPaletteStyle paletteStyle,
   required AppThemeIntensity intensity,
 }) {
-  return MaterialYouColorScheme.expressiveSurfaces(
-    MaterialYouColorScheme.fromSeed(
-      cover.coverColor,
-      brightness: brightness,
-      variant:
-          paletteStyle.variant ??
-          MaterialYouColorScheme.artworkVariantForSeed(cover.coverColor),
-      contrastLevel: intensity.contrastLevel,
-      chromaMultiplier: intensity.chromaMultiplier,
+  final key = Object.hash(
+    cover.coverColor,
+    cover.isMonochrome,
+    brightness,
+    paletteStyle,
+    intensity,
+  );
+  return ArtworkSchemeCache.instance.resolve(
+    key,
+    () => MaterialYouColorScheme.expressiveSurfaces(
+      MaterialYouColorScheme.fromSeed(
+        cover.coverColor,
+        brightness: brightness,
+        variant:
+            paletteStyle.variant ??
+            MaterialYouColorScheme.artworkVariantForSeed(cover.coverColor),
+        contrastLevel: intensity.contrastLevel,
+        chromaMultiplier: intensity.chromaMultiplier,
+      ),
     ),
   );
 }

@@ -954,6 +954,7 @@
 - [x] 封面取色迁移 Rhythm 风格：128px 量化、alpha 处理、中性色检测、12 色相桶评分、平均色/亮度
 - [x] 全局 Expressive surface 重映射：浅色 surface 使用 surfaceContainerLow、lowest/container 为白色；深色 surface 使用 surfaceContainerLowest
 - [x] 全局主题与播放页封面色 scheme 使用 M3EColorSchemeTween + 380ms 动画过渡
+- [x] 封面 scheme LRU 缓存（封面色 + brightness + 调色板 + 强度）
 - [x] `MaterialYouThemeHost`：Android 使用系统 CorePalette 全部 palettes；桌面回退 accent color / 品牌 seed；resume 时刷新
 - [x] `AppTheme.light/dark/build` 统一 typography / spacing / iconTheme / visualDensity
 - [x] 封面组件：`AppArtwork`、`AppArtworkSize`、`AppArtworkShape`、`AppArtworkPlaceholder`

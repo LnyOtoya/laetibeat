@@ -25,6 +25,7 @@
 - 修复黑白/灰阶封面导致播放页纯黑或纯白：monochrome 封面改用固定中性灰 accent canvas；彩色封面背景增加 HCT tone clamp。
 - 全局主题接入 Rhythm 风格 Expressive surface 重映射：浅色 `surface=surfaceContainerLow`、`surfaceContainerLowest/Container=white`，深色 `surface=surfaceContainerLowest`；播放页普通封面 scheme 同步。
 - 全局主题与播放页封面 accent 配色增加 380ms 平滑过渡：切换颜色来源/主题模式/切歌时不再瞬间跳色。
+- 增加封面 scheme LRU 缓存（封面色 + brightness + 调色板 + 强度），避免播放页重建时重复生成 MCU 色板。
 - `MaterialYouColorScheme` 支持 chroma multiplier，封面 seed 会自动选择 Monochrome / Vibrant / TonalSpot 风格。
 - MiniPlayer 与全屏播放页共用 `coverShapeProvider`；封面作为全屏页的一部分随页面上移，移除独立共享封面层。
 - 全屏播放页内容区支持下拉收起：底部控制区保留原有手势，其余区域拖动跟手收起，松手吸附回 mini；不改变播放页与歌词页视觉。
