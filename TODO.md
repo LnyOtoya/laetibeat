@@ -28,6 +28,7 @@
 - [x] 首页分区标题统一主题 primary 色，副标题使用中性 onSurfaceVariant 色
 - [x] 首页下拉刷新改用 `m3e_core.M3EPullToRefreshIndicator`，容器色 surfaceContainerHigh、指示器色 primary
 - [x] 为你推荐引文卡改用 tertiaryContainer / onTertiaryContainer，移除 error 色语义
+- [x] 私人 FM 新增场景模式：顶部按钮组为默认 / 熟悉 / 探索 / 场景；bottom sheet 展示 42 个场景，选择后使用 SCENE_RCMD + submode
 - [x] 移除六卡快捷入口、动态剩余 block 轮播、旧雷达 Carousel 及相关死代码
 - [x] 旧私人 FM 区域保留在 `_usePrivateFmRadio = false` 分支
 - [x] 今日推荐详情页复用媒体库在线歌单详情的 `OnlineTracksScaffold` 与 `AppPageBar.detail`

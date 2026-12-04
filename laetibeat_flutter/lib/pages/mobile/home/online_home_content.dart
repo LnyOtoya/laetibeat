@@ -346,7 +346,8 @@ final _seedRecommendationProvider =
 enum _FmMode {
   defaultMode('DEFAULT', '默认'),
   familiar('FAMILIAR', '熟悉'),
-  explore('EXPLORE', '探索');
+  explore('EXPLORE', '探索'),
+  scene('SCENE_RCMD', '场景');
 
   const _FmMode(this.id, this.label);
 
@@ -354,9 +355,124 @@ enum _FmMode {
   final String label;
 }
 
-/// 私人 FM 按 mode 拉取；limit 10 用于本地队列，卡片只展示当前一首。
+enum _FmScene {
+  exercise('EXERCISE', '运动'),
+  focus('FOCUS', '专注'),
+  nightEmo('NIGHT_EMO', '伤感'),
+  sleepHelp('SLEEP_HELP', '助眠'),
+  relax('RELAX', '放松'),
+  cheerful('CHEERFUL', '欢快'),
+  lyrical('LYRICAL', '抒情'),
+  cure('CURE', '治愈'),
+  sweet('SWEET', '情歌'),
+  rhythmBlues('RHYTHM_BLUES', 'R&B'),
+  rainy('RAINY', '雨天'),
+  games('GAMES', '游戏'),
+  rap('RAP', '说唱'),
+  kPop('K_POP', 'K-Pop'),
+  originalMusical('ORIGINAL_MUSICIAL', '宝藏原创'),
+  electronic('ELECTRONIC', '电音'),
+  commute('COMMUTE', '出行'),
+  takeShower('TAKE_SHOWER', '洗澡'),
+  coffeeShop('COFFEE_SHOP', '咖啡馆'),
+  rock('ROCK', '摇滚'),
+  inspirational('INSPIRATIONAL', '励志'),
+  chinese('CHINESE', '华语'),
+  english('ENGLISH', '欧美'),
+  yueyu('YUEYU', '粤语'),
+  manyao('MANYAO', '慢摇DJ'),
+  jingdian('JINGDIAN', '经典'),
+  light('LIGHT', '轻音乐'),
+  guofeng('GUOFENG', '国风'),
+  folk('FOLK', '民谣'),
+  acg('ACG', '二次元'),
+  gudian('GUDIAN', '古典'),
+  jazz('JAZZ', '爵士'),
+  japanese('JAPANESE', '日语'),
+  global('GLOBAL', '全球'),
+  franch('FRANCH', '法语'),
+  blue('BLUE', '蓝调'),
+  dance('DANCE', '舞蹈'),
+  latin('LATIN', '拉丁'),
+  punk('PUNK', '放克'),
+  country('COUNTRY', '乡村乐'),
+  musical('MUSICAL', '音乐剧'),
+  yingshi('YINGSHI', '影视');
+
+  const _FmScene(this.id, this.label);
+
+  final String id;
+  final String label;
+}
+
+class _FmSceneGroup {
+  const _FmSceneGroup(this.title, this.scenes);
+
+  final String title;
+  final List<_FmScene> scenes;
+}
+
+const List<_FmSceneGroup> _fmSceneGroups = <_FmSceneGroup>[
+  _FmSceneGroup('情绪 / 生活', <_FmScene>[
+    _FmScene.exercise,
+    _FmScene.focus,
+    _FmScene.nightEmo,
+    _FmScene.sleepHelp,
+    _FmScene.relax,
+    _FmScene.cheerful,
+    _FmScene.lyrical,
+    _FmScene.cure,
+    _FmScene.sweet,
+    _FmScene.rainy,
+    _FmScene.games,
+    _FmScene.commute,
+    _FmScene.takeShower,
+    _FmScene.coffeeShop,
+    _FmScene.inspirational,
+  ]),
+  _FmSceneGroup('曲风', <_FmScene>[
+    _FmScene.rhythmBlues,
+    _FmScene.rap,
+    _FmScene.electronic,
+    _FmScene.rock,
+    _FmScene.manyao,
+    _FmScene.jingdian,
+    _FmScene.light,
+    _FmScene.guofeng,
+    _FmScene.folk,
+    _FmScene.gudian,
+    _FmScene.jazz,
+    _FmScene.blue,
+    _FmScene.dance,
+    _FmScene.latin,
+    _FmScene.punk,
+    _FmScene.country,
+  ]),
+  _FmSceneGroup('语言 / 地区', <_FmScene>[
+    _FmScene.kPop,
+    _FmScene.chinese,
+    _FmScene.english,
+    _FmScene.yueyu,
+    _FmScene.acg,
+    _FmScene.japanese,
+    _FmScene.global,
+    _FmScene.franch,
+  ]),
+  _FmSceneGroup('其他', <_FmScene>[
+    _FmScene.originalMusical,
+    _FmScene.musical,
+    _FmScene.yingshi,
+  ]),
+];
+
+typedef _FmSelection = ({String mode, String? submode});
+
+/// 私人 FM 按 mode / submode 拉取；limit 10 用于本地队列，卡片只展示当前一首。
 final _privateFmModeSongsProvider =
-    FutureProvider.family<List<rust.UiTrack>, String>((ref, mode) async {
+    FutureProvider.family<List<rust.UiTrack>, _FmSelection>((
+      ref,
+      selection,
+    ) async {
       final baseUrl = ref.watch(onlineBaseUrlProvider);
       if (baseUrl.isEmpty) {
         throw StateError('当前模式 sidecar 未启动');
@@ -366,8 +482,8 @@ final _privateFmModeSongsProvider =
         baseUrl: baseUrl,
         token: token,
         source: 'netease',
-        mode: mode,
-        submode: null,
+        mode: selection.mode,
+        submode: selection.submode,
         limit: 10,
       );
     });
@@ -977,12 +1093,21 @@ class _PrivateFmRadioSection extends ConsumerStatefulWidget {
 class _PrivateFmRadioSectionState
     extends ConsumerState<_PrivateFmRadioSection> {
   _FmMode _mode = _FmMode.defaultMode;
+  _FmScene? _scene;
   int _previewIndex = 0;
 
+  _FmSelection get _selection => (
+    mode: _mode.id,
+    submode: _mode == _FmMode.scene ? (_scene ?? _FmScene.exercise).id : null,
+  );
+
   Future<void> _selectMode(_FmMode mode) async {
+    if (mode == _FmMode.scene) {
+      await _chooseScene();
+      return;
+    }
     if (mode == _mode) {
-      await onlineClearCache(ref);
-      ref.invalidate(_privateFmModeSongsProvider(mode.id));
+      await _refresh();
       return;
     }
     setState(() {
@@ -991,9 +1116,26 @@ class _PrivateFmRadioSectionState
     });
   }
 
+  Future<void> _chooseScene() async {
+    final selected = await showModalBottomSheet<_FmScene>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (BuildContext sheetContext) => _FmSceneSheet(selected: _scene),
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _scene = selected;
+      _mode = _FmMode.scene;
+      _previewIndex = 0;
+    });
+  }
+
   Future<void> _refresh() async {
     await onlineClearCache(ref);
-    ref.invalidate(_privateFmModeSongsProvider(_mode.id));
+    ref.invalidate(_privateFmModeSongsProvider(_selection));
   }
 
   @override
@@ -1001,7 +1143,7 @@ class _PrivateFmRadioSectionState
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
-    final tracksAsync = ref.watch(_privateFmModeSongsProvider(_mode.id));
+    final tracksAsync = ref.watch(_privateFmModeSongsProvider(_selection));
     final player = ref.watch(playerProvider);
     final notifier = ref.read(playerProvider.notifier);
 
@@ -1036,8 +1178,9 @@ class _PrivateFmRadioSectionState
                     selectedIndex: _mode.index,
                     semanticLabel: '私人 FM 模式',
                     onSelectedIndexChanged: (int? index) {
-                      if (index == null) return;
-                      _selectMode(_FmMode.values[index]);
+                      _selectMode(
+                        index == null ? _mode : _FmMode.values[index],
+                      );
                     },
                     actions: <m3e_core.M3EToggleButtonGroupAction>[
                       for (final mode in _FmMode.values)
@@ -1047,6 +1190,15 @@ class _PrivateFmRadioSectionState
                     ],
                   ),
                 ),
+                if (_mode == _FmMode.scene) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    '当前场景：${_scene?.label ?? '未选择'}',
+                    style: theme.typeScale.labelMedium.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.lg),
                 tracksAsync.when(
                   loading: () => SizedBox(
@@ -1238,6 +1390,92 @@ class _PrivateFmRadioSectionState
       return '$hours:$minuteText:$secondText';
     }
     return '$minuteText:$secondText';
+  }
+}
+
+class _FmSceneSheet extends StatelessWidget {
+  const _FmSceneSheet({this.selected});
+
+  final _FmScene? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+
+    return FractionallySizedBox(
+      heightFactor: 0.86,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '选择场景',
+                  style: theme.typeScale.titleLarge.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '根据情绪、曲风和生活场景推荐歌曲',
+                  style: theme.typeScale.bodySmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
+              children: <Widget>[
+                for (final group in _fmSceneGroups) ...<Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Text(
+                      group.title,
+                      style: theme.typeScale.titleSmall.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: <Widget>[
+                      for (final scene in group.scenes)
+                        M3EChip(
+                          label: scene.label,
+                          type: M3EChipType.filter,
+                          selected: scene == selected,
+                          onPressed: () => Navigator.of(context).pop(scene),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
