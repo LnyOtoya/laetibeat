@@ -8,7 +8,7 @@
 ## 2026-12-03 当前状态
 
 - 分支：`main` @ `77c0219`，工作区干净，与 `origin/main` 同步。
-- 当前开发分支：`feature/online-home-redesign`（由 `feature/home-daily-grid` 重命名），基于 `main` @ `77c0219`；本轮首页重设计提交在该分支，未合并 `main`。代码涉及 Flutter 首页/详情页、Rust Host/客户端与 FRB 生成绑定，文档同步更新 `ARCHITECTURE.md`、`PLAN.md`、`TODO.md`、`docs/mode-pages.md`。
+- 首页重设计分支：`feature/online-home-redesign`（由 `feature/home-daily-grid` 重命名），已合并到 `main` @ `7ee56a1`；feature 分支保留。代码涉及 Flutter 首页/详情页、Rust Host/客户端与 FRB 生成绑定，文档同步更新 `ARCHITECTURE.md`、`PLAN.md`、`TODO.md`、`docs/mode-pages.md`。
 - 版本：`1.4.1`（`1.4.1+1004001`）；`v1.0.0`–`v1.4.1` 的 tag 与 GitHub Release 均已发布，最新 Release 含 9 个资产。
 - CI：最新 `main` commit 的 CI 与 Release workflow 均成功。
 - 已合并并保留分支：native（PR #1）、ui-skin-architecture（PR #2）、mode-navigation（PR #4）、网易云试听后备（PR #5）、在线收藏（PR #6）。
@@ -35,7 +35,7 @@
 - [x] 推荐歌单 / 雷达歌单 / 个性化推荐聚合详情页复用创建/收藏歌单集合页样式与 `AppPageBar.subpage`
 - [x] 今日推荐详情页“收藏为歌单”：命名弹窗默认 `今日推荐YYYY-MM-DD`；网易云创建远程歌单并批量加入当日歌曲；Host 新增 `/api/v1/playlist/create`
 - [ ] 真机验证首页布局、私人 FM 模式切换、为你推荐切换与播放
-- [x] 提交并推送 `feature/online-home-redesign`，暂不合并 `main`
+- [x] 提交并推送 `feature/online-home-redesign`，随后合并到 `main`（未创建 tag）
 
 ## 2026-11-27 native 分支启动
 

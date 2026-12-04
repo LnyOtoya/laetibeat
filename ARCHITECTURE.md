@@ -126,7 +126,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 设置页面使用 `AppPageBar.settings`：紧凑二级页标题栏，仅显示返回键和标题。
 - 搜索：在线源跟随当前 `AppMode`
 - 在线歌单 / 专辑 / 榜单详情：`lib/pages/mobile/library/online/`
-- 网易云首页（`feature/online-home-redesign`）：`online_home_content.dart` 固定为今日推荐 → 推荐歌单 → 私人 FM → 雷达歌单 → 为你推荐 → 个性化推荐 → 排行榜。
+- 网易云首页（已合并到 `main`）：`online_home_content.dart` 固定为今日推荐 → 推荐歌单 → 私人 FM → 雷达歌单 → 为你推荐 → 个性化推荐 → 排行榜。
 - 私人 FM：标题在容器外；容器内顶部为默认 / 熟悉 / 探索 / 场景单选按钮组；场景通过 bottom sheet 选择 42 个 submode；展示封面、歌名、歌手 - 专辑、当前 / 总时长和只读进度。
 - 为你推荐：心动模式 / 相似歌曲共用当前歌曲种子；心动走 `onlineIntelligence`，相似走 `onlineSimilarSongs`；通过顶部按钮组切换。
 - 首页已移除六卡快捷入口、动态剩余 block 轮播和旧雷达大卡 Carousel。

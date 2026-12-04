@@ -109,7 +109,7 @@
 
 ### 网易云首页重设计（2026-12-03）
 
-- 分支：`feature/online-home-redesign`（由 `feature/home-daily-grid` 重命名），基于 `main` @ `77c0219`，未合并 `main`。
+- 分支：`feature/online-home-redesign`（由 `feature/home-daily-grid` 重命名），已合并到 `main` @ `7ee56a1`，未创建 tag。
 - Flutter 改动：`online_home_content.dart`、`online_daily_page.dart`、`online_detail_pages.dart`、`routes.dart`。
 - Rust 改动：`laetibeat_netease_host/src/main.rs`、`laetibeat_online/src/musicapi.rs`、`laetibeat_flutter/rust/src/api/online.rs` 及 FRB 生成绑定。
 - 文档同步更新 `ARCHITECTURE.md`、`PLAN.md`、`TODO.md`、`docs/mode-pages.md`。
