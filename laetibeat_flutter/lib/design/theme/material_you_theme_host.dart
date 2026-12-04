@@ -171,50 +171,155 @@ class _MaterialYouThemeHostState extends ConsumerState<MaterialYouThemeHost>
                 chromaMultiplier: widget.intensity.chromaMultiplier,
               ));
 
-    final data = AppTheme.build(
-      brightness: brightness,
-      colorScheme: colorScheme,
+    final target = MaterialYouColorScheme.expressiveSurfaces(colorScheme);
+    return _AnimatedMaterialYouTheme(
+      target: target,
+      schemeSignature: _schemeSignature(target),
+      materialBaseTheme: Theme.of(context),
       density: widget.density,
-    );
-
-    // `m3e_core` widgets (FAB / floating toolbar / icon buttons) read
-    // `Theme.of(context)`, while `material_3_expressive` widgets read
-    // `M3ETheme.of(context)`. Project the same dynamic scheme onto both so the
-    // shell and the page components do not fall back to the brand seed.
-    final baseMaterialTheme = Theme.of(context);
-    final materialTheme = baseMaterialTheme.copyWith(
-      colorScheme: data.colorScheme.toColorScheme(),
-      textTheme: AppTheme.applyMaterialTextTypography(
-        baseMaterialTheme.textTheme,
-      ),
-      primaryTextTheme: AppTheme.applyMaterialTextTypography(
-        baseMaterialTheme.primaryTextTheme,
-      ),
-      scaffoldBackgroundColor: data.colorScheme.surface,
-      canvasColor: data.colorScheme.surface,
-    );
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _systemUiOverlayStyle(data.colorScheme.brightness),
-      child: Theme(
-        data: materialTheme,
-        child: M3ETheme(data: data, child: widget.child),
-      ),
+      child: widget.child,
     );
   }
 
-  static SystemUiOverlayStyle _systemUiOverlayStyle(Brightness brightness) {
-    final Brightness iconBrightness = brightness == Brightness.dark
-        ? Brightness.light
-        : Brightness.dark;
-    return SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent,
-      statusBarIconBrightness: iconBrightness,
-      systemNavigationBarIconBrightness: iconBrightness,
-      statusBarBrightness: brightness,
-      systemStatusBarContrastEnforced: false,
-      systemNavigationBarContrastEnforced: false,
+  static int _schemeSignature(M3EColorScheme scheme) {
+    return Object.hashAll(<Object?>[
+      scheme.brightness,
+      scheme.primary,
+      scheme.onPrimary,
+      scheme.primaryContainer,
+      scheme.secondary,
+      scheme.secondaryContainer,
+      scheme.tertiary,
+      scheme.tertiaryContainer,
+      scheme.error,
+      scheme.surface,
+      scheme.surfaceContainerLowest,
+      scheme.surfaceContainerLow,
+      scheme.surfaceContainer,
+      scheme.surfaceContainerHigh,
+      scheme.surfaceContainerHighest,
+      scheme.onSurface,
+      scheme.onSurfaceVariant,
+      scheme.outline,
+      scheme.emphasis,
+      scheme.info,
+      scheme.success,
+      scheme.warning,
+      scheme.danger,
+    ]);
+  }
+}
+
+/// Animates the host palette when the system wallpaper / cover source changes.
+///
+/// The target scheme is computed synchronously from the already-loaded tokens;
+/// this controller only interpolates the resolved roles over ~380ms.
+class _AnimatedMaterialYouTheme extends StatefulWidget {
+  const _AnimatedMaterialYouTheme({
+    required this.target,
+    required this.schemeSignature,
+    required this.materialBaseTheme,
+    required this.density,
+    required this.child,
+  });
+
+  final M3EColorScheme target;
+  final int schemeSignature;
+  final ThemeData materialBaseTheme;
+  final AppThemeDensity density;
+  final Widget child;
+
+  @override
+  State<_AnimatedMaterialYouTheme> createState() =>
+      _AnimatedMaterialYouThemeState();
+}
+
+class _AnimatedMaterialYouThemeState extends State<_AnimatedMaterialYouTheme>
+    with SingleTickerProviderStateMixin {
+  static const Duration _duration = Duration(milliseconds: 380);
+
+  late M3EColorScheme _from;
+  late M3EColorScheme _to;
+  late M3EColorSchemeTween _tween;
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = widget.target;
+    _to = widget.target;
+    _tween = M3EColorSchemeTween(begin: _from, end: _to);
+    _controller = AnimationController(vsync: this, duration: _duration);
+    _controller.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedMaterialYouTheme oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.schemeSignature == widget.schemeSignature) return;
+    _from = _currentScheme;
+    _to = widget.target;
+    _tween = M3EColorSchemeTween(begin: _from, end: _to);
+    _controller.forward(from: 0);
+  }
+
+  M3EColorScheme get _currentScheme {
+    return _tween.transform(Curves.easeInOutCubic.transform(_controller.value));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (BuildContext context, Widget? child) {
+        final M3EColorScheme scheme = _currentScheme;
+        final data = AppTheme.build(
+          brightness: scheme.brightness,
+          colorScheme: scheme,
+          density: widget.density,
+        );
+        final baseMaterialTheme = widget.materialBaseTheme;
+        final materialTheme = baseMaterialTheme.copyWith(
+          colorScheme: data.colorScheme.toColorScheme(),
+          textTheme: AppTheme.applyMaterialTextTypography(
+            baseMaterialTheme.textTheme,
+          ),
+          primaryTextTheme: AppTheme.applyMaterialTextTypography(
+            baseMaterialTheme.primaryTextTheme,
+          ),
+          scaffoldBackgroundColor: data.colorScheme.surface,
+          canvasColor: data.colorScheme.surface,
+        );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: _systemUiOverlayStyle(data.colorScheme.brightness),
+          child: Theme(
+            data: materialTheme,
+            child: M3ETheme(data: data, child: child!),
+          ),
+        );
+      },
     );
   }
+}
+
+SystemUiOverlayStyle _systemUiOverlayStyle(Brightness brightness) {
+  final Brightness iconBrightness = brightness == Brightness.dark
+      ? Brightness.light
+      : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    statusBarIconBrightness: iconBrightness,
+    systemNavigationBarIconBrightness: iconBrightness,
+    statusBarBrightness: brightness,
+    systemStatusBarContrastEnforced: false,
+    systemNavigationBarContrastEnforced: false,
+  );
 }

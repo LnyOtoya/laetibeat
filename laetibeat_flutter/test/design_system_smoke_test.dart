@@ -23,6 +23,40 @@ void main() {
     expect(dark.surface, isNot(scheme.surface));
   });
 
+  test('expressive surface remap follows Rhythm containers', () {
+    final light = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.light,
+    );
+    final expressiveLight = MaterialYouColorScheme.expressiveSurfaces(light);
+    expect(expressiveLight.surface, light.surfaceContainerLow);
+    expect(expressiveLight.surfaceContainerLowest, const Color(0xFFFFFFFF));
+    expect(expressiveLight.surfaceContainer, const Color(0xFFFFFFFF));
+
+    final dark = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.dark,
+    );
+    final expressiveDark = MaterialYouColorScheme.expressiveSurfaces(dark);
+    expect(expressiveDark.surface, dark.surfaceContainerLowest);
+  });
+
+  test('M3E color tween interpolates palette roles', () {
+    final from = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF4C5C78),
+      brightness: Brightness.light,
+    );
+    final to = MaterialYouColorScheme.fromSeed(
+      const Color(0xFF8C4A2F),
+      brightness: Brightness.light,
+    );
+    final mid = M3EColorSchemeTween(begin: from, end: to).lerp(0.5);
+
+    expect(mid.brightness, Brightness.light);
+    expect(mid.primary, Color.lerp(from.primary, to.primary, 0.5));
+    expect(mid.surface, Color.lerp(from.surface, to.surface, 0.5));
+  });
+
   test('detail list text uses emphasized theme roles', () {
     final theme = AppTheme.withDetailTextEmphasis(AppTheme.light());
     final scheme = theme.colorScheme;
