@@ -8,6 +8,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import '../../l10n/generated/app_localizations.dart';
 import '../../animations.dart';
+import '../../design/theme/material_you_color.dart';
+import '../settings/appearance_color_settings.dart';
+import '../settings/color_palette_settings.dart';
 import '../settings/cover_shape_settings.dart';
 import '../settings/favorites_provider.dart';
 import '../settings/music_library_provider.dart';
@@ -107,12 +110,16 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     // 播放页封面取色:仅本页用封面主色派生 ColorScheme 覆盖全局配色,
     // 其余页面保持原有壁纸/主题取色不变。无封面时保持默认配色。
     final coverInfo = ref.watch(playbackCoverProvider).value;
+    final paletteStyle = ref.watch(colorPaletteStyleProvider);
+    final intensity = ref.watch(appThemeIntensityProvider);
     final scopedTheme = coverInfo == null
         ? baseTheme
         : baseTheme.withColorScheme(
-            M3EColorScheme.fromSeed(
-              coverInfo.coverColor,
+            _playbackCoverScheme(
+              coverInfo,
               brightness: baseTheme.colorScheme.brightness,
+              paletteStyle: paletteStyle,
+              intensity: intensity,
             ),
           );
 
@@ -1028,16 +1035,37 @@ class PlaybackCoverScope extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final baseTheme = M3ETheme.of(context);
     final coverInfo = ref.watch(playbackCoverProvider).value;
+    final paletteStyle = ref.watch(colorPaletteStyleProvider);
+    final intensity = ref.watch(appThemeIntensityProvider);
     final scopedTheme = coverInfo == null
         ? baseTheme
         : baseTheme.withColorScheme(
-            M3EColorScheme.fromSeed(
-              coverInfo.coverColor,
+            _playbackCoverScheme(
+              coverInfo,
               brightness: baseTheme.colorScheme.brightness,
+              paletteStyle: paletteStyle,
+              intensity: intensity,
             ),
           );
     return M3ETheme(data: scopedTheme, child: child);
   }
+}
+
+M3EColorScheme _playbackCoverScheme(
+  PlaybackCover cover, {
+  required Brightness brightness,
+  required AppColorPaletteStyle paletteStyle,
+  required AppThemeIntensity intensity,
+}) {
+  return MaterialYouColorScheme.fromSeed(
+    cover.coverColor,
+    brightness: brightness,
+    variant:
+        paletteStyle.variant ??
+        MaterialYouColorScheme.artworkVariantForSeed(cover.coverColor),
+    contrastLevel: intensity.contrastLevel,
+    chromaMultiplier: intensity.chromaMultiplier,
+  );
 }
 
 /// 播放页"反其道"带色背景:有封面时用 secondaryContainer(柔和明显的封面色相),

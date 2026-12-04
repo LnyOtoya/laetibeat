@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_locale.dart';
 import '../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../widgets/settings/appearance_color_settings.dart';
 import '../../../../widgets/settings/color_palette_settings.dart';
 import '../../../../widgets/settings/settings_provider.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -77,6 +78,24 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
     await ref.read(colorPaletteStyleProvider.notifier).setStyle(style);
   }
 
+  Future<void> _pickColorSource(BuildContext context, WidgetRef ref) async {
+    final source = await showColorSourcePicker(
+      context,
+      initial: ref.read(appColorSourceProvider),
+    );
+    if (!context.mounted || source == null) return;
+    await ref.read(appColorSourceProvider.notifier).select(source);
+  }
+
+  Future<void> _pickThemeIntensity(BuildContext context, WidgetRef ref) async {
+    final intensity = await showThemeIntensityPicker(
+      context,
+      initial: ref.read(appThemeIntensityProvider),
+    );
+    if (!context.mounted || intensity == null) return;
+    await ref.read(appThemeIntensityProvider.notifier).select(intensity);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
@@ -85,6 +104,8 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
     final themeMode = ref.watch(appThemeModeProvider);
     final appLanguage = ref.watch(appLanguageProvider);
     final colorPaletteStyle = ref.watch(colorPaletteStyleProvider);
+    final colorSource = ref.watch(appColorSourceProvider);
+    final themeIntensity = ref.watch(appThemeIntensityProvider);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -137,7 +158,16 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
             const SizedBox(height: 24),
             MobileSettingsSection(
               title: l10n.colorPaletteGroup,
-              onTap: (_) => _pickColorPaletteStyle(context, ref),
+              onTap: (int index) {
+                switch (index) {
+                  case 0:
+                    _pickColorPaletteStyle(context, ref);
+                  case 1:
+                    _pickColorSource(context, ref);
+                  case 2:
+                    _pickThemeIntensity(context, ref);
+                }
+              },
               children: [
                 MobileSettingsRow(
                   title: l10n.colorPaletteStyle,
@@ -146,6 +176,18 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
                     l10n,
                   ),
                   leading: const Icon(M3EIcons.palette),
+                  trailing: const Icon(M3EIcons.chevron_right),
+                ),
+                MobileSettingsRow(
+                  title: l10n.colorSource,
+                  supportingText: colorSourceLabel(colorSource, l10n),
+                  leading: const Icon(M3EIcons.image),
+                  trailing: const Icon(M3EIcons.chevron_right),
+                ),
+                MobileSettingsRow(
+                  title: l10n.themeIntensity,
+                  supportingText: themeIntensityLabel(themeIntensity, l10n),
+                  leading: const Icon(M3EIcons.tune),
                   trailing: const Icon(M3EIcons.chevron_right),
                 ),
               ],

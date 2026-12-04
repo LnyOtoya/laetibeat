@@ -273,6 +273,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get colorPaletteFruitSalad => 'Fruit Salad';
 
   @override
+  String get colorSource => 'Color source';
+
+  @override
+  String get colorSourceDialogTitle => 'Color source';
+
+  @override
+  String get colorSourceSystem => 'System colors';
+
+  @override
+  String get colorSourceAlbumArt => 'Album artwork';
+
+  @override
+  String get themeIntensity => 'Theme intensity';
+
+  @override
+  String get themeIntensityDialogTitle => 'Theme intensity';
+
+  @override
+  String get themeIntensityStandard => 'Standard';
+
+  @override
+  String get themeIntensityMedium => 'Medium';
+
+  @override
+  String get themeIntensityVivid => 'Vivid';
+
+  @override
   String get coverShape => 'Cover shape';
 
   @override

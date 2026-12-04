@@ -4,10 +4,13 @@
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 import 'package:material_ui/material_ui.dart';
 
+import '../../widgets/player/cover_provider.dart';
+import '../../widgets/settings/appearance_color_settings.dart';
 import '../tokens/app_color_tokens.dart';
 import 'app_theme.dart';
 import 'material_you_color.dart';
@@ -19,27 +22,30 @@ import 'system_color_source.dart';
 /// Explicit variants are regenerated from the wallpaper-derived palette's
 /// source color and fall back to the brand seed when it is unavailable.
 /// Following the system falls back to the platform accent before the brand.
-class MaterialYouThemeHost extends StatefulWidget {
+class MaterialYouThemeHost extends ConsumerStatefulWidget {
   const MaterialYouThemeHost({
     super.key,
     required this.child,
     this.density = AppThemeDensity.compact,
     this.paletteStyle = AppColorPaletteStyle.system,
-    this.contrastLevel = 0.0,
+    this.colorSource = AppColorSource.system,
+    this.intensity = AppThemeIntensity.standard,
     this.fallbackSeed = AppColorTokens.brandSeed,
   });
 
   final Widget child;
   final AppThemeDensity density;
   final AppColorPaletteStyle paletteStyle;
-  final double contrastLevel;
+  final AppColorSource colorSource;
+  final AppThemeIntensity intensity;
   final Color fallbackSeed;
 
   @override
-  State<MaterialYouThemeHost> createState() => _MaterialYouThemeHostState();
+  ConsumerState<MaterialYouThemeHost> createState() =>
+      _MaterialYouThemeHostState();
 }
 
-class _MaterialYouThemeHostState extends State<MaterialYouThemeHost>
+class _MaterialYouThemeHostState extends ConsumerState<MaterialYouThemeHost>
     with WidgetsBindingObserver {
   mcu.CorePalette? _corePalette;
   Color? _accentColor;
@@ -94,6 +100,10 @@ class _MaterialYouThemeHostState extends State<MaterialYouThemeHost>
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
 
+    final PlaybackCover? albumCover =
+        widget.colorSource == AppColorSource.albumArt
+        ? ref.watch(playbackCoverProvider).value
+        : null;
     final systemRoles = widget.paletteStyle == AppColorPaletteStyle.system
         ? _systemRoles?.forBrightness(brightness)
         : null;
@@ -103,34 +113,62 @@ class _MaterialYouThemeHostState extends State<MaterialYouThemeHost>
               _systemRoles?.forBrightness(brightness)['primary'] ??
               widget.fallbackSeed
         : widget.fallbackSeed;
+
+    final M3EColorScheme? albumArtScheme = albumCover == null
+        ? null
+        : MaterialYouColorScheme.fromSeed(
+            albumCover.coverColor,
+            brightness: brightness,
+            variant:
+                widget.paletteStyle.variant ??
+                MaterialYouColorScheme.artworkVariantForSeed(
+                  albumCover.coverColor,
+                ),
+            contrastLevel: widget.intensity.contrastLevel,
+            chromaMultiplier: widget.intensity.chromaMultiplier,
+          );
+
+    final bool useFinalSystemRoles =
+        systemRoles != null &&
+        systemRoles.isNotEmpty &&
+        widget.intensity == AppThemeIntensity.standard;
     if (kDebugMode) {
-      final source = systemRoles != null && systemRoles.isNotEmpty
+      final source = albumArtScheme != null
+          ? 'albumArt'
+          : useFinalSystemRoles
           ? 'system'
+          : systemRoles != null && systemRoles.isNotEmpty
+          ? 'systemSeed'
           : _corePalette != null
           ? 'corePalette'
           : 'seed';
       debugPrint(
-        '[theme] dynamic source=$source brightness=${brightness.name}',
+        '[theme] source=${widget.colorSource.name} resolved=$source '
+        'brightness=${brightness.name} intensity=${widget.intensity.name}',
       );
     }
-    final colorScheme = systemRoles != null && systemRoles.isNotEmpty
-        ? MaterialYouColorScheme.fromSystemRoles(
-            systemRoles,
-            brightness: brightness,
-          )
-        : _corePalette != null
-        ? MaterialYouColorScheme.fromCorePalette(
-            _corePalette!,
-            brightness: brightness,
-            variant: variant,
-            contrastLevel: widget.contrastLevel,
-          )
-        : MaterialYouColorScheme.fromSeed(
-            fallbackSeed,
-            brightness: brightness,
-            variant: variant,
-            contrastLevel: widget.contrastLevel,
-          );
+    final colorScheme =
+        albumArtScheme ??
+        (systemRoles != null && systemRoles.isNotEmpty
+            ? MaterialYouColorScheme.fromSystemRoles(
+                systemRoles,
+                brightness: brightness,
+              )
+            : _corePalette != null
+            ? MaterialYouColorScheme.fromCorePalette(
+                _corePalette!,
+                brightness: brightness,
+                variant: variant,
+                contrastLevel: widget.intensity.contrastLevel,
+                chromaMultiplier: widget.intensity.chromaMultiplier,
+              )
+            : MaterialYouColorScheme.fromSeed(
+                fallbackSeed,
+                brightness: brightness,
+                variant: variant,
+                contrastLevel: widget.intensity.contrastLevel,
+                chromaMultiplier: widget.intensity.chromaMultiplier,
+              ));
 
     final data = AppTheme.build(
       brightness: brightness,

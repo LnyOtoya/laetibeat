@@ -590,6 +590,60 @@ abstract class AppLocalizations {
   /// **'Fruit Salad'**
   String get colorPaletteFruitSalad;
 
+  /// No description provided for @colorSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Color source'**
+  String get colorSource;
+
+  /// No description provided for @colorSourceDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Color source'**
+  String get colorSourceDialogTitle;
+
+  /// No description provided for @colorSourceSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System colors'**
+  String get colorSourceSystem;
+
+  /// No description provided for @colorSourceAlbumArt.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artwork'**
+  String get colorSourceAlbumArt;
+
+  /// No description provided for @themeIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme intensity'**
+  String get themeIntensity;
+
+  /// No description provided for @themeIntensityDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme intensity'**
+  String get themeIntensityDialogTitle;
+
+  /// No description provided for @themeIntensityStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get themeIntensityStandard;
+
+  /// No description provided for @themeIntensityMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get themeIntensityMedium;
+
+  /// No description provided for @themeIntensityVivid.
+  ///
+  /// In en, this message translates to:
+  /// **'Vivid'**
+  String get themeIntensityVivid;
+
   /// No description provided for @coverShape.
   ///
   /// In en, this message translates to:

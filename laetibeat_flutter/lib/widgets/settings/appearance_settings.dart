@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import 'appearance_color_settings.dart';
 import 'color_palette_settings.dart';
 import 'settings_pane.dart';
 import 'settings_provider.dart';
@@ -17,6 +18,8 @@ class AppearanceSettings extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final paletteStyle = ref.watch(colorPaletteStyleProvider);
+    final colorSource = ref.watch(appColorSourceProvider);
+    final intensity = ref.watch(appThemeIntensityProvider);
 
     return SettingsPane(
       title: l10n.appearanceTitle,
@@ -53,17 +56,41 @@ class AppearanceSettings extends ConsumerWidget {
         ),
         SizedBox(height: theme.spacing.sm),
         M3EList(
-          itemCount: 1,
-          onTap: (_) => _pickColorPaletteStyle(context, ref),
-          itemBuilder: (context, _) {
+          itemCount: 3,
+          onTap: (int index) {
+            switch (index) {
+              case 0:
+                _pickColorPaletteStyle(context, ref);
+              case 1:
+                _pickColorSource(context, ref);
+              case 2:
+                _pickThemeIntensity(context, ref);
+            }
+          },
+          itemBuilder: (context, index) {
+            final icon = switch (index) {
+              0 => M3EIcons.palette,
+              1 => M3EIcons.image,
+              _ => M3EIcons.tune,
+            };
+            final headline = switch (index) {
+              0 => l10n.colorPaletteStyle,
+              1 => l10n.colorSource,
+              _ => l10n.themeIntensity,
+            };
+            final supporting = switch (index) {
+              0 => colorPaletteStyleLabel(paletteStyle, l10n),
+              1 => colorSourceLabel(colorSource, l10n),
+              _ => themeIntensityLabel(intensity, l10n),
+            };
             return M3EListItem(
-              headline: l10n.colorPaletteStyle,
-              supportingText: colorPaletteStyleLabel(paletteStyle, l10n),
+              headline: headline,
+              supportingText: supporting,
               leading: M3EShapeContainer.square(
                 width: theme.spacing.xxl * 1.5,
                 height: theme.spacing.xxl * 1.5,
                 color: scheme.secondaryContainer,
-                child: const Icon(M3EIcons.palette),
+                child: Icon(icon),
               ),
             );
           },
@@ -82,6 +109,24 @@ class AppearanceSettings extends ConsumerWidget {
     );
     if (!context.mounted || style == null) return;
     await ref.read(colorPaletteStyleProvider.notifier).setStyle(style);
+  }
+
+  Future<void> _pickColorSource(BuildContext context, WidgetRef ref) async {
+    final source = await showColorSourcePicker(
+      context,
+      initial: ref.read(appColorSourceProvider),
+    );
+    if (!context.mounted || source == null) return;
+    await ref.read(appColorSourceProvider.notifier).select(source);
+  }
+
+  Future<void> _pickThemeIntensity(BuildContext context, WidgetRef ref) async {
+    final intensity = await showThemeIntensityPicker(
+      context,
+      initial: ref.read(appThemeIntensityProvider),
+    );
+    if (!context.mounted || intensity == null) return;
+    await ref.read(appThemeIntensityProvider.notifier).select(intensity);
   }
 
   //弹出应用主题选择底部弹层
