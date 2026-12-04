@@ -267,6 +267,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get colorPaletteFruitSalad => 'Fruit Salad';
 
   @override
+  String get colorSource => '颜色来源';
+
+  @override
+  String get colorSourceDialogTitle => '颜色来源';
+
+  @override
+  String get colorSourceSystem => '系统颜色';
+
+  @override
+  String get colorSourceAlbumArt => '封面取色';
+
+  @override
+  String get themeIntensity => '主题强度';
+
+  @override
+  String get themeIntensityDialogTitle => '主题强度';
+
+  @override
+  String get themeIntensityStandard => '标准';
+
+  @override
+  String get themeIntensityMedium => '中等';
+
+  @override
+  String get themeIntensityVivid => '鲜艳';
+
+  @override
   String get coverShape => '封面形状';
 
   @override

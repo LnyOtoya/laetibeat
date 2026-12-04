@@ -8,6 +8,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import '../../l10n/generated/app_localizations.dart';
 import '../../animations.dart';
+import '../../design/theme/material_you_color.dart';
+import '../settings/appearance_color_settings.dart';
+import '../settings/color_palette_settings.dart';
 import '../settings/cover_shape_settings.dart';
 import '../settings/favorites_provider.dart';
 import '../settings/music_library_provider.dart';
@@ -107,12 +110,18 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     // 播放页封面取色:仅本页用封面主色派生 ColorScheme 覆盖全局配色,
     // 其余页面保持原有壁纸/主题取色不变。无封面时保持默认配色。
     final coverInfo = ref.watch(playbackCoverProvider).value;
-    final scopedTheme = coverInfo == null
+    final paletteStyle = ref.watch(colorPaletteStyleProvider);
+    final intensity = ref.watch(appThemeIntensityProvider);
+    final bool insideAccentCanvas =
+        PlaybackAccentColors.maybeOf(context)?.background != null;
+    final scopedTheme = insideAccentCanvas || coverInfo == null
         ? baseTheme
         : baseTheme.withColorScheme(
-            M3EColorScheme.fromSeed(
-              coverInfo.coverColor,
+            _playbackCoverScheme(
+              coverInfo,
               brightness: baseTheme.colorScheme.brightness,
+              paletteStyle: paletteStyle,
+              intensity: intensity,
             ),
           );
 
@@ -1020,29 +1029,153 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
 //内部用 M3ETheme 本地覆盖,子树里的 M3E 组件统一走封面配色。
 //无封面(未播放/无内嵌图)时保持全局配色,背景回退 surface。
 class PlaybackCoverScope extends ConsumerWidget {
-  const PlaybackCoverScope({super.key, required this.child});
+  const PlaybackCoverScope({
+    super.key,
+    required this.child,
+    this.accentCanvas = false,
+  });
 
   final Widget child;
+  final bool accentCanvas;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final baseTheme = M3ETheme.of(context);
     final coverInfo = ref.watch(playbackCoverProvider).value;
-    final scopedTheme = coverInfo == null
-        ? baseTheme
-        : baseTheme.withColorScheme(
-            M3EColorScheme.fromSeed(
-              coverInfo.coverColor,
-              brightness: baseTheme.colorScheme.brightness,
-            ),
-          );
-    return M3ETheme(data: scopedTheme, child: child);
+    final paletteStyle = ref.watch(colorPaletteStyleProvider);
+    final intensity = ref.watch(appThemeIntensityProvider);
+
+    M3EColorScheme? coverScheme;
+    Color? accentBg;
+    Color? accentFg;
+    if (coverInfo != null) {
+      coverScheme = _playbackCoverScheme(
+        coverInfo,
+        brightness: baseTheme.colorScheme.brightness,
+        paletteStyle: paletteStyle,
+        intensity: intensity,
+      );
+      if (accentCanvas) {
+        accentBg = coverScheme.primary;
+        accentFg = coverScheme.onPrimary;
+        coverScheme = _accentCanvasScheme(coverScheme);
+      }
+    }
+
+    final themed = M3ETheme(
+      data: coverScheme == null
+          ? baseTheme
+          : baseTheme.withColorScheme(coverScheme),
+      child: child,
+    );
+    // Always install a boundary. A nested regular scope (MiniPlayer / desktop
+    // panel) must not inherit an ancestor accent canvas.
+    return PlaybackAccentColors(
+      background: accentBg,
+      foreground: accentFg,
+      child: themed,
+    );
   }
+}
+
+/// Accent canvas colors used by the full-screen player. Widgets can read the
+/// exact background/foreground while the M3E roles below are remapped for
+/// contrast on top of the artwork primary color.
+class PlaybackAccentColors extends InheritedWidget {
+  const PlaybackAccentColors({
+    super.key,
+    required this.background,
+    required this.foreground,
+    required super.child,
+  });
+
+  final Color? background;
+  final Color? foreground;
+
+  static PlaybackAccentColors? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<PlaybackAccentColors>();
+  }
+
+  @override
+  bool updateShouldNotify(PlaybackAccentColors oldWidget) {
+    return background != oldWidget.background ||
+        foreground != oldWidget.foreground;
+  }
+}
+
+/// Remaps the artwork scheme onto an accent canvas: primary becomes the
+/// foreground and surface containers become subtle blends over the artwork
+/// primary background. This keeps existing playback controls readable without
+/// changing their layout.
+M3EColorScheme _accentCanvasScheme(M3EColorScheme base) {
+  final Color bg = base.primary;
+  final Color fg = base.onPrimary;
+  Color blend(double alpha) =>
+      Color.alphaBlend(fg.withValues(alpha: alpha), bg);
+  return base.copyWith(
+    primary: fg,
+    onPrimary: bg,
+    primaryContainer: blend(0.16),
+    onPrimaryContainer: fg,
+    secondary: fg,
+    onSecondary: bg,
+    secondaryContainer: blend(0.10),
+    onSecondaryContainer: fg,
+    tertiary: fg,
+    onTertiary: bg,
+    tertiaryContainer: blend(0.20),
+    onTertiaryContainer: fg,
+    surface: bg,
+    onSurface: fg,
+    onSurfaceVariant: blend(0.76),
+    surfaceContainerLowest: bg,
+    surfaceContainerLow: bg,
+    surfaceContainer: blend(0.04),
+    surfaceContainerHigh: blend(0.08),
+    surfaceContainerHighest: blend(0.12),
+    surfaceDim: bg,
+    surfaceBright: blend(0.12),
+    inverseSurface: fg,
+    onInverseSurface: bg,
+    inversePrimary: bg,
+    outline: blend(0.50),
+    outlineVariant: blend(0.24),
+    surfaceTint: fg,
+    emphasis: fg,
+    onEmphasis: bg,
+    surfaceStrong: blend(0.12),
+    onSurfaceStrong: fg,
+    outlineStrong: blend(0.60),
+  );
+}
+
+M3EColorScheme _playbackCoverScheme(
+  PlaybackCover cover, {
+  required Brightness brightness,
+  required AppColorPaletteStyle paletteStyle,
+  required AppThemeIntensity intensity,
+}) {
+  return MaterialYouColorScheme.fromSeed(
+    cover.coverColor,
+    brightness: brightness,
+    variant:
+        paletteStyle.variant ??
+        MaterialYouColorScheme.artworkVariantForSeed(cover.coverColor),
+    contrastLevel: intensity.contrastLevel,
+    chromaMultiplier: intensity.chromaMultiplier,
+  );
 }
 
 /// 播放页"反其道"带色背景:有封面时用 secondaryContainer(柔和明显的封面色相),
 /// 无封面回退 surface。供外层容器读取。
-Color playbackPanelBackground(M3EThemeData theme, PlaybackCover? coverInfo) {
+Color playbackPanelBackground(
+  BuildContext context,
+  M3EThemeData theme,
+  PlaybackCover? coverInfo,
+) {
+  final accent = PlaybackAccentColors.maybeOf(context);
+  final accentBackground = accent?.background;
+  if (accentBackground != null) return accentBackground;
   return coverInfo == null
       ? theme.colorScheme.surface
       : theme.colorScheme.secondaryContainer;

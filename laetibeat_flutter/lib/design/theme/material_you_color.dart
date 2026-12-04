@@ -69,12 +69,14 @@ abstract final class MaterialYouColorScheme {
     Brightness brightness = Brightness.light,
     AppColorVariant variant = AppColorVariant.tonalSpot,
     double contrastLevel = 0.0,
+    double chromaMultiplier = 1.0,
   }) {
     final scheme = _schemeFromSeed(
       seed: seed,
       brightness: brightness,
       variant: variant,
       contrastLevel: contrastLevel,
+      chromaMultiplier: chromaMultiplier,
     );
     return _toExpressive(scheme);
   }
@@ -88,12 +90,14 @@ abstract final class MaterialYouColorScheme {
     Brightness brightness = Brightness.light,
     AppColorVariant variant = AppColorVariant.tonalSpot,
     double contrastLevel = 0.0,
+    double chromaMultiplier = 1.0,
   }) {
     return fromSeed(
       Color(palette.primary.keyColor.toInt()),
       brightness: brightness,
       variant: variant,
       contrastLevel: contrastLevel,
+      chromaMultiplier: chromaMultiplier,
     );
   }
 
@@ -152,13 +156,26 @@ abstract final class MaterialYouColorScheme {
     return M3EColorScheme.fromColorScheme(resolved).harmonized();
   }
 
+  /// Automatic scheme style for an artwork-derived seed.
+  ///
+  /// Neutral artwork stays monochrome; saturated artwork gets Vibrant;
+  /// the middle ground uses TonalSpot.
+  static AppColorVariant artworkVariantForSeed(Color seed) {
+    final hct = mcu.Hct.fromInt(seed.toARGB32());
+    if (hct.chroma <= 8.0) return AppColorVariant.monochrome;
+    if (hct.chroma > 18.0) return AppColorVariant.vibrant;
+    return AppColorVariant.tonalSpot;
+  }
+
   static mcu.DynamicScheme _schemeFromSeed({
     required Color seed,
     required Brightness brightness,
     required AppColorVariant variant,
     required double contrastLevel,
+    required double chromaMultiplier,
   }) {
-    final source = mcu.Hct.fromInt(seed.toARGB32());
+    final rawSource = mcu.Hct.fromInt(seed.toARGB32());
+    final source = _applyChromaMultiplier(rawSource, chromaMultiplier);
     final isDark = brightness == Brightness.dark;
     final level = contrastLevel.clamp(-1.0, 1.0);
 
@@ -209,6 +226,16 @@ abstract final class MaterialYouColorScheme {
         contrastLevel: level,
       ),
     };
+  }
+
+  /// Applies the theme-intensity chroma multiplier while preserving hue/tone.
+  static mcu.Hct _applyChromaMultiplier(mcu.Hct source, double multiplier) {
+    if (multiplier == 1.0 || source.chroma <= 0.0) return source;
+    return mcu.Hct.from(
+      source.hue,
+      (source.chroma * multiplier).clamp(0.0, 150.0),
+      source.tone,
+    );
   }
 
   /// Resolves every Material role from [scheme] into a Material [ColorScheme],

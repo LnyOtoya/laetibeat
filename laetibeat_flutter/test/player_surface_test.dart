@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,8 @@ import 'package:laetibeat/pages/mobile/player/mini_player.dart';
 import 'package:laetibeat/pages/mobile/player/player_surface.dart';
 import 'package:laetibeat/pages/mobile/routes.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
+import 'package:laetibeat/widgets/player/cover_provider.dart';
+import 'package:laetibeat/widgets/player/playback_panel.dart';
 import 'package:laetibeat/widgets/player/player_provider.dart';
 import 'package:laetibeat/widgets/player/queue_panel.dart';
 import 'package:laetibeat/widgets/settings/persistence.dart';
@@ -86,6 +89,9 @@ void main() {
           playerProvider.overrideWith(_FakePlayerNotifier.new),
           appModeProvider.overrideWith(_FakeAppModeNotifier.new),
           sharedPreferencesProvider.overrideWithValue(prefs),
+          playbackCoverProvider.overrideWith(
+            (ref) async => PlaybackCover(Uint8List(0), const Color(0xFFE91E63)),
+          ),
         ],
         child: M3EMaterialApp(
           data: AppTheme.light(),
@@ -156,6 +162,12 @@ void main() {
           .opacity,
       1,
     );
+
+    final M3EColorScheme accentScheme = M3ETheme.of(
+      tester.element(find.byType(PlaybackPanel)),
+    ).colorScheme;
+    expect(accentScheme.surface, accentScheme.onPrimary);
+    expect(accentScheme.onSurface, accentScheme.primary);
 
     final navClipFinder = find.byKey(
       const ValueKey<String>('mobile_shell_nav_cover_clip'),

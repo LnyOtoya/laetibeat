@@ -43,14 +43,17 @@ class PlayerRightPaneState extends ConsumerState<PlayerRightPane> {
             child: Builder(
               builder: (context) {
                 final innerTheme = M3ETheme.of(context);
-                final coverInfo =
-                    ref.watch(playbackCoverProvider).value;
+                final coverInfo = ref.watch(playbackCoverProvider).value;
                 return AnimatedContainer(
                   duration: kSectionAnimDuration,
                   curve: kSectionAnimCurve,
                   decoration: BoxDecoration(
                     // 反其道:播放中带封面时,底色用 secondaryContainer 带封面色相
-                    color: playbackPanelBackground(innerTheme, coverInfo),
+                    color: playbackPanelBackground(
+                      context,
+                      innerTheme,
+                      coverInfo,
+                    ),
                     borderRadius: M3EDimensions.borderRadiusMedium,
                   ),
                   child: Padding(
@@ -76,7 +79,8 @@ class PlayerRightPaneState extends ConsumerState<PlayerRightPane> {
                             switchOutCurve: kSectionAnimCurve,
                             child: KeyedSubtree(
                               key: ValueKey(_detail != null),
-                              child: _detail ??
+                              child:
+                                  _detail ??
                                   PlaybackPanel(
                                     onOpenFullscreen: () {
                                       Navigator.of(context).push(

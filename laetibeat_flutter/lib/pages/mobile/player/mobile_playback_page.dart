@@ -17,12 +17,13 @@ class MobilePlaybackPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PlaybackCoverScope(
+      accentCanvas: true,
       child: Builder(
         builder: (inner) {
           final theme = M3ETheme.of(inner);
           final coverInfo = ref.watch(playbackCoverProvider).value;
           return Scaffold(
-            backgroundColor: playbackPanelBackground(theme, coverInfo),
+            backgroundColor: playbackPanelBackground(inner, theme, coverInfo),
             body: SafeArea(
               child: PlaybackPanel(
                 fullscreen: true,

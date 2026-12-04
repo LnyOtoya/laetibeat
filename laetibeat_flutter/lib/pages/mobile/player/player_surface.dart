@@ -221,11 +221,16 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
     final PlaybackCover? coverInfo = ref.watch(playbackCoverProvider).value;
 
     return PlaybackCoverScope(
+      accentCanvas: true,
       child: AnimatedBuilder(
         animation: controller,
         builder: (BuildContext context, Widget? child) {
           final M3EThemeData theme = M3ETheme.of(context);
-          final Color surfaceColor = playbackPanelBackground(theme, coverInfo);
+          final Color surfaceColor = playbackPanelBackground(
+            context,
+            theme,
+            coverInfo,
+          );
           final double progress = controller.progress;
           return LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
