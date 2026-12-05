@@ -1,7 +1,7 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-12-04
-> 当前阶段：`main` 稳定线，版本 `1.4.1`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
+> 最后更新：2026-12-06
+> 当前阶段：`main` 稳定线，版本 `1.5.0`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
