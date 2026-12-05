@@ -958,6 +958,7 @@
 - [x] AMOLED 纯黑 surface 映射与外观设置开关；全局封面色 scheme 使用同一缓存
 - [x] 一级页 AppBar 与导航栏统一 `surfaceContainerLow`，去掉 expressive remap 的纯白顶栏
 - [x] 一级 AppBar 与导航栏统一 `surfaceContainerHigh`
+- [x] 网易云媒体库入口：账号卡下移、我喜欢的音乐/已下载 2:1 快捷行、歌单/专辑分组、下载占位保留、移除底部设置
 - [x] 无导航栏页面 MiniPlayer 四角统一大圆角
 - [x] 展开播放器 sheet 外层背景前 70% 渐显为不透明
 - [x] `MaterialYouThemeHost`：Android 使用系统 CorePalette 全部 palettes；桌面回退 accent color / 品牌 seed；resume 时刷新

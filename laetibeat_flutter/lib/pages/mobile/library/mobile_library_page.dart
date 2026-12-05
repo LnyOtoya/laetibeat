@@ -85,52 +85,43 @@ class MobileLibraryPage extends ConsumerWidget {
       ),
     ];
 
-    final onlineSegments = <_LibrarySegment>[
-      _LibrarySegment(
-        icon: M3EIcons.favorite,
-        title: '我喜欢的音乐',
-        routeName: MobileRoutes.librarySongs,
-        page: const OnlineLikedSongsPage(),
-      ),
-      _LibrarySegment(
-        icon: M3EIcons.queue_music,
-        title: '创建的歌单',
-        routeName: MobileRoutes.libraryPlaylists,
-        page: const OnlinePlaylistCollectionPage(
-          title: '创建的歌单',
-          kind: 'created',
-        ),
-      ),
-      _LibrarySegment(
-        icon: M3EIcons.playlist_add,
-        title: '收藏的歌单',
-        routeName: MobileRoutes.libraryPlaylists,
-        page: const OnlinePlaylistCollectionPage(
-          title: '收藏的歌单',
-          kind: 'collected',
-        ),
-      ),
-      _LibrarySegment(
-        icon: M3EIcons.album,
-        title: '收藏的专辑',
-        routeName: MobileRoutes.libraryAlbums,
-        page: const OnlineAlbumCollectionPage(),
-      ),
-      _LibrarySegment(
-        icon: M3EIcons.download,
+    const onlineLiked = _LibrarySegment(
+      icon: M3EIcons.favorite,
+      title: '我喜欢的音乐',
+      routeName: MobileRoutes.librarySongs,
+      page: OnlineLikedSongsPage(),
+    );
+    const onlineDownloads = _LibrarySegment(
+      icon: M3EIcons.download,
+      title: '已下载',
+      routeName: MobileRoutes.libraryDownloads,
+      page: _LibraryPlaceholderPage(
         title: '已下载',
-        routeName: MobileRoutes.libraryDownloads,
-        page: const _LibraryPlaceholderPage(
-          title: '已下载',
-          message: '下载管理将在这里显示',
-          icon: M3EIcons.download,
-          showLayout: false,
-        ),
+        message: '下载管理将在这里显示',
+        icon: M3EIcons.download,
+        showLayout: false,
       ),
-    ];
-    final segments = appMode == AppMode.netease
-        ? onlineSegments
-        : localSegments;
+    );
+    const onlinePlaylistCreated = _LibrarySegment(
+      icon: M3EIcons.queue_music,
+      title: '创建的歌单',
+      routeName: MobileRoutes.libraryPlaylists,
+      page: OnlinePlaylistCollectionPage(title: '创建的歌单', kind: 'created'),
+    );
+    const onlinePlaylistCollected = _LibrarySegment(
+      icon: M3EIcons.playlist_add,
+      title: '收藏的歌单',
+      routeName: MobileRoutes.libraryPlaylists,
+      page: OnlinePlaylistCollectionPage(title: '收藏的歌单', kind: 'collected'),
+    );
+    const onlineAlbums = _LibrarySegment(
+      icon: M3EIcons.album,
+      title: '收藏的专辑',
+      routeName: MobileRoutes.libraryAlbums,
+      page: OnlineAlbumCollectionPage(),
+    );
+
+    final segments = localSegments;
     final sectionTitle = appMode == AppMode.netease ? '我的音乐' : '本地音乐';
     final sectionKey = appMode == AppMode.netease
         ? const ValueKey<String>('library_group_my_music')
@@ -142,13 +133,18 @@ class MobileLibraryPage extends ConsumerWidget {
       pushMobileRootPage(context, page, name: segment.routeName);
     }
 
-    Widget buildSection(String title, Key key, List<_LibrarySegment> segments) {
+    Widget buildSection(
+      String title,
+      Key key,
+      List<_LibrarySegment> segments, {
+      AppTextRole titleRole = AppTextRole.titleMedium,
+    }) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           AppSectionHeader(
             title: title,
-            titleRole: AppTextRole.titleMedium,
+            titleRole: titleRole,
             padding: const EdgeInsets.only(
               top: AppSpacing.sm,
               bottom: AppSpacing.xs,
@@ -174,17 +170,163 @@ class MobileLibraryPage extends ConsumerWidget {
       body: ListView(
         controller: ref.watch(mobileLibraryScrollControllerProvider),
         padding: EdgeInsets.only(
-          top: AppSpacing.sm,
+          top: appMode == AppMode.netease ? AppSpacing.xl : AppSpacing.sm,
           bottom: AppSpacing.lg + bottomInset,
         ),
         children: <Widget>[
           if (appMode == AppMode.netease) ...<Widget>[
             const _OnlineUserProfileCard(),
+            const SizedBox(height: AppSpacing.xl),
+            _OnlineLibraryQuickRow(
+              onLiked: () => openSegment(onlineLiked),
+              onDownloads: () => openSegment(onlineDownloads),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            buildSection(
+              '歌单',
+              const ValueKey<String>('library_group_playlists'),
+              const <_LibrarySegment>[
+                onlinePlaylistCreated,
+                onlinePlaylistCollected,
+              ],
+              titleRole: AppTextRole.titleLarge,
+            ),
             const SizedBox(height: AppSpacing.lg),
+            buildSection(
+              '专辑',
+              const ValueKey<String>('library_group_albums'),
+              const <_LibrarySegment>[onlineAlbums],
+              titleRole: AppTextRole.titleLarge,
+            ),
+          ] else ...<Widget>[
+            buildSection(sectionTitle, sectionKey, segments),
+            const SizedBox(height: AppSpacing.lg),
+            const _LibrarySettingsEntry(),
           ],
-          buildSection(sectionTitle, sectionKey, segments),
-          const SizedBox(height: AppSpacing.lg),
-          const _LibrarySettingsEntry(),
+        ],
+      ),
+    );
+  }
+}
+
+/// 网易云媒体库顶部的两个快捷入口：我喜欢的音乐 + 已下载占位。
+class _OnlineLibraryQuickRow extends StatelessWidget {
+  const _OnlineLibraryQuickRow({
+    required this.onLiked,
+    required this.onDownloads,
+  });
+
+  final VoidCallback onLiked;
+  final VoidCallback onDownloads;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = M3ETheme.of(context).colorScheme;
+    return SizedBox(
+      height: 104,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            flex: 2,
+            child: _OnlineQuickEntry(
+              icon: M3EIcons.favorite,
+              title: '我喜欢的音乐',
+              subtitle: '你收藏的歌曲',
+              background: scheme.primaryContainer,
+              foreground: scheme.onPrimaryContainer,
+              iconBackground: scheme.primary,
+              iconForeground: scheme.onPrimary,
+              onTap: onLiked,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            flex: 1,
+            child: _OnlineQuickEntry(
+              icon: M3EIcons.download,
+              title: '已下载',
+              subtitle: '入口占位',
+              background: scheme.surfaceContainerHigh,
+              foreground: scheme.onSurface,
+              iconBackground: scheme.surfaceContainerHighest,
+              iconForeground: scheme.onSurfaceVariant,
+              onTap: onDownloads,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OnlineQuickEntry extends StatelessWidget {
+  const _OnlineQuickEntry({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.background,
+    required this.foreground,
+    required this.iconBackground,
+    required this.iconForeground,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color background;
+  final Color foreground;
+  final Color iconBackground;
+  final Color iconForeground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: background,
+      expanded: true,
+      borderRadius: BorderRadius.circular(AppRadii.xl),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      onPressed: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          M3EShapeContainer.cookie12Sided(
+            width: 36,
+            height: 36,
+            child: ColoredBox(
+              color: iconBackground,
+              child: Icon(icon, size: 20, color: iconForeground),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.titleSmall.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.bodySmall.copyWith(
+                  color: foreground.withValues(alpha: 0.78),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
