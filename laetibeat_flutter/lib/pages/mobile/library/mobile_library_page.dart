@@ -13,6 +13,7 @@ import '../routes.dart';
 import 'library_source_filter.dart';
 import 'mobile_library_subpages.dart';
 import 'online/online_detail_pages.dart';
+import 'online/online_follows_page.dart';
 import 'online/online_widgets.dart';
 
 Future<void> _refreshOnlineLibrary(WidgetRef ref) async {
@@ -585,11 +586,10 @@ class _OnlineUserProfileContent extends StatelessWidget {
               if (index == null) return;
               switch (index) {
                 case 0:
-                  _openPlaceholder(
+                  pushMobileRootPage(
                     context,
-                    title: '关注',
-                    message: '${_compactCount(profile.follows)} 位关注用户将在后续接入',
-                    icon: M3EIcons.person,
+                    const OnlineFollowsPage(),
+                    name: MobileRoutes.libraryArtists,
                   );
                 case 1:
                   _openPlaceholder(

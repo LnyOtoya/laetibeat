@@ -130,6 +130,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/user/profile", get(user_profile))
         .route("/api/v1/user/liked/songs", get(liked_song_ids))
         .route("/api/v1/user/like", post(set_song_liked))
+        .route("/api/v1/artist/sublist", get(artist_sublist))
+        .route("/api/v1/artist/follow", post(set_artist_follow))
+        .route("/api/v1/user/follows", get(user_follows))
+        .route("/api/v1/user/follow", post(set_user_follow))
         .route("/api/v1/user/recent/songs", get(recent_songs))
         .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
@@ -269,6 +273,7 @@ fn should_cache_request(method: &Method, path: &str) -> bool {
         && !path.starts_with("/api/v1/user/")
         && path != "/api/v1/playlist/user"
         && path != "/api/v1/playlist/status"
+        && path != "/api/v1/artist/sublist"
         && path != "/api/v1/album/sublist"
         && path != "/api/v1/album/status"
         && !path.starts_with("/api/v1/login/")
@@ -1088,6 +1093,19 @@ struct SongLikeParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct FollowListParams {
+    uid: Option<String>,
+    limit: Option<i64>,
+    offset: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FollowMutationParams {
+    id: String,
+    followed: bool,
+}
+
+#[derive(Debug, Deserialize)]
 struct CollectionParams {
     id: String,
     collected: bool,
@@ -1104,6 +1122,142 @@ struct PlaylistTracksParams {
 struct CreatePlaylistParams {
     name: String,
     track_ids: Option<String>,
+}
+
+async fn artist_sublist(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowListParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let response = client
+        .artist_sublist(
+            &NcmQuery::new()
+                .param("limit", &limit.to_string())
+                .param("offset", &offset.to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取收藏歌手失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let artists = array_at(&response.body, "/data")
+        .into_iter()
+        .map(|item| map_ne_artist(&item))
+        .collect::<Vec<_>>();
+    let total = first_i64(&response.body, &["count"]).unwrap_or(artists.len() as i64);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "artists": artists,
+            "total": total,
+            "has_more": offset + limit < total,
+        }
+    })))
+}
+
+async fn set_artist_follow(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowMutationParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌手 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .artist_sub(
+            &NcmQuery::new()
+                .param("id", id)
+                .param("t", if params.followed { "1" } else { "0" }),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受歌手关注操作")
+    {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "id": id, "followed": params.followed }
+    })))
+}
+
+async fn user_follows(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowListParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    let logged_in_uid = require_login(&client).await?;
+    let uid = params
+        .uid
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| logged_in_uid.to_string());
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let response = client
+        .user_follows(
+            &NcmQuery::new()
+                .param("uid", &uid)
+                .param("limit", &limit.to_string())
+                .param("offset", &offset.to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取关注用户失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let users = array_at(&response.body, "/follow")
+        .into_iter()
+        .map(|item| map_ne_user(&item))
+        .collect::<Vec<_>>();
+    let has_more = response
+        .body
+        .get("more")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "users": users, "has_more": has_more }
+    })))
+}
+
+async fn set_user_follow(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowMutationParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "用户 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .follow(
+            &NcmQuery::new()
+                .param("id", id)
+                .param("t", if params.followed { "1" } else { "0" }),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受用户关注操作")
+    {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "id": id, "followed": params.followed }
+    })))
 }
 
 async fn liked_song_ids(State(state): State<SharedState>) -> ApiResult {
@@ -2309,6 +2463,44 @@ fn map_recent_songs(body: &Value) -> Vec<Value> {
         map_ne_song(song)
     })
     .collect()
+}
+
+fn map_ne_artist(item: &Value) -> Value {
+    let aliases = item
+        .get("alias")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    json!({
+        "id": first_string(item, &["id"]),
+        "name": first_string(item, &["name"]),
+        "cover": normalize_https(&first_string(item, &["picUrl", "img1v1Url", "cover"])),
+        "alias": aliases,
+        "album_count": first_i64(item, &["albumSize", "album_count"]).unwrap_or(0),
+        "track_count": first_i64(item, &["musicSize", "track_count"]).unwrap_or(0),
+        "source": "netease",
+    })
+}
+
+fn map_ne_user(item: &Value) -> Value {
+    json!({
+        "id": first_string(item, &["userId", "id"]),
+        "nickname": first_string(item, &["nickname", "name"]),
+        "avatar_url": normalize_https(&first_string(item, &["avatarUrl", "avatar_url"])),
+        "signature": first_string(item, &["signature"]),
+        "follows": first_i64(item, &["follows"]).unwrap_or(0),
+        "followeds": first_i64(item, &["followeds"]).unwrap_or(0),
+        "user_type": first_i64(item, &["userType", "user_type"]).unwrap_or(0),
+        "playlist_count": first_i64(item, &["playlistCount", "playlist_count"]).unwrap_or(0),
+        "source": "netease",
+    })
 }
 
 fn map_ne_playlist(item: &Value) -> Value {

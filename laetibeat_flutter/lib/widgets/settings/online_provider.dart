@@ -124,6 +124,92 @@ class OnlineUserProfile {
   }
 }
 
+class OnlineArtist {
+  const OnlineArtist({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    required this.aliases,
+    required this.albumCount,
+    required this.trackCount,
+  });
+
+  final String id;
+  final String name;
+  final String? coverUrl;
+  final List<String> aliases;
+  final int albumCount;
+  final int trackCount;
+
+  factory OnlineArtist.fromJson(Map<String, dynamic> json) {
+    final aliases = json['alias'];
+    return OnlineArtist(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      coverUrl: json['cover'] as String?,
+      aliases: aliases is List
+          ? aliases.map((value) => value.toString()).toList(growable: false)
+          : const <String>[],
+      albumCount: _asInt(json['album_count']),
+      trackCount: _asInt(json['track_count']),
+    );
+  }
+}
+
+class OnlineFollowUser {
+  const OnlineFollowUser({
+    required this.id,
+    required this.nickname,
+    required this.avatarUrl,
+    required this.signature,
+    required this.follows,
+    required this.followeds,
+    required this.userType,
+    required this.playlistCount,
+  });
+
+  final String id;
+  final String nickname;
+  final String? avatarUrl;
+  final String signature;
+  final int follows;
+  final int followeds;
+  final int userType;
+  final int playlistCount;
+
+  factory OnlineFollowUser.fromJson(Map<String, dynamic> json) {
+    return OnlineFollowUser(
+      id: json['id']?.toString() ?? '',
+      nickname: json['nickname'] as String? ?? '',
+      avatarUrl: json['avatar_url'] as String?,
+      signature: json['signature'] as String? ?? '',
+      follows: _asInt(json['follows']),
+      followeds: _asInt(json['followeds']),
+      userType: _asInt(json['user_type']),
+      playlistCount: _asInt(json['playlist_count']),
+    );
+  }
+}
+
+class OnlineArtistPage {
+  const OnlineArtistPage({
+    required this.artists,
+    required this.hasMore,
+    required this.total,
+  });
+
+  final List<OnlineArtist> artists;
+  final bool hasMore;
+  final int total;
+}
+
+class OnlineFollowUserPage {
+  const OnlineFollowUserPage({required this.users, required this.hasMore});
+
+  final List<OnlineFollowUser> users;
+  final bool hasMore;
+}
+
 class OnlineAlbumMeta {
   const OnlineAlbumMeta({
     required this.id,
@@ -230,6 +316,63 @@ Future<Map<String, dynamic>> _onlineGetData(
 ///
 /// This intentionally stays on the existing host API instead of adding another
 /// FRB surface for a single mutation.
+Future<void> _onlinePostFollowMutation(
+  WidgetRef ref,
+  String path,
+  Map<String, String> query,
+) async {
+  final baseUrl = ref.read(onlineBaseUrlProvider);
+  if (baseUrl.isEmpty) {
+    throw StateError('当前模式 sidecar 未启动');
+  }
+  final token = await ref.read(onlineTokenProvider.future);
+  if (token == null || token.isEmpty) {
+    throw StateError('请先登录网易云账号');
+  }
+  final client = HttpClient();
+  try {
+    final request = await client.postUrl(
+      Uri.parse('$baseUrl$path').replace(queryParameters: query),
+    );
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close();
+    final body = await response.transform(utf8.decoder).join();
+    if (response.statusCode != HttpStatus.ok) {
+      throw StateError('HTTP ${response.statusCode}');
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is! Map || decoded['code'] != 200) {
+      throw StateError(decoded is Map ? '${decoded['msg']}' : '关注操作失败');
+    }
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<void> onlineSetArtistFollow(
+  WidgetRef ref, {
+  required String artistId,
+  required bool followed,
+}) async {
+  await _onlinePostFollowMutation(ref, '/api/v1/artist/follow', {
+    'id': artistId,
+    'followed': followed.toString(),
+  });
+  ref.invalidate(onlineFollowedArtistsPageProvider);
+}
+
+Future<void> onlineSetUserFollow(
+  WidgetRef ref, {
+  required String userId,
+  required bool followed,
+}) async {
+  await _onlinePostFollowMutation(ref, '/api/v1/user/follow', {
+    'id': userId,
+    'followed': followed.toString(),
+  });
+  ref.invalidate(onlineFollowedUsersPageProvider);
+}
+
 Future<void> onlineSetNeteasePlaylistTrack(
   WidgetRef ref, {
   required String playlistId,
@@ -350,6 +493,56 @@ final onlineCollectedPlaylistsPageProvider =
         'limit': '${key.limit}',
       });
       return _playlistsFromData(data);
+    });
+
+final onlineFollowedArtistsPageProvider =
+    FutureProvider.family<OnlineArtistPage, OnlinePageKey>((ref, key) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/sublist', {
+        'limit': '${key.limit}',
+        'offset': '${(key.page - 1) * key.limit}',
+      });
+      final artists = data['artists'];
+      return OnlineArtistPage(
+        artists: artists is List
+            ? artists
+                  .whereType<Map>()
+                  .map(
+                    (value) =>
+                        OnlineArtist.fromJson(Map<String, dynamic>.from(value)),
+                  )
+                  .toList(growable: false)
+            : const <OnlineArtist>[],
+        hasMore: data['has_more'] as bool? ?? false,
+        total: _asInt(data['total']),
+      );
+    });
+
+typedef OnlineUserFollowKey = ({String uid, int page, int limit});
+
+final onlineFollowedUsersPageProvider =
+    FutureProvider.family<OnlineFollowUserPage, OnlineUserFollowKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/follows', {
+        'uid': key.uid,
+        'limit': '${key.limit}',
+        'offset': '${(key.page - 1) * key.limit}',
+      });
+      final users = data['users'];
+      return OnlineFollowUserPage(
+        users: users is List
+            ? users
+                  .whereType<Map>()
+                  .map(
+                    (value) => OnlineFollowUser.fromJson(
+                      Map<String, dynamic>.from(value),
+                    ),
+                  )
+                  .toList(growable: false)
+            : const <OnlineFollowUser>[],
+        hasMore: data['has_more'] as bool? ?? false,
+      );
     });
 
 final onlineLikedPlaylistProvider =
