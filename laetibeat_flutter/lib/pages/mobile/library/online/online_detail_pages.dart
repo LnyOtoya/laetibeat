@@ -2135,26 +2135,28 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                     onTap: widget.onCreatorTap,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xxs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(AppRadii.full),
-                  ),
-                  child: Text(
-                    widget.ownedByViewer
-                        ? (isCreated ? '我创建的' : '已收藏')
-                        : (isCreated ? 'TA 创建的' : 'TA 收藏的'),
-                    style: baseTheme.typeScale.labelSmall.copyWith(
-                      color: scheme.onSecondaryContainer,
-                      fontWeight: FontWeight.w600,
+                if (widget.origin != OnlinePlaylistOrigin.unknown) ...<Widget>[
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadii.full),
+                    ),
+                    child: Text(
+                      widget.ownedByViewer
+                          ? (isCreated ? '我创建的' : '已收藏')
+                          : (isCreated ? 'TA 创建的' : 'TA 收藏的'),
+                      style: baseTheme.typeScale.labelSmall.copyWith(
+                        color: scheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: AppSpacing.xxs),

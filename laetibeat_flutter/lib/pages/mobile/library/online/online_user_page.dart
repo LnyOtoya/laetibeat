@@ -253,7 +253,7 @@ class _OnlineUserDetailPageState extends ConsumerState<OnlineUserDetailPage> {
                       nickname: name,
                       avatarUrl: user.avatarUrl,
                     ),
-                    name: MobileRoutes.libraryArtists,
+                    name: MobileRoutes.onlineUserChat,
                   ),
                   icon: const Icon(M3EIcons.chat_bubble_outline),
                   label: const Text('私信'),
@@ -518,32 +518,40 @@ class _OnlineUserChatPageState extends ConsumerState<OnlineUserChatPage> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: '发消息',
-                        filled: true,
-                        fillColor: scheme.surfaceContainerHigh,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadii.full),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(AppRadii.full),
+                      ),
+                      child: TextField(
+                        controller: _controller,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _send(),
+                        decoration: const InputDecoration(
+                          hintText: '发消息',
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.md,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  M3EIconButton(
+                  const SizedBox(width: AppSpacing.sm),
+                  m3e_core.M3EFloatingActionButton(
+                    size: m3e_core.M3EFloatingActionButtonSize.small,
+                    shape: m3e_core.M3EButtonShape.round,
                     onPressed: _sending ? null : _send,
-                    icon: const Icon(M3EIcons.send),
                     tooltip: '发送',
+                    elevation: 0,
+                    containerColor: scheme.primary,
+                    contentColor: scheme.onPrimary,
+                    child: Icon(M3EIcons.send, size: 20),
                   ),
                 ],
               ),
@@ -570,6 +578,18 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isText = message.kind == 'text' || message.kind == 'unknown';
+    if (!isText) {
+      return _ShareMessageBubble(
+        message: message,
+        mine: mine,
+        scheme: scheme,
+        theme: theme,
+      );
+    }
+    final text = message.text.trim().isNotEmpty
+        ? message.text
+        : message.content;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -584,9 +604,154 @@ class _MessageBubble extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.lg),
         ),
         child: Text(
-          message.content,
+          text,
           style: theme.typeScale.bodyMedium.copyWith(
             color: mine ? scheme.onPrimaryContainer : scheme.onSurface,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareMessageBubble extends StatelessWidget {
+  const _ShareMessageBubble({
+    required this.message,
+    required this.mine,
+    required this.scheme,
+    required this.theme,
+  });
+
+  final OnlinePrivateMessage message;
+  final bool mine;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+
+  bool get _canOpen =>
+      message.targetId.isNotEmpty &&
+      (message.kind == 'playlist' || message.kind == 'album');
+
+  void _open(BuildContext context) {
+    if (!_canOpen) return;
+    if (message.kind == 'playlist') {
+      pushMobileRootPage(
+        context,
+        OnlinePlaylistDetailPage(
+          playlist: rust_online.UiOnlinePlaylist(
+            source: 'netease',
+            id: message.targetId,
+            name: message.shareName,
+            coverUrl: message.shareCoverUrl,
+            trackCount: 0,
+            playCount: BigInt.zero,
+            creator: message.shareSubtitle,
+          ),
+          origin: OnlinePlaylistOrigin.unknown,
+          ownedByViewer: false,
+        ),
+        name: MobileRoutes.libraryPlaylists,
+      );
+      return;
+    }
+    if (message.kind == 'album') {
+      pushMobileRootPage(
+        context,
+        OnlineAlbumDetailPage(
+          album: rust_online.UiOnlineAlbum(
+            source: 'netease',
+            id: message.targetId,
+            name: message.shareName,
+            coverUrl: message.shareCoverUrl,
+            trackCount: 0,
+            artist: message.shareSubtitle,
+          ),
+        ),
+        name: MobileRoutes.libraryAlbums,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = message.shareName.trim().isNotEmpty
+        ? message.shareName
+        : message.shareTitle;
+    final label = message.shareTitle.trim().isNotEmpty
+        ? message.shareTitle
+        : '分享内容';
+    final card = Container(
+      width: 300,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Row(
+        children: <Widget>[
+          OnlineCover(
+            url: message.shareCoverUrl,
+            size: 64,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typeScale.labelSmall.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typeScale.bodyMedium.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (message.shareSubtitle.trim().isNotEmpty) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    message.shareSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_canOpen) ...<Widget>[
+            const SizedBox(width: AppSpacing.xs),
+            Icon(
+              M3EIcons.chevron_right,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ],
+      ),
+    );
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            onTap: _canOpen ? () => _open(context) : null,
+            child: card,
           ),
         ),
       ),

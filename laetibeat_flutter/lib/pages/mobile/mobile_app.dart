@@ -105,6 +105,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
 
   bool _showMiniPlayer(String? route) {
     if (route == MobileRoutes.playback ||
+        route == MobileRoutes.onlineUserChat ||
         route == MobileRoutes.settings ||
         (route?.startsWith('/settings/') ?? false)) {
       return false;

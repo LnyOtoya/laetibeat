@@ -1328,15 +1328,74 @@ async fn private_message_history(
     let messages = array_at(&response.body, "/msgs")
         .into_iter()
         .map(|item| {
+            let raw_content = first_string(&item, &["msg", "content"]);
+            let payload = serde_json::from_str::<Value>(&raw_content).unwrap_or(Value::Null);
+            let payload_type = first_i64(&payload, &["type"])
+                .or_else(|| first_i64(&item, &["type"]))
+                .unwrap_or(0);
+            let share_title = first_string(&payload, &["title"]);
+            let inner_text = first_string(&payload, &["msg"]);
+            let share_name = first_string(&payload, &["name", "songName", "albumName"]);
+            let target_id = first_string(&payload, &["id", "songId", "albumId"]);
+            let share_cover = payload
+                .get("coverImgUrl")
+                .or_else(|| payload.get("coverUrl"))
+                .or_else(|| payload.get("picUrl"))
+                .or_else(|| payload.pointer("/al/picUrl"))
+                .or_else(|| payload.pointer("/album/picUrl"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let share_subtitle = payload
+                .pointer("/creator/nickname")
+                .or_else(|| payload.pointer("/artist/name"))
+                .or_else(|| payload.pointer("/artists/0/name"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let kind = if payload_type == 4 || share_title.contains("歌单") {
+                "playlist"
+            } else if payload_type == 5 || share_title.contains("专辑") {
+                "album"
+            } else if payload_type == 3
+                || share_title.contains("单曲")
+                || share_title.contains("歌曲")
+            {
+                "song"
+            } else if inner_text.is_empty() && share_name.is_empty() && share_title.is_empty() {
+                if raw_content.trim().is_empty() {
+                    "unknown"
+                } else {
+                    "text"
+                }
+            } else if share_name.is_empty() && share_title.is_empty() {
+                "text"
+            } else {
+                "share"
+            };
+            let text = if kind == "text" {
+                if inner_text.is_empty() {
+                    raw_content.clone()
+                } else {
+                    inner_text
+                }
+            } else {
+                String::new()
+            };
             json!({
                 "id": first_string(&item, &["id", "msgId"]),
                 "from_user_id": first_string(&item, &["fromUser.userId", "fromUserId"]),
                 "from_nickname": first_string(&item, &["fromUser.nickname"]),
                 "from_avatar": normalize_https(&first_string(&item, &["fromUser.avatarUrl"])),
                 "to_user_id": first_string(&item, &["toUser.userId", "toUserId"]),
-                "content": first_string(&item, &["msg", "content"]),
+                "content": raw_content,
+                "kind": kind,
+                "text": text,
+                "share_title": share_title,
+                "share_name": share_name,
+                "share_subtitle": share_subtitle,
+                "share_cover": normalize_https(&share_cover.to_string()),
+                "target_id": target_id,
                 "time": first_i64(&item, &["time"]).unwrap_or(0),
-                "type": first_i64(&item, &["type"]).unwrap_or(0),
+                "type": payload_type,
             })
         })
         .collect::<Vec<_>>();
@@ -2198,6 +2257,44 @@ async fn album_meta(
                 &["img1v1Url", "picUrl", "avatarUrl"],
             )),
         }));
+    }
+    // Album artist entries often only carry id/name. Fill missing avatars
+    // from artist detail so every artist avatar can render in the UI.
+    for artist in &mut artists {
+        let has_avatar = artist
+            .get("avatar")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty());
+        if has_avatar {
+            continue;
+        }
+        let artist_id = artist
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        if artist_id.is_empty() {
+            continue;
+        }
+        if let Ok(detail) = client
+            .artist_detail(&NcmQuery::new().param("id", artist_id))
+            .await
+        {
+            if let Some(value) = detail
+                .body
+                .pointer("/data/artist")
+                .or_else(|| detail.body.get("artist"))
+            {
+                let avatar = value
+                    .get("avatar")
+                    .or_else(|| value.get("cover"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if !avatar.trim().is_empty() {
+                    artist["avatar"] = json!(normalize_https(avatar));
+                }
+            }
+        }
     }
     let artist = artists
         .first()

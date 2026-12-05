@@ -6,6 +6,9 @@
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
 ## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
+- [x] 私信页隐藏 MiniPlayer，胶囊输入框与 M3E 圆形发送按钮
+- [x] 私信文本/歌单/专辑分享卡片渲染
+- [x] 收藏专辑多歌手头像补全
 - [x] 网易云用户详情页：普通用户关注/私信、创建/收藏歌单，艺人账号复用歌手详情
 - [x] 网易云专辑多歌手选择与创建者/歌手头像跳转
 - [x] 歌单简介/专辑介绍统一封面取色与容器布局

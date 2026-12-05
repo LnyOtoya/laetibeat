@@ -344,6 +344,13 @@ class OnlinePrivateMessage {
     required this.fromAvatar,
     required this.toUserId,
     required this.content,
+    required this.kind,
+    required this.text,
+    required this.shareTitle,
+    required this.shareName,
+    required this.shareSubtitle,
+    required this.shareCoverUrl,
+    required this.targetId,
     required this.time,
     required this.type,
   });
@@ -354,6 +361,13 @@ class OnlinePrivateMessage {
   final String? fromAvatar;
   final String toUserId;
   final String content;
+  final String kind;
+  final String text;
+  final String shareTitle;
+  final String shareName;
+  final String shareSubtitle;
+  final String? shareCoverUrl;
+  final String targetId;
   final int time;
   final int type;
 
@@ -365,6 +379,13 @@ class OnlinePrivateMessage {
       fromAvatar: json['from_avatar'] as String?,
       toUserId: json['to_user_id']?.toString() ?? '',
       content: json['content'] as String? ?? '',
+      kind: json['kind'] as String? ?? 'text',
+      text: json['text'] as String? ?? '',
+      shareTitle: json['share_title'] as String? ?? '',
+      shareName: json['share_name'] as String? ?? '',
+      shareSubtitle: json['share_subtitle'] as String? ?? '',
+      shareCoverUrl: json['share_cover'] as String?,
+      targetId: json['target_id']?.toString() ?? '',
       time: _asInt(json['time']),
       type: _asInt(json['type']),
     );
