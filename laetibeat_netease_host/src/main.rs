@@ -136,6 +136,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/playlist/status", get(playlist_favorite_status))
         .route("/api/v1/playlist/subscribe", post(set_playlist_favorite))
         .route("/api/v1/playlist/create", post(create_playlist))
+        .route("/api/v1/playlist/tracks", post(set_playlist_tracks))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
         .route("/api/v1/ranking/toplists", get(top_lists))
@@ -1093,6 +1094,13 @@ struct CollectionParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct PlaylistTracksParams {
+    playlist_id: String,
+    track_id: String,
+    add: bool,
+}
+
+#[derive(Debug, Deserialize)]
 struct CreatePlaylistParams {
     name: String,
     track_ids: Option<String>,
@@ -1199,6 +1207,41 @@ async fn set_playlist_favorite(
         "code": 200,
         "msg": "ok",
         "data": { "collected": params.collected }
+    })))
+}
+
+async fn set_playlist_tracks(
+    State(state): State<SharedState>,
+    Query(params): Query<PlaylistTracksParams>,
+) -> ApiResult {
+    let playlist_id = params.playlist_id.trim();
+    let track_id = params.track_id.trim();
+    if playlist_id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
+    }
+    if track_id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌曲 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let op = if params.add { "add" } else { "del" };
+    let response = client
+        .playlist_tracks(
+            &NcmQuery::new()
+                .param("op", op)
+                .param("pid", playlist_id)
+                .param("tracks", track_id),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受歌单歌曲操作")
+    {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "playlist_id": playlist_id, "track_id": track_id, "added": params.add }
     })))
 }
 

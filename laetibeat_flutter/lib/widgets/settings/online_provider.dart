@@ -226,6 +226,50 @@ Future<Map<String, dynamic>> _onlineGetData(
   }
 }
 
+/// Adds/removes one track from a NetEase playlist through the host sidecar.
+///
+/// This intentionally stays on the existing host API instead of adding another
+/// FRB surface for a single mutation.
+Future<void> onlineSetNeteasePlaylistTrack(
+  WidgetRef ref, {
+  required String playlistId,
+  required String trackId,
+  required bool add,
+}) async {
+  final baseUrl = ref.read(onlineBaseUrlProvider);
+  if (baseUrl.isEmpty) {
+    throw StateError('当前模式 sidecar 未启动');
+  }
+  final token = await ref.read(onlineTokenProvider.future);
+  if (token == null || token.isEmpty) {
+    throw StateError('请先登录网易云账号');
+  }
+  final client = HttpClient();
+  try {
+    final request = await client.postUrl(
+      Uri.parse('$baseUrl/api/v1/playlist/tracks').replace(
+        queryParameters: <String, String>{
+          'playlist_id': playlistId,
+          'track_id': trackId,
+          'add': add.toString(),
+        },
+      ),
+    );
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close();
+    final body = await response.transform(utf8.decoder).join();
+    if (response.statusCode != HttpStatus.ok) {
+      throw StateError('HTTP ${response.statusCode}');
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is! Map || decoded['code'] != 200) {
+      throw StateError(decoded is Map ? '${decoded['msg']}' : '歌单操作失败');
+    }
+  } finally {
+    client.close(force: true);
+  }
+}
+
 rust_online.UiOnlinePlaylist _playlistFromJson(Map<String, dynamic> json) {
   return rust_online.UiOnlinePlaylist(
     source: json['source'] as String? ?? 'netease',

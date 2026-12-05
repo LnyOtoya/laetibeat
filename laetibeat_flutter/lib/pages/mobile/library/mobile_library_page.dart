@@ -15,6 +15,22 @@ import 'mobile_library_subpages.dart';
 import 'online/online_detail_pages.dart';
 import 'online/online_widgets.dart';
 
+Future<void> _refreshOnlineLibrary(WidgetRef ref) async {
+  await onlineClearCache(ref);
+  ref.invalidate(onlineUserProfileProvider);
+  ref.invalidate(onlineLikedPlaylistProvider);
+  ref.invalidate(onlineCreatedPlaylistsPageProvider);
+  ref.invalidate(onlineCollectedPlaylistsPageProvider);
+  ref.invalidate(onlineCollectedAlbumsPageProvider);
+  await Future.wait<Object?>(<Future<Object?>>[
+    ref.read(onlineUserProfileProvider.future),
+    ref.read(onlineLikedPlaylistProvider.future),
+    ref.read(onlineCreatedPlaylistsPageProvider((page: 1, limit: 30)).future),
+    ref.read(onlineCollectedPlaylistsPageProvider((page: 1, limit: 30)).future),
+    ref.read(onlineCollectedAlbumsPageProvider((page: 1, limit: 25)).future),
+  ]);
+}
+
 /// 媒体库首页。
 ///
 /// 只做内容入口，不再直接展示歌曲/专辑/艺术家列表。具体内容页保留原有
@@ -159,6 +175,46 @@ class MobileLibraryPage extends ConsumerWidget {
       );
     }
 
+    final libraryList = ListView(
+      controller: ref.watch(mobileLibraryScrollControllerProvider),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(
+        top: appMode == AppMode.netease ? AppSpacing.xl : AppSpacing.sm,
+        bottom: AppSpacing.lg + bottomInset,
+      ),
+      children: <Widget>[
+        if (appMode == AppMode.netease) ...<Widget>[
+          const _OnlineUserProfileCard(),
+          const SizedBox(height: AppSpacing.xl),
+          _OnlineLibraryQuickRow(
+            onLiked: () => openSegment(onlineLiked),
+            onDownloads: () => openSegment(onlineDownloads),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          buildSection(
+            '歌单',
+            const ValueKey<String>('library_group_playlists'),
+            const <_LibrarySegment>[
+              onlinePlaylistCreated,
+              onlinePlaylistCollected,
+            ],
+            titleRole: AppTextRole.titleLarge,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          buildSection(
+            '专辑',
+            const ValueKey<String>('library_group_albums'),
+            const <_LibrarySegment>[onlineAlbums],
+            titleRole: AppTextRole.titleLarge,
+          ),
+        ] else ...<Widget>[
+          buildSection(sectionTitle, sectionKey, segments),
+          const SizedBox(height: AppSpacing.lg),
+          const _LibrarySettingsEntry(),
+        ],
+      ],
+    );
+
     return AppScaffold(
       background: AppSurfaceLevel.base,
       safeArea: false,
@@ -167,44 +223,21 @@ class MobileLibraryPage extends ConsumerWidget {
         backgroundColor: scheme.surfaceContainerHigh,
         actionsBuilder: (bool _) => mobileTabBarActions(context),
       ),
-      body: ListView(
-        controller: ref.watch(mobileLibraryScrollControllerProvider),
-        padding: EdgeInsets.only(
-          top: appMode == AppMode.netease ? AppSpacing.xl : AppSpacing.sm,
-          bottom: AppSpacing.lg + bottomInset,
-        ),
-        children: <Widget>[
-          if (appMode == AppMode.netease) ...<Widget>[
-            const _OnlineUserProfileCard(),
-            const SizedBox(height: AppSpacing.xl),
-            _OnlineLibraryQuickRow(
-              onLiked: () => openSegment(onlineLiked),
-              onDownloads: () => openSegment(onlineDownloads),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            buildSection(
-              '歌单',
-              const ValueKey<String>('library_group_playlists'),
-              const <_LibrarySegment>[
-                onlinePlaylistCreated,
-                onlinePlaylistCollected,
-              ],
-              titleRole: AppTextRole.titleLarge,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            buildSection(
-              '专辑',
-              const ValueKey<String>('library_group_albums'),
-              const <_LibrarySegment>[onlineAlbums],
-              titleRole: AppTextRole.titleLarge,
-            ),
-          ] else ...<Widget>[
-            buildSection(sectionTitle, sectionKey, segments),
-            const SizedBox(height: AppSpacing.lg),
-            const _LibrarySettingsEntry(),
-          ],
-        ],
-      ),
+      body: appMode == AppMode.netease
+          ? m3e_core.M3EPullToRefreshIndicator(
+              onRefresh: () => _refreshOnlineLibrary(ref),
+              onError: (Object error, StackTrace stack) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('刷新失败：$error')));
+              },
+              style: m3e_core.M3EPullToRefreshStyle(
+                containerColor: scheme.surfaceContainerHigh,
+                indicatorColor: scheme.primary,
+              ),
+              child: libraryList,
+            )
+          : libraryList,
     );
   }
 }

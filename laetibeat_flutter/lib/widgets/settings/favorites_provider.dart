@@ -72,18 +72,45 @@ final favoritePlaylistsProvider =
       FavoritePlaylistsNotifier.new,
     );
 
-final onlineNeteaseLikedSongIdsProvider = FutureProvider<Set<String>>((
-  ref,
-) async {
-  final baseUrl = ref.watch(onlineBaseUrlProvider);
-  if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
-  final token = await ref.watch(onlineTokenProvider.future);
-  final ids = await rust_online.onlineNeteaseLikedSongIds(
-    baseUrl: baseUrl,
-    token: token,
-  );
-  return ids.toSet();
-});
+class NeteaseLikedSongIdsNotifier extends AsyncNotifier<Set<String>> {
+  @override
+  Future<Set<String>> build() async {
+    final baseUrl = ref.watch(onlineBaseUrlProvider);
+    if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+    final token = await ref.watch(onlineTokenProvider.future);
+    final ids = await rust_online.onlineNeteaseLikedSongIds(
+      baseUrl: baseUrl,
+      token: token,
+    );
+    return ids.toSet();
+  }
+
+  Future<void> setLiked(String trackId, {required bool liked}) async {
+    final baseUrl = ref.read(onlineBaseUrlProvider);
+    if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+    final token = await ref.read(onlineTokenProvider.future);
+    await rust_online.onlineSetNeteaseSongLiked(
+      baseUrl: baseUrl,
+      token: token,
+      trackId: trackId,
+      liked: liked,
+    );
+    final next = <String>{...?state.value};
+    if (liked) {
+      next.add(trackId);
+    } else {
+      next.remove(trackId);
+    }
+    ref.invalidate(onlinePlaylistTracksPageProvider);
+    ref.invalidate(onlineLikedPlaylistProvider);
+    state = AsyncData(Set<String>.unmodifiable(next));
+  }
+}
+
+final onlineNeteaseLikedSongIdsProvider =
+    AsyncNotifierProvider<NeteaseLikedSongIdsNotifier, Set<String>>(
+      NeteaseLikedSongIdsNotifier.new,
+    );
 
 final onlineNeteasePlaylistFavoriteProvider =
     FutureProvider.family<bool, String>((ref, playlistId) async {
@@ -119,19 +146,19 @@ final subsonicStarredSongIdsProvider =
       return ids.toSet();
     });
 
+Future<void> setNeteaseSongFavorite(
+  WidgetRef ref,
+  String trackId, {
+  required bool liked,
+}) async {
+  await ref
+      .read(onlineNeteaseLikedSongIdsProvider.notifier)
+      .setLiked(trackId, liked: liked);
+}
+
 Future<void> toggleNeteaseSongFavorite(WidgetRef ref, String trackId) async {
-  final idsFuture = ref.read(onlineNeteaseLikedSongIdsProvider.future);
-  final baseUrl = ref.read(onlineBaseUrlProvider);
-  final tokenFuture = ref.read(onlineTokenProvider.future);
-  final ids = await idsFuture;
-  final token = await tokenFuture;
-  await rust_online.onlineSetNeteaseSongLiked(
-    baseUrl: baseUrl,
-    token: token,
-    trackId: trackId,
-    liked: !ids.contains(trackId),
-  );
-  ref.invalidate(onlineNeteaseLikedSongIdsProvider);
+  final ids = await ref.read(onlineNeteaseLikedSongIdsProvider.future);
+  await setNeteaseSongFavorite(ref, trackId, liked: !ids.contains(trackId));
 }
 
 Future<void> toggleSubsonicSongFavorite(
