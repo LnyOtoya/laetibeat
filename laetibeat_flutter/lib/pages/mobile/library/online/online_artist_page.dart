@@ -188,7 +188,7 @@ class _OnlineArtistDetailPageState
             ),
           SliverToBoxAdapter(
             child: SizedBox(
-              height: 24 + AppBottomInsetScope.bottomInsetOf(context),
+              height: 40 + AppBottomInsetScope.bottomInsetOf(context),
             ),
           ),
         ],
@@ -335,7 +335,11 @@ class _OnlineArtistDetailPageState
             borderRadius: BorderRadius.circular(AppRadii.lg),
             onTap: () => pushMobileRootPage(
               context,
-              OnlineArtistWikiPage(artistName: artistName, wiki: wiki),
+              OnlineArtistWikiPage(
+                artistId: _artistId,
+                artistName: artistName,
+                wiki: wiki,
+              ),
               name: MobileRoutes.libraryArtists,
             ),
             child: Container(
@@ -545,17 +549,6 @@ class _ArtistHeader extends StatelessWidget {
                 ),
             ],
           ),
-          if (detail?.briefDesc.trim().isNotEmpty == true) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              detail!.briefDesc,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typeScale.bodySmall.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -1048,7 +1041,7 @@ class _OnlineArtistSongsPageState extends ConsumerState<OnlineArtistSongsPage> {
                         16,
                         0,
                         16,
-                        24 + bottomInset,
+                        40 + bottomInset,
                       ),
                       itemCount: _tracks.length + (_hasMore ? 1 : 0),
                       onTap: (int index) {
@@ -1094,65 +1087,273 @@ class _OnlineArtistSongsPageState extends ConsumerState<OnlineArtistSongsPage> {
   }
 }
 
-class OnlineArtistWikiPage extends StatelessWidget {
+class OnlineArtistWikiPage extends ConsumerWidget {
   const OnlineArtistWikiPage({
     super.key,
+    required this.artistId,
     required this.artistName,
     required this.wiki,
   });
 
+  final String artistId;
   final String artistName;
   final OnlineArtistWiki wiki;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
+    final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
+    final detail = ref.watch(onlineArtistDetailProvider(artistId)).value;
+    final name = detail?.name.trim().isNotEmpty == true
+        ? detail!.name
+        : artistName;
+    final transNames = detail?.transNames ?? const <String>[];
+    final aliases = detail?.aliases ?? const <String>[];
+    final tags = detail?.identifyTags ?? const <String>[];
+    final identities =
+        detail?.secondaryIdentities ?? const <OnlineArtistIdentity>[];
+    final identityText = identities.isNotEmpty
+        ? identities
+              .map((item) => item.name)
+              .where((item) => item.isNotEmpty)
+              .join(' / ')
+        : (detail?.identities.isNotEmpty == true
+              ? detail!.identities.join(' / ')
+              : (detail?.identifyDesc ?? ''));
+    final workText = detail == null
+        ? ''
+        : '${detail.albumCount} 专辑 · ${detail.trackCount} 歌曲 · ${detail.mvCount} MV';
+
+    final infoRows = <(String, String)>[
+      ('艺人名', name),
+      if (transNames.isNotEmpty) ('译名', transNames.join(' / ')),
+      if (aliases.isNotEmpty) ('别名', aliases.join(' / ')),
+      if (identityText.isNotEmpty) ('音乐身份', identityText),
+      if (tags.isNotEmpty) ('入驻标签', tags.join(' / ')),
+      if (workText.isNotEmpty) ('作品', workText),
+    ];
+
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppPageBar.settings(title: '艺人百科'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppLayout.pageGutter,
           AppSpacing.md,
           AppLayout.pageGutter,
-          AppSpacing.xxl,
+          AppSpacing.xxl + bottomInset,
         ),
         children: <Widget>[
-          Text(
-            artistName,
-            style: theme.typeScale.headlineMedium.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
+          _WikiCard(
+            scheme: scheme,
+            child: Row(
+              children: <Widget>[
+                M3EShapeContainer.circle(
+                  width: 88,
+                  height: 88,
+                  child: OnlineCover(
+                    url: detail?.avatarUrl ?? detail?.coverUrl,
+                    size: 88,
+                    borderRadius: BorderRadius.zero,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typeScale.headlineSmall.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (transNames.isNotEmpty ||
+                          aliases.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          [...transNames, ...aliases].join(' / '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typeScale.bodyMedium.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      if (tags.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xs),
+                        Wrap(
+                          spacing: AppSpacing.xxs,
+                          runSpacing: AppSpacing.xxs,
+                          children: tags
+                              .map(
+                                (tag) => _WikiChip(label: tag, scheme: scheme),
+                              )
+                              .toList(growable: false),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          if (infoRows.isNotEmpty)
+            _WikiCard(
+              scheme: scheme,
+              title: '基本信息',
+              child: Column(
+                children: <Widget>[
+                  for (var index = 0; index < infoRows.length; index++) ...[
+                    _InfoRow(
+                      label: infoRows[index].$1,
+                      value: infoRows[index].$2,
+                      scheme: scheme,
+                    ),
+                    if (index < infoRows.length - 1)
+                      Divider(
+                        height: AppSpacing.md,
+                        color: scheme.outlineVariant.withValues(alpha: 0.5),
+                      ),
+                  ],
+                ],
+              ),
+            ),
           if (wiki.briefDesc.trim().isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              wiki.briefDesc.trim(),
-              style: theme.typeScale.bodyMedium.copyWith(
-                color: scheme.onSurfaceVariant,
+            const SizedBox(height: AppSpacing.md),
+            _WikiCard(
+              scheme: scheme,
+              title: '艺人简介',
+              child: Text(
+                wiki.briefDesc.trim(),
+                style: theme.typeScale.bodyMedium.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.55,
+                ),
               ),
             ),
           ],
           for (final section in wiki.sections) ...<Widget>[
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
+            _WikiCard(
+              scheme: scheme,
+              title: section.title,
+              child: Text(
+                section.text,
+                style: theme.typeScale.bodyMedium.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.55,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _WikiCard extends StatelessWidget {
+  const _WikiCard({required this.scheme, required this.child, this.title});
+
+  final M3EColorScheme scheme;
+  final Widget child;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (title != null && title!.trim().isNotEmpty) ...<Widget>[
             Text(
-              section.title,
+              title!,
               style: theme.typeScale.titleMedium.copyWith(
                 color: scheme.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              section.text,
-              style: theme.typeScale.bodyMedium.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
+            const SizedBox(height: AppSpacing.sm),
           ],
+          child,
         ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.label,
+    required this.value,
+    required this.scheme,
+  });
+
+  final String label;
+  final String value;
+  final M3EColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 76,
+          child: Text(
+            label,
+            style: theme.typeScale.bodyMedium.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            value,
+            style: theme.typeScale.bodyMedium.copyWith(color: scheme.onSurface),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WikiChip extends StatelessWidget {
+  const _WikiChip({required this.label, required this.scheme});
+
+  final String label;
+  final M3EColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(AppRadii.full),
+      ),
+      child: Text(
+        label,
+        style: M3ETheme.of(
+          context,
+        ).typeScale.labelSmall.copyWith(color: scheme.onSecondaryContainer),
       ),
     );
   }

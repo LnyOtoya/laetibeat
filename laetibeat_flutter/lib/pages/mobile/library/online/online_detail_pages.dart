@@ -3093,31 +3093,127 @@ class _OnlineAlbumInfoPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
     final metadata = ref.watch(onlineAlbumMetaProvider(album.id));
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AppPageBar.detail(),
+      backgroundColor: scheme.surface,
+      appBar: AppPageBar.settings(title: '专辑介绍'),
       body: metadata.when(
         data: (meta) {
           final artist = meta.artist.trim().isNotEmpty
-              ? meta.artist
+              ? meta.artist.trim()
               : (album.artist ?? '').trim();
-          return _OnlineInfoContent(
-            sectionTitle: '专辑详情',
-            name: meta.name.trim().isNotEmpty ? meta.name : album.name,
-            coverUrl: meta.coverUrl ?? album.coverUrl,
-            details: <String>[
-              if (artist.isNotEmpty) '歌手：$artist',
-              if (meta.publishTime > 0)
-                '发行时间：${_formatReleaseDate(meta.publishTime)}',
-              if (meta.company.trim().isNotEmpty) '发行公司：${meta.company}',
-              if (album.trackCount > 0) '歌曲：${album.trackCount} 首',
-              onlineSourceLabel(album.source),
+          final name = meta.name.trim().isNotEmpty ? meta.name : album.name;
+          final release = meta.publishTime > 0
+              ? _formatReleaseDate(meta.publishTime)
+              : '';
+          final company = meta.company.trim();
+          final description = meta.description.trim();
+          final rows = <(String, String)>[
+            ('专辑名', name),
+            if (artist.isNotEmpty) ('歌手', artist),
+            if (release.isNotEmpty) ('发行时间', release),
+            if (company.isNotEmpty) ('唱片公司', company),
+            if (album.trackCount > 0) ('歌曲数', '${album.trackCount} 首'),
+            ('来源', onlineSourceLabel(album.source)),
+          ];
+          final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              AppLayout.pageGutter,
+              AppSpacing.md,
+              AppLayout.pageGutter,
+              AppSpacing.xxl + bottomInset,
+            ),
+            children: <Widget>[
+              _AlbumInfoCard(
+                scheme: scheme,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    OnlineCover(
+                      url: meta.coverUrl ?? album.coverUrl,
+                      size: 96,
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            name,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typeScale.headlineSmall.copyWith(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (artist.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typeScale.bodyMedium.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _AlbumInfoCard(
+                scheme: scheme,
+                title: '基本信息',
+                child: Column(
+                  children: <Widget>[
+                    for (var index = 0; index < rows.length; index++) ...[
+                      _AlbumInfoRow(
+                        label: rows[index].$1,
+                        value: rows[index].$2,
+                        scheme: scheme,
+                      ),
+                      if (index < rows.length - 1)
+                        Divider(
+                          height: AppSpacing.md,
+                          color: scheme.outlineVariant.withValues(alpha: 0.5),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _AlbumInfoCard(
+                scheme: scheme,
+                title: '专辑介绍',
+                child: SelectableText(
+                  description.isEmpty ? '暂无专辑介绍' : description,
+                  style: theme.typeScale.bodyMedium.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.6,
+                  ),
+                ),
+              ),
             ],
-            description: meta.description.trim(),
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(
+          child: m3e_core.M3EContainedLoadingIndicator(
+            width: 56,
+            height: 56,
+            shapes: <m3e_core.Shapes>[
+              m3e_core.Shapes.softBurst,
+              m3e_core.Shapes.pill,
+              m3e_core.Shapes.c4SidedCookie,
+            ],
+          ),
+        ),
         error: (error, stackTrace) => Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -3125,7 +3221,7 @@ class _OnlineAlbumInfoPage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
-                  '专辑详情加载失败：$error',
+                  '专辑介绍加载失败：$error',
                   textAlign: TextAlign.center,
                   style: theme.typeScale.bodyMedium,
                 ),
@@ -3141,6 +3237,80 @@ class _OnlineAlbumInfoPage extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AlbumInfoCard extends StatelessWidget {
+  const _AlbumInfoCard({required this.scheme, required this.child, this.title});
+
+  final M3EColorScheme scheme;
+  final Widget child;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (title != null && title!.trim().isNotEmpty) ...<Widget>[
+            Text(
+              title!,
+              style: theme.typeScale.titleMedium.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _AlbumInfoRow extends StatelessWidget {
+  const _AlbumInfoRow({
+    required this.label,
+    required this.value,
+    required this.scheme,
+  });
+
+  final String label;
+  final String value;
+  final M3EColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 76,
+          child: Text(
+            label,
+            style: theme.typeScale.bodyMedium.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            value,
+            style: theme.typeScale.bodyMedium.copyWith(color: scheme.onSurface),
+          ),
+        ),
+      ],
     );
   }
 }

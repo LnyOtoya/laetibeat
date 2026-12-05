@@ -210,6 +210,20 @@ class OnlineFollowUserPage {
   final bool hasMore;
 }
 
+class OnlineArtistIdentity {
+  const OnlineArtistIdentity({required this.name, required this.count});
+
+  final String name;
+  final int count;
+
+  factory OnlineArtistIdentity.fromJson(Map<String, dynamic> json) {
+    return OnlineArtistIdentity(
+      name: json['name'] as String? ?? '',
+      count: _asInt(json['count']),
+    );
+  }
+}
+
 class OnlineArtistDetail {
   const OnlineArtistDetail({
     required this.id,
@@ -217,7 +231,11 @@ class OnlineArtistDetail {
     required this.coverUrl,
     required this.avatarUrl,
     required this.aliases,
+    required this.transNames,
     required this.identities,
+    required this.identifyTags,
+    required this.identifyDesc,
+    required this.secondaryIdentities,
     required this.briefDesc,
     required this.albumCount,
     required this.trackCount,
@@ -229,26 +247,44 @@ class OnlineArtistDetail {
   final String? coverUrl;
   final String? avatarUrl;
   final List<String> aliases;
+  final List<String> transNames;
   final List<String> identities;
+  final List<String> identifyTags;
+  final String identifyDesc;
+  final List<OnlineArtistIdentity> secondaryIdentities;
   final String briefDesc;
   final int albumCount;
   final int trackCount;
   final int mvCount;
 
   factory OnlineArtistDetail.fromJson(Map<String, dynamic> json) {
-    final aliases = json['alias'];
-    final identities = json['identities'];
+    List<String> stringList(Object? value) {
+      return value is List
+          ? value.map((item) => item.toString()).toList(growable: false)
+          : const <String>[];
+    }
+
+    final secondary = json['secondary_identities'];
     return OnlineArtistDetail(
       id: json['id']?.toString() ?? '',
       name: json['name'] as String? ?? '',
       coverUrl: json['cover'] as String?,
       avatarUrl: json['avatar'] as String?,
-      aliases: aliases is List
-          ? aliases.map((value) => value.toString()).toList(growable: false)
-          : const <String>[],
-      identities: identities is List
-          ? identities.map((value) => value.toString()).toList(growable: false)
-          : const <String>[],
+      aliases: stringList(json['alias']),
+      transNames: stringList(json['trans_names']),
+      identities: stringList(json['identities']),
+      identifyTags: stringList(json['identify_tag']),
+      identifyDesc: json['identify_desc'] as String? ?? '',
+      secondaryIdentities: secondary is List
+          ? secondary
+                .whereType<Map>()
+                .map(
+                  (value) => OnlineArtistIdentity.fromJson(
+                    Map<String, dynamic>.from(value),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineArtistIdentity>[],
       briefDesc: json['brief_desc'] as String? ?? '',
       albumCount: _asInt(json['album_count']),
       trackCount: _asInt(json['track_count']),
@@ -681,9 +717,12 @@ final onlineArtistDetailProvider =
         'id': id,
       });
       final artist = data['artist'];
-      return OnlineArtistDetail.fromJson(
-        artist is Map ? Map<String, dynamic>.from(artist) : const {},
-      );
+      final merged = artist is Map
+          ? Map<String, dynamic>.from(artist)
+          : <String, dynamic>{};
+      merged['identify_desc'] = data['identify_desc'];
+      merged['secondary_identities'] = data['secondary_identities'];
+      return OnlineArtistDetail.fromJson(merged);
     });
 
 final onlineArtistFollowInfoProvider =

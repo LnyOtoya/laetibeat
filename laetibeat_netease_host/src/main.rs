@@ -1172,12 +1172,32 @@ async fn artist_detail(
         .or_else(|| response.body.get("artist"))
         .map(map_ne_artist)
         .unwrap_or_else(|| json!({}));
+    let identify = response
+        .body
+        .pointer("/data/identify")
+        .or_else(|| response.body.get("identify"));
+    let identify_desc = identify
+        .and_then(|value| value.get("imageDesc"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let secondary_identities = array_at(&response.body, "/data/secondaryExpertIdentiy")
+        .into_iter()
+        .map(|item| {
+            json!({
+                "name": first_string(&item, &["expertIdentiyName", "name"]),
+                "count": first_i64(&item, &["expertIdentiyCount", "count"]).unwrap_or(0),
+            })
+        })
+        .collect::<Vec<_>>();
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
         "data": {
             "artist": artist,
-            "identify": response.body.pointer("/data/identify").or_else(|| response.body.get("identify")),
+            "identify": identify,
+            "identify_desc": identify_desc,
+            "secondary_identities": secondary_identities,
             "video_count": first_i64(
                 &response.body,
                 &["videoCount", "video_count"],
@@ -2748,7 +2768,9 @@ fn map_ne_artist(item: &Value) -> Value {
         "cover": normalize_https(&first_string(item, &["picUrl", "img1v1Url", "cover"])),
         "avatar": normalize_https(&first_string(item, &["avatar", "img1v1Url", "picUrl"])),
         "alias": aliases,
+        "trans_names": item.get("transNames").and_then(Value::as_array).cloned().unwrap_or_default(),
         "identities": item.get("identities").and_then(Value::as_array).cloned().unwrap_or_default(),
+        "identify_tag": item.get("identifyTag").cloned().unwrap_or(Value::Null),
         "brief_desc": first_string(item, &["briefDesc", "brief_desc"]),
         "album_count": first_i64(item, &["albumSize", "album_count"]).unwrap_or(0),
         "track_count": first_i64(item, &["musicSize", "track_count"]).unwrap_or(0),
