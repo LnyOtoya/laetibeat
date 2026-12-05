@@ -17,6 +17,7 @@ import '../../../../widgets/settings/color_palette_settings.dart';
 import '../../../../widgets/settings/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
+import 'online_collection_widgets.dart';
 import 'online_widgets.dart';
 
 class OnlinePlaylistDetailPage extends ConsumerWidget {
@@ -276,93 +277,40 @@ class _OnlinePlaylistCollectionPageState
 
   Widget _buildBody(M3EThemeData theme, M3EColorScheme scheme) {
     if (!_initialized && _loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const OnlineCollectionSkeleton();
     }
     if (!_initialized && _error != null) {
-      return _CollectionError(error: _error!, onRetry: _loadMore);
+      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty && _initialized && _error != null) {
-      return _CollectionError(error: _error!, onRetry: _loadMore);
+      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty) {
-      return Center(child: Text('暂无歌单', style: theme.typeScale.bodyMedium));
+      return const OnlineCollectionEmpty(
+        title: '暂无歌单',
+        message: '创建或收藏歌单后会显示在这里',
+        icon: M3EIcons.queue_music,
+      );
     }
+    final entries = <OnlineCollectionEntry>[
+      for (final item in _items)
+        OnlineCollectionEntry(
+          title: item.name,
+          subtitle: _playlistMeta(item),
+          coverUrl: item.coverUrl,
+          onTap: () => _openPlaylist(context, item),
+        ),
+    ];
     return ListView(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: <Widget>[
-        if (_isGrid) _buildGrid(theme) else _buildList(scheme),
+        if (_isGrid)
+          OnlineCollectionGrid(entries: entries)
+        else
+          OnlineCollectionList(entries: entries),
         _buildFooter(theme, scheme),
       ],
-    );
-  }
-
-  Widget _buildList(M3EColorScheme scheme) {
-    return M3EList(
-      color: scheme.surface,
-      variant: M3ECardVariant.filled,
-      itemCount: _items.length,
-      onTap: (int index) => _openPlaylist(context, _items[index]),
-      itemBuilder: (BuildContext context, int index) {
-        final playlist = _items[index];
-        return M3EListItem(
-          headline: playlist.name,
-          supportingText: _playlistMeta(playlist),
-          leading: OnlineCover(url: playlist.coverUrl),
-          trailing: const Icon(M3EIcons.chevron_right),
-        );
-      },
-    );
-  }
-
-  Widget _buildGrid(M3EThemeData theme) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.72,
-      ),
-      itemCount: _items.length,
-      itemBuilder: (BuildContext context, int index) {
-        final playlist = _items[index];
-        return LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            return InkWell(
-              borderRadius: AppRadii.mdAll,
-              onTap: () => _openPlaylist(context, playlist),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  OnlineCover(
-                    url: playlist.coverUrl,
-                    size: constraints.maxWidth,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    playlist.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typeScale.bodyMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    _playlistMeta(playlist),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typeScale.bodySmall.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
     );
   }
 
@@ -505,90 +453,40 @@ class _OnlineAlbumCollectionPageState
 
   Widget _buildBody(M3EThemeData theme, M3EColorScheme scheme) {
     if (!_initialized && _loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const OnlineCollectionSkeleton();
     }
     if (!_initialized && _error != null) {
-      return _CollectionError(error: _error!, onRetry: _loadMore);
+      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty && _initialized && _error != null) {
-      return _CollectionError(error: _error!, onRetry: _loadMore);
+      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty) {
-      return Center(child: Text('暂无收藏专辑', style: theme.typeScale.bodyMedium));
+      return const OnlineCollectionEmpty(
+        title: '暂无收藏专辑',
+        message: '收藏专辑后会显示在这里',
+        icon: M3EIcons.album,
+      );
     }
+    final entries = <OnlineCollectionEntry>[
+      for (final item in _items)
+        OnlineCollectionEntry(
+          title: item.name,
+          subtitle: _albumMeta(item),
+          coverUrl: item.coverUrl,
+          onTap: () => _openAlbum(context, item),
+        ),
+    ];
     return ListView(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: <Widget>[
-        if (_isGrid) _buildGrid(theme) else _buildList(scheme),
+        if (_isGrid)
+          OnlineCollectionGrid(entries: entries)
+        else
+          OnlineCollectionList(entries: entries),
         _buildFooter(theme, scheme),
       ],
-    );
-  }
-
-  Widget _buildList(M3EColorScheme scheme) {
-    return M3EList(
-      color: scheme.surface,
-      variant: M3ECardVariant.filled,
-      itemCount: _items.length,
-      onTap: (int index) => _openAlbum(context, _items[index]),
-      itemBuilder: (BuildContext context, int index) {
-        final album = _items[index];
-        return M3EListItem(
-          headline: album.name,
-          supportingText: _albumMeta(album),
-          leading: OnlineCover(url: album.coverUrl),
-          trailing: const Icon(M3EIcons.chevron_right),
-        );
-      },
-    );
-  }
-
-  Widget _buildGrid(M3EThemeData theme) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.72,
-      ),
-      itemCount: _items.length,
-      itemBuilder: (BuildContext context, int index) {
-        final album = _items[index];
-        return LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            return InkWell(
-              borderRadius: AppRadii.mdAll,
-              onTap: () => _openAlbum(context, album),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  OnlineCover(url: album.coverUrl, size: constraints.maxWidth),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    album.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typeScale.bodyMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    _albumMeta(album),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typeScale.bodySmall.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
     );
   }
 
@@ -633,39 +531,6 @@ class _OnlineAlbumCollectionPageState
       context,
       OnlineAlbumDetailPage(album: album),
       name: MobileRoutes.libraryAlbums,
-    );
-  }
-}
-
-class _CollectionError extends StatelessWidget {
-  const _CollectionError({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = M3ETheme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              '加载失败：$error',
-              textAlign: TextAlign.center,
-              style: theme.typeScale.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            M3EButton(
-              style: M3EButtonStyle.tonal,
-              onPressed: onRetry,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -747,24 +612,14 @@ class OnlineLikedSongsPage extends ConsumerWidget {
   }
 }
 
-String _joinMeta(List<String> parts) {
-  return parts.where((value) => value.trim().isNotEmpty).join(' · ');
-}
-
 String _playlistMeta(rust_online.UiOnlinePlaylist playlist) {
   final creator = playlist.creator?.trim() ?? '';
-  return _joinMeta(<String>[
-    if (playlist.trackCount > 0) '${playlist.trackCount} 首',
-    if (creator.isNotEmpty) creator,
-  ]);
+  return creator.isEmpty ? '网易云歌单' : creator;
 }
 
 String _albumMeta(rust_online.UiOnlineAlbum album) {
   final artist = album.artist?.trim() ?? '';
-  return _joinMeta(<String>[
-    if (album.trackCount > 0) '${album.trackCount} 首',
-    if (artist.isNotEmpty) artist,
-  ]);
+  return artist.isEmpty ? '未知歌手' : artist;
 }
 
 class OnlineTracksScaffold extends ConsumerStatefulWidget {

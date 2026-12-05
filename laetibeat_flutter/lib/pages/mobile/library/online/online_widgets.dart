@@ -71,10 +71,16 @@ Widget _coverPlaceholder(M3EColorScheme scheme, double size) {
 
 /// 在线音源封面（本机代理加载，失败时回退音符图标）。
 class OnlineCover extends ConsumerWidget {
-  const OnlineCover({super.key, required this.url, this.size = 44});
+  const OnlineCover({
+    super.key,
+    required this.url,
+    this.size = 44,
+    this.borderRadius,
+  });
 
   final String? url;
   final double size;
+  final BorderRadiusGeometry? borderRadius;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,7 +88,7 @@ class OnlineCover extends ConsumerWidget {
     final value = url?.trim() ?? '';
     final proxyUrl = value.isEmpty ? null : onlineImageProxyUrl(ref, value);
     return ClipRRect(
-      borderRadius: AppRadii.smAll,
+      borderRadius: borderRadius ?? AppRadii.smAll,
       child: SizedBox.square(
         dimension: size,
         child: proxyUrl == null
