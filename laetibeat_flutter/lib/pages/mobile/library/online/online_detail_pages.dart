@@ -10,6 +10,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../design/design.dart';
+import '../../../../shared/layout/app_bottom_inset.dart';
 import '../../../../widgets/player/player_provider.dart';
 import '../../../../widgets/settings/favorites_provider.dart';
 import '../../../../widgets/settings/appearance_color_settings.dart';
@@ -1000,7 +1001,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   }
 
   void _onScroll() {
-    if (widget.likedStyle) {
+    if (widget.likedStyle || widget.playlistStyle) {
       final bool next = _scrollController.offset > 140;
       if (next != _showLikedTitle) {
         setState(() => _showLikedTitle = next);
@@ -1062,9 +1063,12 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
           ? MaterialYouColorScheme.amoledSurfaces(expressive)
           : expressive;
     }
-    final contentColor = widget.likedStyle
+    final headerColor = widget.playlistStyle
+        ? _playlistPageBackground(scheme)
+        : widget.likedStyle
         ? scheme.surfaceContainerLow
         : detailContentColor(scheme);
+    final pageBackground = headerColor;
 
     if (widget.likedStyle) {
       ref.listen<AsyncValue<Set<String>>>(onlineNeteaseLikedSongIdsProvider, (
@@ -1091,13 +1095,15 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
           }
         },
         child: Scaffold(
-          backgroundColor: contentColor,
-          extendBodyBehindAppBar: true,
+          backgroundColor: pageBackground,
+          extendBodyBehindAppBar: !widget.playlistStyle,
           appBar: AppPageBar.detail(
-            backgroundColor: widget.likedStyle
-                ? contentColor
+            backgroundColor: widget.likedStyle || widget.playlistStyle
+                ? headerColor
                 : Colors.transparent,
-            title: widget.likedStyle ? widget.title : null,
+            title: widget.likedStyle || widget.playlistStyle
+                ? widget.title
+                : null,
             titleVisible: _showLikedTitle,
           ),
           body: _buildBody(context, baseTheme, scheme),
@@ -1334,6 +1340,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     M3EColorScheme scheme,
   ) {
     final items = _items;
+    final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
     if (items.isEmpty) {
       if (_loading) {
         return const Center(child: CircularProgressIndicator());
@@ -1399,6 +1406,12 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     final listForeground = widget.likedStyle
         ? scheme.onSurface
         : scheme.onSecondaryContainer;
+    final headerColor = widget.playlistStyle
+        ? _playlistPageBackground(scheme)
+        : widget.likedStyle
+        ? scheme.surfaceContainerLow
+        : detailContentColor(scheme);
+    final listBackground = headerColor;
     return m3e_core.M3EPullToRefreshIndicator(
       onRefresh: _refreshTracks,
       onError: (Object error, StackTrace stack) {
@@ -1424,11 +1437,23 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                 scheme: scheme,
               ),
             )
-          else if (widget.playlistStyle)
+          else if (widget.playlistStyle) ...<Widget>[
             SliverToBoxAdapter(
-              child: _buildPlaylistHeader(baseTheme, scheme, items.length),
-            )
-          else ...[
+              child: _buildPlaylistSummaryHeader(
+                baseTheme,
+                scheme,
+                items.length,
+                headerColor,
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PlaylistActionsHeaderDelegate(
+                extent: _selectionMode ? 184 : 72,
+                child: _buildPlaylistActionsHeader(baseTheme, scheme),
+              ),
+            ),
+          ] else ...[
             SliverToBoxAdapter(
               child: _OnlineDetailHero(coverUrl: widget.coverUrl),
             ),
@@ -1539,73 +1564,81 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
             ),
           ],
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Column(
-                children: <Widget>[
-                  for (var index = 0; index < items.length; index++)
-                    if (_selectionMode && widget.playlistStyle)
-                      _buildSelectableTrackRow(
-                        track: items[index],
-                        baseTheme: baseTheme,
-                        scheme: scheme,
-                        listColor: listColor,
-                        listForeground: listForeground,
-                      )
-                    else
-                      m3e_core.M3EDismissibleCardColumn(
-                        itemCount: 1,
-                        onTap: (_) => ref
-                            .read(playerProvider.notifier)
-                            .load(items, index, source: trackSource),
-                        onDismiss: (_, DismissDirection direction) =>
-                            _handleTrackDismiss(index, direction),
-                        style: _trackSwipeStyle(
-                          scheme,
-                          listColor,
-                          listForeground,
-                          isLiked: _isTrackLiked(items[index].id, likedIds),
+            child: ColoredBox(
+              color: listBackground,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Column(
+                  children: <Widget>[
+                    for (var index = 0; index < items.length; index++)
+                      if (_selectionMode && widget.playlistStyle)
+                        _buildSelectableTrackRow(
+                          track: items[index],
+                          baseTheme: baseTheme,
+                          scheme: scheme,
+                          listColor: listColor,
+                          listForeground: listForeground,
+                        )
+                      else
+                        m3e_core.M3EDismissibleCardColumn(
+                          itemCount: 1,
+                          onTap: (_) => ref
+                              .read(playerProvider.notifier)
+                              .load(items, index, source: trackSource),
+                          onDismiss: (_, DismissDirection direction) =>
+                              _handleTrackDismiss(index, direction),
+                          style: _trackSwipeStyle(
+                            scheme,
+                            listColor,
+                            listForeground,
+                            isLiked: _isTrackLiked(items[index].id, likedIds),
+                          ),
+                          itemBuilder: (BuildContext context, int _) {
+                            final track = items[index];
+                            return m3e_core.M3EListItem(
+                              minHeight: 60,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
+                              ),
+                              leading: OnlineCover(
+                                url: track.coverId,
+                                size: 52,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              headline: Text(
+                                track.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              supportingText: Text(
+                                track.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              headlineStyle: baseTheme.typeScale.bodyMedium
+                                  .copyWith(color: listForeground),
+                              supportingTextStyle: baseTheme.typeScale.bodySmall
+                                  .copyWith(
+                                    color: listForeground.withValues(
+                                      alpha: 0.9,
+                                    ),
+                                  ),
+                            );
+                          },
                         ),
-                        itemBuilder: (BuildContext context, int _) {
-                          final track = items[index];
-                          return m3e_core.M3EListItem(
-                            minHeight: 60,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 4,
-                            ),
-                            leading: OnlineCover(
-                              url: track.coverId,
-                              size: 52,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            headline: Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            supportingText: Text(
-                              track.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            headlineStyle: baseTheme.typeScale.bodyMedium
-                                .copyWith(color: listForeground),
-                            supportingTextStyle: baseTheme.typeScale.bodySmall
-                                .copyWith(
-                                  color: listForeground.withValues(alpha: 0.9),
-                                ),
-                          );
-                        },
-                      ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              child: _buildFooter(baseTheme, scheme),
+            child: ColoredBox(
+              color: listBackground,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 32 + bottomInset),
+                child: _buildFooter(baseTheme, scheme),
+              ),
             ),
           ),
         ],
@@ -1852,113 +1885,139 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     );
   }
 
-  Widget _buildPlaylistHeader(
+  Color _playlistPageBackground(M3EColorScheme scheme) {
+    return Color.alphaBlend(
+      scheme.secondaryContainer.withValues(alpha: 0.20),
+      scheme.surfaceContainerLow,
+    );
+  }
+
+  Widget _buildPlaylistSummaryHeader(
     M3EThemeData baseTheme,
     M3EColorScheme scheme,
     int itemCount,
+    Color headerColor,
   ) {
-    final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    const topInset = AppSpacing.lg;
     final coverSize = MediaQuery.sizeOf(context).width < 380 ? 164.0 : 188.0;
     final isCreated = widget.origin == OnlinePlaylistOrigin.created;
     final count = (widget.trackCount ?? 0) > 0 ? widget.trackCount! : itemCount;
     final playCount = widget.playCount ?? 0;
     final stats = playCount > 0 ? '$count 首歌曲 · $playCount 次播放' : '$count 首歌曲';
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppLayout.pageGutter,
-        topInset + AppSpacing.lg,
-        AppLayout.pageGutter,
-        AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: M3EShapeContainer.cookie12Sided(
-              width: coverSize,
-              height: coverSize,
-              child: OnlineCover(
-                url: widget.coverUrl,
-                size: coverSize,
-                borderRadius: BorderRadius.zero,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            widget.title,
-            textAlign: TextAlign.left,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: baseTheme.typeScale.headlineLarge.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _LikedCreatorRow(
-                  name: widget.creatorName ?? '网易云用户',
-                  avatarUrl: widget.creatorAvatarUrl,
-                  onTap: widget.onCreatorTap,
+    return ColoredBox(
+      color: headerColor,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppLayout.pageGutter,
+          topInset + AppSpacing.lg,
+          AppLayout.pageGutter,
+          AppSpacing.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: M3EShapeContainer.cookie12Sided(
+                width: coverSize,
+                height: coverSize,
+                child: OnlineCover(
+                  url: widget.coverUrl,
+                  size: coverSize,
+                  borderRadius: BorderRadius.zero,
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xxs,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(AppRadii.full),
-                ),
-                child: Text(
-                  isCreated ? '我创建的' : '已收藏',
-                  style: baseTheme.typeScale.labelSmall.copyWith(
-                    color: scheme.onSecondaryContainer,
-                    fontWeight: FontWeight.w600,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              widget.title,
+              textAlign: TextAlign.left,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: baseTheme.typeScale.headlineLarge.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _LikedCreatorRow(
+                    name: widget.creatorName ?? '网易云用户',
+                    avatarUrl: widget.creatorAvatarUrl,
+                    onTap: widget.onCreatorTap,
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xxs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(AppRadii.full),
+                  ),
+                  child: Text(
+                    isCreated ? '我创建的' : '已收藏',
+                    style: baseTheme.typeScale.labelSmall.copyWith(
+                      color: scheme.onSecondaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              stats,
+              style: baseTheme.typeScale.bodyMedium.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (widget.infoTitle != null ||
+                widget.infoText != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              _OnlineInfoBox(
+                title: widget.infoTitle,
+                text: widget.infoText ?? '',
+                onTap: widget.onInfoTap,
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            stats,
-            style: baseTheme.typeScale.bodyMedium.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          _PlaylistHeaderActions(
-            selectionMode: _selectionMode,
-            allSelected: _allTracksSelected,
-            selectedCount: _selectedTrackIds.length,
-            isFavorite: widget.isFavorite,
-            onFavorite: widget.onFavorite,
-            onPlayAll: _playAll,
-            onDownload: _showDownloadUnavailable,
-            onStartSelection: _startSelectionMode,
-            onSelectAll: () => unawaited(_toggleSelectAll()),
-            onDone: _finishSelection,
-            selectionActionRow: _selectionMode
-                ? _buildSelectionActionRow(scheme)
-                : null,
-          ),
-          if (widget.infoTitle != null || widget.infoText != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.md),
-            _OnlineInfoBox(
-              title: widget.infoTitle,
-              text: widget.infoText ?? '',
-              onTap: widget.onInfoTap,
-            ),
           ],
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlaylistActionsHeader(
+    M3EThemeData baseTheme,
+    M3EColorScheme scheme,
+  ) {
+    return ColoredBox(
+      color: _playlistPageBackground(scheme),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayout.pageGutter,
+          vertical: AppSpacing.sm,
+        ),
+        child: _PlaylistHeaderActions(
+          selectionMode: _selectionMode,
+          allSelected: _allTracksSelected,
+          selectedCount: _selectedTrackIds.length,
+          isFavorite: widget.isFavorite,
+          onFavorite: widget.onFavorite,
+          onPlayAll: _playAll,
+          onDownload: _showDownloadUnavailable,
+          onStartSelection: _startSelectionMode,
+          onSelectAll: () => unawaited(_toggleSelectAll()),
+          onDone: _finishSelection,
+          selectionActionRow: _selectionMode
+              ? _buildSelectionActionRow(scheme)
+              : null,
+        ),
       ),
     );
   }
@@ -2038,6 +2097,36 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       );
     }
     return const SizedBox(height: 40);
+  }
+}
+
+class _PlaylistActionsHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _PlaylistActionsHeaderDelegate({
+    required this.extent,
+    required this.child,
+  });
+
+  final double extent;
+  final Widget child;
+
+  @override
+  double get minExtent => extent;
+
+  @override
+  double get maxExtent => extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox(height: extent, child: child);
+  }
+
+  @override
+  bool shouldRebuild(_PlaylistActionsHeaderDelegate oldDelegate) {
+    return oldDelegate.extent != extent || oldDelegate.child != child;
   }
 }
 
@@ -2473,10 +2562,16 @@ class _PlaylistHeaderActions extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               M3EButton(
                 onPressed: onStartSelection,
-                style: M3EButtonStyle.outlined,
-                shape: M3EButtonShape.square,
+                style: M3EButtonStyle.tonal,
+                shape: M3EButtonShape.round,
+                size: M3EButtonSize.md,
                 tooltip: '全选',
                 semanticLabel: '全选',
+                decoration: const M3EButtonDecoration(
+                  minimumSize: Size(64, 56),
+                  fixedSize: Size(64, 56),
+                  padding: EdgeInsets.zero,
+                ),
                 child: const Icon(M3EIcons.checklist, size: 20),
               ),
             ],
