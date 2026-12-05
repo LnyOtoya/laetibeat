@@ -224,6 +224,153 @@ class OnlineArtistIdentity {
   }
 }
 
+class OnlineUserDetail {
+  const OnlineUserDetail({
+    required this.id,
+    required this.nickname,
+    required this.avatarUrl,
+    required this.signature,
+    required this.description,
+    required this.identifyDesc,
+    required this.userType,
+    required this.authStatus,
+    required this.follows,
+    required this.followeds,
+    required this.playlistCount,
+    required this.allSubscribedCount,
+    required this.level,
+    required this.listenSongs,
+    required this.followed,
+    required this.followTime,
+  });
+
+  final String id;
+  final String nickname;
+  final String? avatarUrl;
+  final String signature;
+  final String description;
+  final String identifyDesc;
+  final int userType;
+  final int authStatus;
+  final int follows;
+  final int followeds;
+  final int playlistCount;
+  final int allSubscribedCount;
+  final int level;
+  final int listenSongs;
+  final bool followed;
+  final int followTime;
+
+  bool get isArtistAccount => userType != 0 || authStatus != 0;
+
+  factory OnlineUserDetail.fromJson(Map<String, dynamic> json) {
+    return OnlineUserDetail(
+      id: json['id']?.toString() ?? '',
+      nickname: json['nickname'] as String? ?? '',
+      avatarUrl: json['avatar_url'] as String?,
+      signature: json['signature'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      identifyDesc: json['identify_desc'] as String? ?? '',
+      userType: _asInt(json['user_type']),
+      authStatus: _asInt(json['auth_status']),
+      follows: _asInt(json['follows']),
+      followeds: _asInt(json['followeds']),
+      playlistCount: _asInt(json['playlist_count']),
+      allSubscribedCount: _asInt(json['all_subscribed_count']),
+      level: _asInt(json['level']),
+      listenSongs: _asInt(json['listen_songs']),
+      followed: json['followed'] as bool? ?? false,
+      followTime: _asInt(json['follow_time']),
+    );
+  }
+}
+
+class OnlineUserPlaylistEntry {
+  const OnlineUserPlaylistEntry({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    required this.trackCount,
+    required this.playCount,
+    required this.creator,
+    required this.creatorId,
+    required this.specialType,
+    required this.subscribed,
+  });
+
+  final String id;
+  final String name;
+  final String? coverUrl;
+  final int trackCount;
+  final int playCount;
+  final String creator;
+  final String creatorId;
+  final int specialType;
+  final bool? subscribed;
+
+  bool isCreatedBy(String uid) => creatorId == uid && specialType != 5;
+  bool isCollectedBy(String uid) => creatorId != uid;
+
+  factory OnlineUserPlaylistEntry.fromJson(Map<String, dynamic> json) {
+    return OnlineUserPlaylistEntry(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      coverUrl: json['cover'] as String?,
+      trackCount: _asInt(json['track_count']),
+      playCount: _asInt(json['play_count']),
+      creator: json['creator'] as String? ?? '',
+      creatorId: json['creator_id']?.toString() ?? '',
+      specialType: _asInt(json['special_type']),
+      subscribed: json['subscribed'] as bool?,
+    );
+  }
+}
+
+class OnlineUserPlaylistPage {
+  const OnlineUserPlaylistPage({
+    required this.playlists,
+    required this.hasMore,
+  });
+
+  final List<OnlineUserPlaylistEntry> playlists;
+  final bool hasMore;
+}
+
+class OnlinePrivateMessage {
+  const OnlinePrivateMessage({
+    required this.id,
+    required this.fromUserId,
+    required this.fromNickname,
+    required this.fromAvatar,
+    required this.toUserId,
+    required this.content,
+    required this.time,
+    required this.type,
+  });
+
+  final String id;
+  final String fromUserId;
+  final String fromNickname;
+  final String? fromAvatar;
+  final String toUserId;
+  final String content;
+  final int time;
+  final int type;
+
+  factory OnlinePrivateMessage.fromJson(Map<String, dynamic> json) {
+    return OnlinePrivateMessage(
+      id: json['id']?.toString() ?? '',
+      fromUserId: json['from_user_id']?.toString() ?? '',
+      fromNickname: json['from_nickname'] as String? ?? '',
+      fromAvatar: json['from_avatar'] as String?,
+      toUserId: json['to_user_id']?.toString() ?? '',
+      content: json['content'] as String? ?? '',
+      time: _asInt(json['time']),
+      type: _asInt(json['type']),
+    );
+  }
+}
+
 class OnlineArtistDetail {
   const OnlineArtistDetail({
     required this.id,
@@ -425,12 +572,73 @@ String _durationLabel(int seconds) {
   return '$minutes:${rest.toString().padLeft(2, '0')}';
 }
 
+class OnlineAlbumArtist {
+  const OnlineAlbumArtist({
+    required this.id,
+    required this.name,
+    required this.avatarUrl,
+  });
+
+  final String id;
+  final String name;
+  final String? avatarUrl;
+
+  factory OnlineAlbumArtist.fromJson(Map<String, dynamic> json) {
+    return OnlineAlbumArtist(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      avatarUrl: json['avatar'] as String?,
+    );
+  }
+}
+
+class OnlinePlaylistMeta {
+  const OnlinePlaylistMeta({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    required this.trackCount,
+    required this.playCount,
+    required this.creatorName,
+    required this.creatorId,
+    required this.creatorAvatarUrl,
+    required this.description,
+  });
+
+  final String id;
+  final String name;
+  final String? coverUrl;
+  final int trackCount;
+  final int playCount;
+  final String creatorName;
+  final String creatorId;
+  final String? creatorAvatarUrl;
+  final String description;
+
+  factory OnlinePlaylistMeta.fromJson(Map<String, dynamic> json) {
+    return OnlinePlaylistMeta(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      coverUrl: json['cover'] as String?,
+      trackCount: _asInt(json['track_count']),
+      playCount: _asInt(json['play_count']),
+      creatorName: json['creator'] as String? ?? '',
+      creatorId: json['creator_id']?.toString() ?? '',
+      creatorAvatarUrl: json['creator_avatar'] as String?,
+      description: json['description'] as String? ?? '',
+    );
+  }
+}
+
 class OnlineAlbumMeta {
   const OnlineAlbumMeta({
     required this.id,
     required this.name,
     required this.coverUrl,
     required this.artist,
+    required this.artists,
+    required this.artistId,
+    required this.artistAvatarUrl,
     required this.publishTime,
     required this.description,
     required this.company,
@@ -440,16 +648,46 @@ class OnlineAlbumMeta {
   final String name;
   final String? coverUrl;
   final String artist;
+  final List<OnlineAlbumArtist> artists;
+  final String artistId;
+  final String? artistAvatarUrl;
   final int publishTime;
   final String description;
   final String company;
 
   factory OnlineAlbumMeta.fromJson(Map<String, dynamic> json) {
+    final rawArtists = json['artists'];
+    var artists = rawArtists is List
+        ? rawArtists
+              .whereType<Map>()
+              .map(
+                (value) => OnlineAlbumArtist.fromJson(
+                  Map<String, dynamic>.from(value),
+                ),
+              )
+              .where((item) => item.name.trim().isNotEmpty)
+              .toList(growable: false)
+        : const <OnlineAlbumArtist>[];
+    if (artists.isEmpty) {
+      final name = json['artist'] as String? ?? '';
+      if (name.trim().isNotEmpty) {
+        artists = <OnlineAlbumArtist>[
+          OnlineAlbumArtist(
+            id: json['artist_id']?.toString() ?? '',
+            name: name,
+            avatarUrl: json['artist_avatar'] as String?,
+          ),
+        ];
+      }
+    }
     return OnlineAlbumMeta(
       id: json['id']?.toString() ?? '',
       name: json['name'] as String? ?? '',
       coverUrl: json['cover'] as String?,
       artist: json['artist'] as String? ?? '',
+      artists: artists,
+      artistId: json['artist_id']?.toString() ?? '',
+      artistAvatarUrl: json['artist_avatar'] as String?,
       publishTime: _asInt(json['publish_time']),
       description: json['description'] as String? ?? '',
       company: json['company'] as String? ?? '',
@@ -587,6 +825,19 @@ Future<void> onlineSetUserFollow(
     'followed': followed.toString(),
   });
   ref.invalidate(onlineFollowedUsersPageProvider);
+  ref.invalidate(onlineUserDetailProvider(userId));
+}
+
+Future<void> onlineSendPrivateMessage(
+  WidgetRef ref, {
+  required String userId,
+  required String message,
+}) async {
+  await _onlinePostFollowMutation(ref, '/api/v1/msg/private/send', {
+    'uid': userId,
+    'msg': message,
+  });
+  ref.invalidate(onlinePrivateHistoryProvider(userId));
 }
 
 Future<void> onlineSetNeteasePlaylistTrack(
@@ -843,6 +1094,75 @@ final onlineArtistSimilarProvider =
           : const <OnlineArtist>[];
     });
 
+final onlineUserDetailProvider =
+    FutureProvider.family<OnlineUserDetail, String>((ref, uid) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/detail', {
+        'uid': uid,
+      });
+      final user = data['user'];
+      return OnlineUserDetail.fromJson(
+        user is Map ? Map<String, dynamic>.from(user) : const {},
+      );
+    });
+
+final onlineUserArtistProvider = FutureProvider.family<OnlineArtist?, String>((
+  ref,
+  uid,
+) async {
+  final data = await _onlineGetData(ref, '/api/v1/user/artist', {'uid': uid});
+  final artist = data['artist'];
+  return artist is Map
+      ? OnlineArtist.fromJson(Map<String, dynamic>.from(artist))
+      : null;
+});
+
+typedef OnlineProfilePlaylistsKey = ({String uid, int page, int limit});
+
+final onlineUserPlaylistsPageProvider =
+    FutureProvider.family<OnlineUserPlaylistPage, OnlineProfilePlaylistsKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/playlists', {
+        'uid': key.uid,
+        'limit': '${key.limit}',
+        'offset': '${(key.page - 1) * key.limit}',
+      });
+      final playlists = data['playlists'];
+      return OnlineUserPlaylistPage(
+        playlists: playlists is List
+            ? playlists
+                  .whereType<Map>()
+                  .map(
+                    (value) => OnlineUserPlaylistEntry.fromJson(
+                      Map<String, dynamic>.from(value),
+                    ),
+                  )
+                  .toList(growable: false)
+            : const <OnlineUserPlaylistEntry>[],
+        hasMore: data['has_more'] as bool? ?? false,
+      );
+    });
+
+final onlinePrivateHistoryProvider =
+    FutureProvider.family<List<OnlinePrivateMessage>, String>((ref, uid) async {
+      final data = await _onlineGetData(ref, '/api/v1/msg/private/history', {
+        'uid': uid,
+        'limit': '50',
+      });
+      final messages = data['messages'];
+      return messages is List
+          ? messages
+                .whereType<Map>()
+                .map(
+                  (value) => OnlinePrivateMessage.fromJson(
+                    Map<String, dynamic>.from(value),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlinePrivateMessage>[];
+    });
+
 final onlineFollowedArtistsPageProvider =
     FutureProvider.family<OnlineArtistPage, OnlinePageKey>((ref, key) async {
       final data = await _onlineGetData(ref, '/api/v1/artist/sublist', {
@@ -919,6 +1239,14 @@ final onlineCollectedAlbumsPageProvider =
           .whereType<Map>()
           .map((value) => _albumFromJson(Map<String, dynamic>.from(value)))
           .toList(growable: false);
+    });
+
+final onlinePlaylistMetaProvider =
+    FutureProvider.family<OnlinePlaylistMeta, String>((ref, id) async {
+      final data = await _onlineGetData(ref, '/api/v1/playlist/meta', {
+        'id': id,
+      });
+      return OnlinePlaylistMeta.fromJson(data);
     });
 
 final onlineAlbumMetaProvider = FutureProvider.family<OnlineAlbumMeta, String>((

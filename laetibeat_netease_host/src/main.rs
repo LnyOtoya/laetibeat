@@ -122,6 +122,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/recommend/intelligence", get(intelligence))
         .route("/api/v1/music/similar", get(similar_songs))
         .route("/api/v1/playlist/detail", get(playlist_detail))
+        .route("/api/v1/playlist/meta", get(playlist_meta))
         .route("/api/v1/album/detail", get(album_detail))
         .route("/api/v1/album/meta", get(album_meta))
         .route("/api/v1/album/sublist", get(album_sublist))
@@ -141,6 +142,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/artist/similar", get(similar_artists))
         .route("/api/v1/user/follows", get(user_follows))
         .route("/api/v1/user/follow", post(set_user_follow))
+        .route("/api/v1/user/detail", get(user_detail_public))
+        .route("/api/v1/user/playlists", get(user_profile_playlists))
+        .route("/api/v1/user/artist", get(user_artist))
+        .route("/api/v1/msg/private/history", get(private_message_history))
+        .route("/api/v1/msg/private/send", post(send_private_message))
         .route("/api/v1/user/recent/songs", get(recent_songs))
         .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
@@ -283,7 +289,10 @@ fn should_cache_request(method: &Method, path: &str) -> bool {
         && path != "/api/v1/artist/sublist"
         && path != "/api/v1/artist/follow/count"
         && path != "/api/v1/artist/similar"
+        && path != "/api/v1/msg/private/history"
         && path != "/api/v1/album/sublist"
+        && path != "/api/v1/album/meta"
+        && path != "/api/v1/playlist/meta"
         && path != "/api/v1/album/status"
         && !path.starts_with("/api/v1/login/")
         && !path.starts_with("/api/v1/system/")
@@ -1131,6 +1140,19 @@ struct ArtistAlbumsParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct PrivateMessageParams {
+    uid: String,
+    msg: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct PrivateHistoryParams {
+    uid: String,
+    limit: Option<i64>,
+    before: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
 struct CollectionParams {
     id: String,
     collected: bool,
@@ -1147,6 +1169,206 @@ struct PlaylistTracksParams {
 struct CreatePlaylistParams {
     name: String,
     track_ids: Option<String>,
+}
+
+async fn user_detail_public(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowListParams>,
+) -> ApiResult {
+    let uid = params.uid.as_deref().unwrap_or("").trim();
+    if uid.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "用户 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    let response = client
+        .user_detail(&NcmQuery::new().param("uid", uid))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取用户详情失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let profile = response.body.get("profile").cloned().unwrap_or(Value::Null);
+    let identify = response
+        .body
+        .get("identify")
+        .cloned()
+        .unwrap_or(Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "user": {
+                "id": first_string(&profile, &["userId", "id"]),
+                "nickname": first_string(&profile, &["nickname"]),
+                "avatar_url": normalize_https(&first_string(&profile, &["avatarUrl"])),
+                "signature": first_string(&profile, &["signature"]),
+                "description": first_string(&profile, &["description", "detailDescription"]),
+                "identify_desc": identify.get("imageDesc").and_then(Value::as_str).unwrap_or(""),
+                "user_type": first_i64(&profile, &["userType"]).unwrap_or(0),
+                "auth_status": first_i64(&profile, &["authStatus"]).unwrap_or(0),
+                "follows": first_i64(&profile, &["follows"]).unwrap_or(0),
+                "followeds": first_i64(&profile, &["followeds"]).unwrap_or(0),
+                "playlist_count": first_i64(&profile, &["playlistCount"]).unwrap_or(0),
+                "all_subscribed_count": first_i64(&profile, &["allSubscribedCount"]).unwrap_or(0),
+                "level": first_i64(&response.body, &["level"]).unwrap_or(0),
+                "listen_songs": first_i64(&response.body, &["listenSongs"]).unwrap_or(0),
+                "followed": profile.get("followed").and_then(Value::as_bool).unwrap_or(false),
+                "follow_time": profile.get("followTime").and_then(Value::as_i64).unwrap_or(0),
+            }
+        }
+    })))
+}
+
+async fn user_profile_playlists(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowListParams>,
+) -> ApiResult {
+    let uid = params.uid.as_deref().unwrap_or("").trim();
+    if uid.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "用户 ID 不能为空"));
+    }
+    let limit = params.limit.unwrap_or(100).clamp(1, 200);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let client = state.client.lock().await;
+    let response = client
+        .user_playlist(
+            &NcmQuery::new()
+                .param("uid", uid)
+                .param("limit", &limit.to_string())
+                .param("offset", &offset.to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取用户歌单失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let playlists = array_at(&response.body, "/playlist")
+        .into_iter()
+        .map(|item| map_ne_playlist(&item))
+        .collect::<Vec<_>>();
+    let has_more = response
+        .body
+        .get("more")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "playlists": playlists, "has_more": has_more }
+    })))
+}
+
+async fn user_artist(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowListParams>,
+) -> ApiResult {
+    let uid = params.uid.as_deref().unwrap_or("").trim();
+    if uid.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "用户 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    let detail = client
+        .user_detail(&NcmQuery::new().param("uid", uid))
+        .await
+        .map_err(ncm_error)?;
+    let nickname = detail
+        .body
+        .pointer("/profile/nickname")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if nickname.is_empty() {
+        return Ok(Json(
+            json!({ "code": 200, "msg": "ok", "data": { "artist": null } }),
+        ));
+    }
+    let response = client
+        .search(
+            &NcmQuery::new()
+                .param("keywords", &nickname)
+                .param("type", "100")
+                .param("limit", "30")
+                .param("offset", "0"),
+        )
+        .await
+        .map_err(ncm_error)?;
+    let artist = array_at(&response.body, "/result/artists")
+        .into_iter()
+        .find(|item| first_string(item, &["accountId", "account_id"]) == uid)
+        .map(|item| map_ne_artist(&item));
+    Ok(Json(
+        json!({ "code": 200, "msg": "ok", "data": { "artist": artist } }),
+    ))
+}
+
+async fn private_message_history(
+    State(state): State<SharedState>,
+    Query(params): Query<PrivateHistoryParams>,
+) -> ApiResult {
+    let uid = params.uid.trim();
+    if uid.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "用户 ID 不能为空"));
+    }
+    let limit = params.limit.unwrap_or(50).clamp(1, 100);
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .msg_private_history(
+            &NcmQuery::new()
+                .param("uid", uid)
+                .param("limit", &limit.to_string())
+                .param("before", &params.before.unwrap_or(0).to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取私信失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let messages = array_at(&response.body, "/msgs")
+        .into_iter()
+        .map(|item| {
+            json!({
+                "id": first_string(&item, &["id", "msgId"]),
+                "from_user_id": first_string(&item, &["fromUser.userId", "fromUserId"]),
+                "from_nickname": first_string(&item, &["fromUser.nickname"]),
+                "from_avatar": normalize_https(&first_string(&item, &["fromUser.avatarUrl"])),
+                "to_user_id": first_string(&item, &["toUser.userId", "toUserId"]),
+                "content": first_string(&item, &["msg", "content"]),
+                "time": first_i64(&item, &["time"]).unwrap_or(0),
+                "type": first_i64(&item, &["type"]).unwrap_or(0),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "messages": messages,
+            "more": response.body.get("more").and_then(Value::as_bool).unwrap_or(false),
+        }
+    })))
+}
+
+async fn send_private_message(
+    State(state): State<SharedState>,
+    Query(params): Query<PrivateMessageParams>,
+) -> ApiResult {
+    let uid = params.uid.trim();
+    let msg = params.msg.trim();
+    if uid.is_empty() || msg.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "用户 ID 和消息不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .send_text(&NcmQuery::new().param("user_ids", uid).param("msg", msg))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "发送私信失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({ "code": 200, "msg": "ok", "data": null })))
 }
 
 async fn artist_detail(
@@ -1822,6 +2044,38 @@ async fn set_album_favorite(
     })))
 }
 
+async fn playlist_meta(
+    State(state): State<SharedState>,
+    Query(params): Query<ListParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    let client = state.client.lock().await;
+    let response = client
+        .playlist_detail(&NcmQuery::new().param("id", id))
+        .await
+        .map_err(ncm_error)?;
+    let playlist = response.body.get("playlist").unwrap_or(&Value::Null);
+    let creator = playlist.get("creator").unwrap_or(&Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "id": first_string(playlist, &["id"]),
+            "name": first_string(playlist, &["name"]),
+            "cover": normalize_https(&first_string(playlist, &["coverImgUrl"])),
+            "track_count": first_i64(playlist, &["trackCount"]).unwrap_or(0),
+            "play_count": first_i64(playlist, &["playCount"]).unwrap_or(0),
+            "creator": first_string(creator, &["nickname"]),
+            "creator_id": first_string(creator, &["userId"]),
+            "creator_avatar": normalize_https(&first_string(creator, &["avatarUrl"])),
+            "description": first_string(playlist, &["description"]),
+        }
+    })))
+}
+
 async fn playlist_detail(
     State(state): State<SharedState>,
     Query(params): Query<ListParams>,
@@ -1922,9 +2176,42 @@ async fn album_meta(
         .await
         .map_err(ncm_error)?;
     let album = response.body.get("album").unwrap_or(&Value::Null);
-    let artist = album
-        .pointer("/artist/name")
-        .or_else(|| album.pointer("/artists/0/name"))
+    let primary_artist = album.get("artist").unwrap_or(&Value::Null);
+    let mut artists = Vec::new();
+    let mut seen_artists = std::collections::HashSet::new();
+    for item in std::iter::once(primary_artist).chain(array_at(album, "/artists").iter()) {
+        let id = first_string(item, &["id"]);
+        let name = first_string(item, &["name"]);
+        let key = if id.is_empty() {
+            name.clone()
+        } else {
+            id.clone()
+        };
+        if key.is_empty() || !seen_artists.insert(key) {
+            continue;
+        }
+        artists.push(json!({
+            "id": id,
+            "name": name,
+            "avatar": normalize_https(&first_string(
+                item,
+                &["img1v1Url", "picUrl", "avatarUrl"],
+            )),
+        }));
+    }
+    let artist = artists
+        .first()
+        .and_then(|item| item.get("name"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let artist_id = artists
+        .first()
+        .and_then(|item| item.get("id"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let artist_avatar = artists
+        .first()
+        .and_then(|item| item.get("avatar"))
         .and_then(Value::as_str)
         .unwrap_or("");
     Ok(Json(json!({
@@ -1937,6 +2224,9 @@ async fn album_meta(
                 &first_string(album, &["picUrl", "blurPicUrl", "coverImgUrl"])
             ),
             "artist": artist,
+            "artist_id": artist_id,
+            "artist_avatar": artist_avatar,
+            "artists": artists,
             "publish_time": first_i64(album, &["publishTime"]).unwrap_or(0),
             "description": first_string(album, &["description", "briefDesc"]),
             "company": first_string(album, &["company"]),
@@ -2819,6 +3109,9 @@ fn map_ne_playlist(item: &Value) -> Value {
         "creator": item.pointer("/creator/nickname")
             .and_then(Value::as_str)
             .unwrap_or(""),
+        "creator_id": item.pointer("/creator/userId").map(value_string).unwrap_or_default(),
+        "special_type": first_i64(item, &["specialType", "special_type"]).unwrap_or(0),
+        "subscribed": item.get("subscribed").and_then(Value::as_bool),
         "description": first_string(item, &["description", "desc"]),
         "source": "netease",
         "link": format!("https://music.163.com/playlist?id={}", first_string(item, &["id"])),

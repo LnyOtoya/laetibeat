@@ -11,6 +11,7 @@ import '../../../../widgets/settings/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
 import 'online_artist_page.dart';
+import 'online_user_page.dart';
 import 'online_widgets.dart';
 
 enum _FollowTab { all, artists, users }
@@ -437,6 +438,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
               scheme: scheme,
               itemCount: users.items.length,
               onDismiss: _unfollowUser,
+              onTap: (int index) => _openUser(users.items[index]),
               itemBuilder: (BuildContext context, int index) {
                 final user = users.items[index];
                 return _userItem(context, scheme, user);
@@ -521,6 +523,18 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
         artistId: artist.id,
         fallbackName: artist.name,
         fallbackCover: artist.coverUrl,
+      ),
+      name: MobileRoutes.libraryArtists,
+    );
+  }
+
+  void _openUser(OnlineFollowUser user) {
+    pushMobileRootPage(
+      context,
+      OnlineUserDetailPage(
+        uid: user.id,
+        fallbackName: user.nickname,
+        fallbackAvatar: user.avatarUrl,
       ),
       name: MobileRoutes.libraryArtists,
     );
@@ -669,6 +683,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
             scheme: scheme,
             itemCount: state.items.length,
             onDismiss: _unfollowUser,
+            onTap: (int index) => _openUser(state.items[index]),
             itemBuilder: (BuildContext context, int index) {
               final user = state.items[index];
               return m3e_core.M3EListItem(
