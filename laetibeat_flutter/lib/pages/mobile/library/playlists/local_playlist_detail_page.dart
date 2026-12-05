@@ -312,9 +312,7 @@ class _LocalPlaylistDetailPageState
     }
 
     return M3ETheme(
-      data: AppTheme.withDetailTextEmphasis(
-        baseTheme.withColorScheme(scheme),
-      ),
+      data: AppTheme.withDetailTextEmphasis(baseTheme.withColorScheme(scheme)),
       child: Scaffold(
         backgroundColor: contentColor,
         extendBodyBehindAppBar: true,
@@ -347,8 +345,15 @@ class _LocalPlaylistDetailPageState
               return Center(child: Text(l10n.playlistEmpty));
             }
             final loaded = detail.playlist;
-            return RefreshIndicator(
+            return m3e_core.M3EPullToRefreshIndicator(
               onRefresh: () => _sync(loaded),
+              onError: (Object error, StackTrace stack) {
+                _message('刷新失败：$error');
+              },
+              style: m3e_core.M3EPullToRefreshStyle(
+                containerColor: scheme.surfaceContainerHigh,
+                indicatorColor: scheme.primary,
+              ),
               child: CustomScrollView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),

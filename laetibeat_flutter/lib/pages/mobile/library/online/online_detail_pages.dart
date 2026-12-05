@@ -139,8 +139,11 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
       coverUrl: album.coverUrl,
       source: album.source,
       loadPage: loadPage,
+      albumStyle: true,
       artistName: artist,
       releaseDate: releaseDate,
+      companyName: meta?.company,
+      trackCount: album.trackCount,
       isFavorite: isFavorite,
       onFavorite: isNetease
           ? () => unawaited(
@@ -150,8 +153,8 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
               ),
             )
           : null,
-      infoTitle: '专辑详情',
-      infoText: description.isEmpty ? '查看专辑详情' : description,
+      infoTitle: '专辑介绍',
+      infoText: description.isEmpty ? '暂无专辑介绍' : description,
       onInfoTap: () => pushMobileRootPage(
         context,
         _OnlineAlbumInfoPage(album: album),
@@ -914,6 +917,7 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
     this.playlistId,
     this.origin = OnlinePlaylistOrigin.unknown,
     this.playlistStyle = false,
+    this.albumStyle = false,
     this.likedStyle = false,
     this.showCreatorHeader = false,
     this.creatorName,
@@ -923,6 +927,7 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
     this.playCount,
     this.artistName,
     this.releaseDate,
+    this.companyName,
     this.isFavorite = false,
     this.onFavorite,
     this.infoTitle,
@@ -950,6 +955,9 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
   /// 创建/收藏歌单：使用歌单信息头与批量选择操作。
   final bool playlistStyle;
 
+  /// 专辑：全宽封面、发行资料、无随机的播放操作。
+  final bool albumStyle;
+
   /// 我喜欢的音乐：个人收藏集合，使用独立 header。
   final bool likedStyle;
   final bool showCreatorHeader;
@@ -960,6 +968,7 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
   final int? playCount;
   final String? artistName;
   final String? releaseDate;
+  final String? companyName;
   final bool isFavorite;
   final VoidCallback? onFavorite;
   final String? infoTitle;
@@ -1001,7 +1010,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   }
 
   void _onScroll() {
-    if (widget.likedStyle || widget.playlistStyle) {
+    if (widget.likedStyle || widget.playlistStyle || widget.albumStyle) {
       final bool next = _scrollController.offset > 140;
       if (next != _showLikedTitle) {
         setState(() => _showLikedTitle = next);
@@ -1063,7 +1072,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
           ? MaterialYouColorScheme.amoledSurfaces(expressive)
           : expressive;
     }
-    final headerColor = widget.playlistStyle
+    final headerColor = widget.playlistStyle || widget.albumStyle
         ? _playlistPageBackground(scheme)
         : widget.likedStyle
         ? scheme.surfaceContainerLow
@@ -1088,7 +1097,8 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     return M3ETheme(
       data: AppTheme.withDetailTextEmphasis(baseTheme.withColorScheme(scheme)),
       child: PopScope(
-        canPop: !(_selectionMode && widget.playlistStyle),
+        canPop:
+            !(_selectionMode && (widget.playlistStyle || widget.albumStyle)),
         onPopInvokedWithResult: (bool didPop, Object? result) {
           if (!didPop && _selectionMode) {
             _finishSelection();
@@ -1096,12 +1106,14 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
         },
         child: Scaffold(
           backgroundColor: pageBackground,
-          extendBodyBehindAppBar: !widget.playlistStyle,
+          extendBodyBehindAppBar: !(widget.playlistStyle || widget.albumStyle),
           appBar: AppPageBar.detail(
-            backgroundColor: widget.likedStyle || widget.playlistStyle
+            backgroundColor:
+                widget.likedStyle || widget.playlistStyle || widget.albumStyle
                 ? headerColor
                 : Colors.transparent,
-            title: widget.likedStyle || widget.playlistStyle
+            title:
+                widget.likedStyle || widget.playlistStyle || widget.albumStyle
                 ? widget.title
                 : null,
             titleVisible: _showLikedTitle,
@@ -1406,7 +1418,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     final listForeground = widget.likedStyle
         ? scheme.onSurface
         : scheme.onSecondaryContainer;
-    final headerColor = widget.playlistStyle
+    final headerColor = widget.playlistStyle || widget.albumStyle
         ? _playlistPageBackground(scheme)
         : widget.likedStyle
         ? scheme.surfaceContainerLow
@@ -1451,6 +1463,22 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
               delegate: _PlaylistActionsHeaderDelegate(
                 extent: _selectionMode ? 184 : 72,
                 child: _buildPlaylistActionsHeader(baseTheme, scheme),
+              ),
+            ),
+          ] else if (widget.albumStyle) ...<Widget>[
+            SliverToBoxAdapter(
+              child: _buildAlbumSummaryHeader(
+                baseTheme,
+                scheme,
+                items.length,
+                headerColor,
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PlaylistActionsHeaderDelegate(
+                extent: _selectionMode ? 184 : 72,
+                child: _buildAlbumActionsHeader(baseTheme, scheme),
               ),
             ),
           ] else ...[
@@ -1570,63 +1598,77 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                 padding: const EdgeInsets.only(bottom: 24),
                 child: Column(
                   children: <Widget>[
-                    for (var index = 0; index < items.length; index++)
-                      if (_selectionMode && widget.playlistStyle)
-                        _buildSelectableTrackRow(
-                          track: items[index],
-                          baseTheme: baseTheme,
-                          scheme: scheme,
-                          listColor: listColor,
-                          listForeground: listForeground,
-                        )
-                      else
-                        m3e_core.M3EDismissibleCardColumn(
-                          itemCount: 1,
-                          onTap: (_) => ref
-                              .read(playerProvider.notifier)
-                              .load(items, index, source: trackSource),
-                          onDismiss: (_, DismissDirection direction) =>
-                              _handleTrackDismiss(index, direction),
-                          style: _trackSwipeStyle(
-                            scheme,
-                            listColor,
-                            listForeground,
-                            isLiked: _isTrackLiked(items[index].id, likedIds),
-                          ),
-                          itemBuilder: (BuildContext context, int _) {
-                            final track = items[index];
-                            return m3e_core.M3EListItem(
-                              minHeight: 60,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 4,
-                              ),
-                              leading: OnlineCover(
-                                url: track.coverId,
-                                size: 52,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              headline: Text(
-                                track.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              supportingText: Text(
-                                track.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              headlineStyle: baseTheme.typeScale.bodyMedium
-                                  .copyWith(color: listForeground),
-                              supportingTextStyle: baseTheme.typeScale.bodySmall
-                                  .copyWith(
-                                    color: listForeground.withValues(
-                                      alpha: 0.9,
+                    if (widget.albumStyle)
+                      ..._buildAlbumTrackRows(
+                        items: items,
+                        baseTheme: baseTheme,
+                        scheme: scheme,
+                        listColor: listColor,
+                        listForeground: listForeground,
+                        likedIds: likedIds,
+                        trackSource: trackSource,
+                        selectionMode: _selectionMode,
+                      )
+                    else
+                      for (var index = 0; index < items.length; index++)
+                        if (_selectionMode && widget.playlistStyle)
+                          _buildSelectableTrackRow(
+                            track: items[index],
+                            baseTheme: baseTheme,
+                            scheme: scheme,
+                            listColor: listColor,
+                            listForeground: listForeground,
+                          )
+                        else
+                          m3e_core.M3EDismissibleCardColumn(
+                            itemCount: 1,
+                            onTap: (_) => ref
+                                .read(playerProvider.notifier)
+                                .load(items, index, source: trackSource),
+                            onDismiss: (_, DismissDirection direction) =>
+                                _handleTrackDismiss(index, direction),
+                            style: _trackSwipeStyle(
+                              scheme,
+                              listColor,
+                              listForeground,
+                              isLiked: _isTrackLiked(items[index].id, likedIds),
+                            ),
+                            itemBuilder: (BuildContext context, int _) {
+                              final track = items[index];
+                              return m3e_core.M3EListItem(
+                                minHeight: 60,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 4,
+                                ),
+                                leading: OnlineCover(
+                                  url: track.coverId,
+                                  size: 52,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                headline: Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                supportingText: Text(
+                                  track.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                headlineStyle: baseTheme.typeScale.bodyMedium
+                                    .copyWith(color: listForeground),
+                                supportingTextStyle: baseTheme
+                                    .typeScale
+                                    .bodySmall
+                                    .copyWith(
+                                      color: listForeground.withValues(
+                                        alpha: 0.9,
+                                      ),
                                     ),
-                                  ),
-                            );
-                          },
-                        ),
+                              );
+                            },
+                          ),
                   ],
                 ),
               ),
@@ -2020,6 +2062,263 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
         ),
       ),
     );
+  }
+
+  Widget _buildAlbumSummaryHeader(
+    M3EThemeData baseTheme,
+    M3EColorScheme scheme,
+    int itemCount,
+    Color headerColor,
+  ) {
+    final artist = (widget.artistName ?? '').trim();
+    final release = (widget.releaseDate ?? '').trim();
+    final company = (widget.companyName ?? '').trim();
+    final count = (widget.trackCount ?? 0) > 0 ? widget.trackCount! : itemCount;
+    final meta = <String>[
+      if (release.isNotEmpty) release,
+      if (company.isNotEmpty) company,
+      '$count 首歌曲',
+    ].join(' · ');
+    final coverSize = MediaQuery.sizeOf(context).width < 380 ? 164.0 : 188.0;
+
+    return ColoredBox(
+      color: headerColor,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppLayout.pageGutter,
+          AppSpacing.lg,
+          AppLayout.pageGutter,
+          AppSpacing.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: M3EShapeContainer.cookie12Sided(
+                width: coverSize,
+                height: coverSize,
+                child: OnlineCover(
+                  url: widget.coverUrl,
+                  size: coverSize,
+                  borderRadius: BorderRadius.zero,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              widget.title,
+              textAlign: TextAlign.left,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: baseTheme.typeScale.headlineLarge.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (artist.isNotEmpty) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: <Widget>[
+                  Icon(
+                    M3EIcons.person,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: baseTheme.typeScale.titleSmall.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadii.full),
+                    ),
+                    child: Text(
+                      widget.isFavorite ? '已收藏' : '专辑',
+                      style: baseTheme.typeScale.labelSmall.copyWith(
+                        color: scheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              meta,
+              textAlign: TextAlign.left,
+              style: baseTheme.typeScale.bodyMedium.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (widget.infoTitle != null ||
+                widget.infoText != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              _OnlineInfoBox(
+                title: widget.infoTitle,
+                text: widget.infoText ?? '',
+                onTap: widget.onInfoTap,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAlbumActionsHeader(
+    M3EThemeData baseTheme,
+    M3EColorScheme scheme,
+  ) {
+    return ColoredBox(
+      color: _playlistPageBackground(scheme),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayout.pageGutter,
+          vertical: AppSpacing.sm,
+        ),
+        child: _PlaylistHeaderActions(
+          selectionMode: _selectionMode,
+          allSelected: _allTracksSelected,
+          selectedCount: _selectedTrackIds.length,
+          isFavorite: widget.isFavorite,
+          onFavorite: widget.onFavorite,
+          onPlayAll: _playAll,
+          onDownload: _showDownloadUnavailable,
+          onStartSelection: _startSelectionMode,
+          onSelectAll: () => unawaited(_toggleSelectAll()),
+          onDone: _finishSelection,
+          selectionActionRow: _selectionMode
+              ? _buildSelectionActionRow(scheme)
+              : null,
+          favoriteLabel: '收藏专辑',
+          unfavoriteLabel: '取消收藏专辑',
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildAlbumTrackRows({
+    required List<rust.UiTrack> items,
+    required M3EThemeData baseTheme,
+    required M3EColorScheme scheme,
+    required Color listColor,
+    required Color listForeground,
+    required Set<String> likedIds,
+    required String trackSource,
+    required bool selectionMode,
+  }) {
+    final groups = <int, List<(int, rust.UiTrack)>>{};
+    for (var index = 0; index < items.length; index++) {
+      final track = items[index];
+      groups.putIfAbsent(track.discNumber ?? 1, () => []).add((index, track));
+    }
+    final multipleDiscs = groups.length > 1;
+    final rows = <Widget>[];
+    for (final entry in groups.entries) {
+      if (multipleDiscs) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppLayout.pageGutter,
+              AppSpacing.md,
+              AppLayout.pageGutter,
+              AppSpacing.xs,
+            ),
+            child: Text(
+              'Disc ${entry.key}',
+              style: baseTheme.typeScale.titleSmall.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        );
+      }
+      for (final (index, track) in entry.value) {
+        if (selectionMode) {
+          rows.add(
+            _buildSelectableTrackRow(
+              track: track,
+              baseTheme: baseTheme,
+              scheme: scheme,
+              listColor: listColor,
+              listForeground: listForeground,
+            ),
+          );
+          continue;
+        }
+        rows.add(
+          m3e_core.M3EDismissibleCardColumn(
+            itemCount: 1,
+            onTap: (_) => ref
+                .read(playerProvider.notifier)
+                .load(items, index, source: trackSource),
+            onDismiss: (_, DismissDirection direction) =>
+                _handleTrackDismiss(index, direction),
+            style: _trackSwipeStyle(
+              scheme,
+              listColor,
+              listForeground,
+              isLiked: _isTrackLiked(track.id, likedIds),
+            ),
+            itemBuilder: (BuildContext context, int _) {
+              return m3e_core.M3EListItem(
+                minHeight: 60,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 4,
+                ),
+                leading: OnlineCover(
+                  url: track.coverId,
+                  size: 52,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                headline: Text(
+                  track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                supportingText: Text(
+                  track.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: track.trackNumber == null
+                    ? null
+                    : Text(
+                        track.trackNumber!.toString().padLeft(2, '0'),
+                        style: baseTheme.typeScale.bodySmall.copyWith(
+                          color: listForeground.withValues(alpha: 0.8),
+                        ),
+                      ),
+                headlineStyle: baseTheme.typeScale.bodyMedium.copyWith(
+                  color: listForeground,
+                ),
+                supportingTextStyle: baseTheme.typeScale.bodySmall.copyWith(
+                  color: listForeground.withValues(alpha: 0.9),
+                ),
+              );
+            },
+          ),
+        );
+      }
+    }
+    return rows;
   }
 
   Widget _buildSelectionActionRow(M3EColorScheme scheme) {
@@ -2423,6 +2722,8 @@ class _PlaylistHeaderActions extends StatelessWidget {
     required this.onSelectAll,
     required this.onDone,
     this.selectionActionRow,
+    this.favoriteLabel = '收藏歌单',
+    this.unfavoriteLabel = '取消收藏歌单',
   });
 
   final bool selectionMode;
@@ -2436,6 +2737,8 @@ class _PlaylistHeaderActions extends StatelessWidget {
   final VoidCallback onSelectAll;
   final VoidCallback onDone;
   final Widget? selectionActionRow;
+  final String favoriteLabel;
+  final String unfavoriteLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -2462,8 +2765,8 @@ class _PlaylistHeaderActions extends StatelessWidget {
             isFavorite ? M3EIcons.favorite : M3EIcons.favorite_border,
             size: 20,
           ),
-          tooltip: isFavorite ? '取消收藏歌单' : '收藏歌单',
-          semanticLabel: isFavorite ? '取消收藏歌单' : '收藏歌单',
+          tooltip: isFavorite ? unfavoriteLabel : favoriteLabel,
+          semanticLabel: isFavorite ? unfavoriteLabel : favoriteLabel,
           decoration: M3EButtonDecoration(
             borderRadius: 0,
             hoveredRadius: 0,
