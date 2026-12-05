@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design/design.dart';
 import '../../../../widgets/player/player_provider.dart';
 import '../../../../widgets/settings/favorites_provider.dart';
+import '../../../../widgets/settings/appearance_color_settings.dart';
+import '../../../../widgets/settings/color_palette_settings.dart';
 import '../../../../widgets/settings/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
@@ -728,6 +730,7 @@ class OnlineLikedSongsPage extends ConsumerWidget {
           coverUrl: playlist.coverUrl,
           source: playlist.source,
           loadPage: loadPage,
+          likedStyle: true,
           showCreatorHeader: true,
           creatorName: creatorName,
           creatorAvatarUrl: profile?.avatarUrl,
@@ -772,6 +775,7 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
     required this.coverUrl,
     required this.source,
     required this.loadPage,
+    this.likedStyle = false,
     this.showCreatorHeader = false,
     this.creatorName,
     this.creatorAvatarUrl,
@@ -797,6 +801,9 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
     int limit,
   )
   loadPage;
+
+  /// 我喜欢的音乐：个人收藏集合，使用独立 header。
+  final bool likedStyle;
   final bool showCreatorHeader;
   final String? creatorName;
   final String? creatorAvatarUrl;
@@ -825,6 +832,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   bool _hasMore = true;
   Object? _error;
   int _offset = 0;
+  bool _showLikedTitle = false;
 
   @override
   void initState() {
@@ -840,6 +848,12 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   }
 
   void _onScroll() {
+    if (widget.likedStyle) {
+      final bool next = _scrollController.offset > 140;
+      if (next != _showLikedTitle) {
+        setState(() => _showLikedTitle = next);
+      }
+    }
     if (_scrollController.position.extentAfter < 400) {
       _loadMore();
     }
@@ -875,20 +889,43 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     final coverColor = widget.coverUrl == null
         ? null
         : ref.watch(onlineCoverColorProvider(widget.coverUrl!)).value;
-    final scheme = coverColor == null
-        ? baseTheme.colorScheme
-        : MaterialYouColorScheme.fromSeed(
-            coverColor,
-            brightness: baseTheme.colorScheme.brightness,
-          );
-    final contentColor = detailContentColor(scheme);
+    final paletteStyle = ref.watch(colorPaletteStyleProvider);
+    final intensity = ref.watch(appThemeIntensityProvider);
+    final amoled = ref.watch(amoledThemeProvider);
+    final M3EColorScheme scheme;
+    if (coverColor == null) {
+      scheme = baseTheme.colorScheme;
+    } else {
+      final themed = MaterialYouColorScheme.fromSeed(
+        coverColor,
+        brightness: baseTheme.colorScheme.brightness,
+        variant:
+            paletteStyle.variant ??
+            MaterialYouColorScheme.artworkVariantForSeed(coverColor),
+        contrastLevel: intensity.contrastLevel,
+        chromaMultiplier: intensity.chromaMultiplier,
+      );
+      final expressive = MaterialYouColorScheme.expressiveSurfaces(themed);
+      scheme = amoled
+          ? MaterialYouColorScheme.amoledSurfaces(expressive)
+          : expressive;
+    }
+    final contentColor = widget.likedStyle
+        ? scheme.surfaceContainerLow
+        : detailContentColor(scheme);
 
     return M3ETheme(
       data: AppTheme.withDetailTextEmphasis(baseTheme.withColorScheme(scheme)),
       child: Scaffold(
         backgroundColor: contentColor,
         extendBodyBehindAppBar: true,
-        appBar: AppPageBar.detail(backgroundColor: Colors.transparent),
+        appBar: AppPageBar.detail(
+          backgroundColor: widget.likedStyle
+              ? contentColor
+              : Colors.transparent,
+          title: widget.likedStyle ? widget.title : null,
+          titleVisible: _showLikedTitle,
+        ),
         body: _buildBody(context, baseTheme, scheme),
       ),
     );
@@ -956,94 +993,118 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
           .playShuffled(items, source: trackSource);
     }
 
+    final listColor = widget.likedStyle
+        ? scheme.surfaceContainerHigh
+        : scheme.secondaryContainer;
+    final listForeground = widget.likedStyle
+        ? scheme.onSurface
+        : scheme.onSecondaryContainer;
     return CustomScrollView(
       controller: _scrollController,
       slivers: <Widget>[
-        SliverToBoxAdapter(child: _OnlineDetailHero(coverUrl: widget.coverUrl)),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Column(
-              children: <Widget>[
-                Text(
-                  widget.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: baseTheme.typeScale.headlineMedium.copyWith(
-                    color: scheme.onSurface,
-                  ),
-                ),
-                if (widget.showCreatorHeader) ...<Widget>[
-                  const SizedBox(height: AppSpacing.sm),
-                  _OnlineCreatorRow(
-                    name: widget.creatorName ?? '网易云用户',
-                    avatarUrl: widget.creatorAvatarUrl,
-                    onTap: widget.onCreatorTap,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _OnlineStatsRow(
-                    trackCount: widget.trackCount ?? items.length,
-                    playCount: widget.playCount ?? 0,
-                  ),
-                ] else if ((widget.artistName ?? '')
-                    .trim()
-                    .isNotEmpty) ...<Widget>[
-                  const SizedBox(height: AppSpacing.xs),
+        if (widget.likedStyle)
+          SliverToBoxAdapter(
+            child: _LikedHeader(
+              title: widget.title,
+              creatorName: widget.creatorName ?? '网易云用户',
+              creatorAvatarUrl: widget.creatorAvatarUrl,
+              onCreatorTap: widget.onCreatorTap,
+              trackCount: widget.trackCount ?? items.length,
+              playCount: widget.playCount ?? 0,
+              scheme: scheme,
+            ),
+          )
+        else ...[
+          SliverToBoxAdapter(
+            child: _OnlineDetailHero(coverUrl: widget.coverUrl),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Column(
+                children: <Widget>[
                   Text(
-                    widget.artistName!.trim(),
+                    widget.title,
                     textAlign: TextAlign.center,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: baseTheme.typeScale.bodyLarge.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    style: baseTheme.typeScale.headlineMedium.copyWith(
+                      color: scheme.onSurface,
                     ),
                   ),
-                  if ((widget.releaseDate ?? '').trim().isNotEmpty) ...<Widget>[
-                    const SizedBox(height: AppSpacing.xxs),
+                  if (widget.showCreatorHeader) ...<Widget>[
+                    const SizedBox(height: AppSpacing.sm),
+                    _OnlineCreatorRow(
+                      name: widget.creatorName ?? '网易云用户',
+                      avatarUrl: widget.creatorAvatarUrl,
+                      onTap: widget.onCreatorTap,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _OnlineStatsRow(
+                      trackCount: widget.trackCount ?? items.length,
+                      playCount: widget.playCount ?? 0,
+                    ),
+                  ] else if ((widget.artistName ?? '')
+                      .trim()
+                      .isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      '发行时间 ${widget.releaseDate!.trim()}',
+                      widget.artistName!.trim(),
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: baseTheme.typeScale.bodySmall.copyWith(
+                      style: baseTheme.typeScale.bodyLarge.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if ((widget.releaseDate ?? '')
+                        .trim()
+                        .isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        '发行时间 ${widget.releaseDate!.trim()}',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: baseTheme.typeScale.bodySmall.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ] else if (widget.subtitle.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      widget.subtitle,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: baseTheme.typeScale.bodyLarge.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
-                ] else if (widget.subtitle.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    widget.subtitle,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: baseTheme.typeScale.bodyLarge.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                _OnlinePlaybackControls(
-                  isPlaying: isCurrent && isPlaying,
-                  isFavorite: widget.isFavorite,
-                  onFavorite: widget.onFavorite,
-                  onShuffle: onShuffle,
-                  onPlayPause: onPlayPause,
-                ),
-                if (widget.infoTitle != null ||
-                    widget.infoText != null) ...<Widget>[
                   const SizedBox(height: AppSpacing.md),
-                  _OnlineInfoBox(
-                    title: widget.infoTitle,
-                    text: widget.infoText ?? '',
-                    onTap: widget.onInfoTap,
+                  _OnlinePlaybackControls(
+                    isPlaying: isCurrent && isPlaying,
+                    isFavorite: widget.isFavorite,
+                    onFavorite: widget.onFavorite,
+                    onShuffle: onShuffle,
+                    onPlayPause: onPlayPause,
                   ),
+                  if (widget.infoTitle != null ||
+                      widget.infoText != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.md),
+                    _OnlineInfoBox(
+                      title: widget.infoTitle,
+                      text: widget.infoText ?? '',
+                      onTap: widget.onInfoTap,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
+        ],
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 24),
@@ -1056,14 +1117,10 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                   .read(playerProvider.notifier)
                   .load(items, index, source: trackSource),
               decoration: m3e_core.M3ESegmentedListDecoration(
-                color: scheme.secondaryContainer,
-                splashColor: scheme.onSecondaryContainer.withValues(
-                  alpha: 0.12,
-                ),
-                highlightColor: scheme.onSecondaryContainer.withValues(
-                  alpha: 0.08,
-                ),
-                hoverColor: scheme.onSecondaryContainer.withValues(alpha: 0.08),
+                color: listColor,
+                splashColor: listForeground.withValues(alpha: 0.12),
+                highlightColor: listForeground.withValues(alpha: 0.08),
+                hoverColor: listForeground.withValues(alpha: 0.08),
                 outerRadius: 24,
                 innerRadius: 12,
                 pressedRadius: 8,
@@ -1096,10 +1153,10 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   headlineStyle: baseTheme.typeScale.bodyMedium.copyWith(
-                    color: scheme.onSecondaryContainer,
+                    color: listForeground,
                   ),
                   supportingTextStyle: baseTheme.typeScale.bodySmall.copyWith(
-                    color: scheme.onSecondaryContainer.withValues(alpha: 0.9),
+                    color: listForeground.withValues(alpha: 0.9),
                   ),
                 );
               },
@@ -1147,6 +1204,133 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       );
     }
     return const SizedBox(height: 40);
+  }
+}
+
+/// “我喜欢的音乐”的专属顶部，不跟普通歌单共用大封面。
+class _LikedHeader extends StatelessWidget {
+  const _LikedHeader({
+    required this.title,
+    required this.creatorName,
+    required this.creatorAvatarUrl,
+    required this.onCreatorTap,
+    required this.trackCount,
+    required this.playCount,
+    required this.scheme,
+  });
+
+  final String title;
+  final String creatorName;
+  final String? creatorAvatarUrl;
+  final VoidCallback? onCreatorTap;
+  final int trackCount;
+  final int playCount;
+  final M3EColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    final stats = <String>[
+      '$trackCount 首歌曲',
+      if (playCount > 0) '$playCount 次播放',
+    ].join(' · ');
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppLayout.pageGutter,
+        topInset + AppSpacing.md,
+        AppLayout.pageGutter,
+        AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          M3EShapeContainer.cookie12Sided(
+            width: 88,
+            height: 88,
+            color: scheme.primary,
+            child: Icon(M3EIcons.favorite, size: 44, color: scheme.onPrimary),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typeScale.headlineLarge.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _LikedCreatorRow(
+            name: creatorName,
+            avatarUrl: creatorAvatarUrl,
+            onTap: onCreatorTap,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            stats,
+            style: theme.typeScale.bodyMedium.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LikedCreatorRow extends StatelessWidget {
+  const _LikedCreatorRow({
+    required this.name,
+    required this.avatarUrl,
+    required this.onTap,
+  });
+
+  final String name;
+  final String? avatarUrl;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              M3EShapeContainer.circle(
+                width: 28,
+                height: 28,
+                child: OnlineCover(url: avatarUrl, size: 28),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.titleSmall.copyWith(
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Icon(
+                M3EIcons.chevron_right,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

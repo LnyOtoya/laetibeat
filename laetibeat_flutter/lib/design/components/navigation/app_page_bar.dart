@@ -86,8 +86,15 @@ abstract final class AppPageBar {
   static PreferredSizeWidget detail({
     VoidCallback? onMenu,
     Color? backgroundColor,
+    String? title,
+    bool titleVisible = true,
   }) {
-    return _AppDetailBar(onMenu: onMenu, backgroundColor: backgroundColor);
+    return _AppDetailBar(
+      onMenu: onMenu,
+      backgroundColor: backgroundColor,
+      title: title,
+      titleVisible: titleVisible,
+    );
   }
 }
 
@@ -271,10 +278,17 @@ class _AppSubpageBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 class _AppDetailBar extends StatelessWidget implements PreferredSizeWidget {
-  const _AppDetailBar({this.onMenu, this.backgroundColor});
+  const _AppDetailBar({
+    this.onMenu,
+    this.backgroundColor,
+    this.title,
+    this.titleVisible = true,
+  });
 
   final VoidCallback? onMenu;
   final Color? backgroundColor;
+  final String? title;
+  final bool titleVisible;
 
   static final Size _preferredSize = M3EAppBar.top(
     variant: M3EAppBarVariant.small,
@@ -306,6 +320,23 @@ class _AppDetailBar extends StatelessWidget implements PreferredSizeWidget {
         tooltip: l10n.commonBack,
         onPressed: () => Navigator.of(context).maybePop(),
       ),
+      title: title == null
+          ? null
+          : AnimatedSlide(
+              offset: titleVisible ? Offset.zero : const Offset(0, -0.9),
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                opacity: titleVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                child: Text(
+                  title!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
       actions: <Widget>[
         m3e_core.M3EButton(
           style: m3e_core.M3EButtonStyle.tonal,
