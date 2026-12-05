@@ -270,6 +270,24 @@ Future<void> onlineSetNeteasePlaylistTrack(
   }
 }
 
+Future<String> onlineCreateNeteasePlaylist(
+  WidgetRef ref, {
+  required String name,
+  required List<String> trackIds,
+}) async {
+  final baseUrl = ref.read(onlineBaseUrlProvider);
+  if (baseUrl.isEmpty) {
+    throw StateError('当前模式 sidecar 未启动');
+  }
+  final token = await ref.read(onlineTokenProvider.future);
+  return rust_online.onlineCreateNeteasePlaylist(
+    baseUrl: baseUrl,
+    token: token,
+    name: name,
+    trackIds: trackIds,
+  );
+}
+
 rust_online.UiOnlinePlaylist _playlistFromJson(Map<String, dynamic> json) {
   return rust_online.UiOnlinePlaylist(
     source: json['source'] as String? ?? 'netease',

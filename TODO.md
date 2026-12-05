@@ -962,6 +962,7 @@
 - [x] 网易云“我喜欢的音乐”独立 header（无渐变/header 播放控制、AppBar 同色不透明、上滑标题下滑渐显）与在线详情统一取色链路
 - [x] 网易云歌单/专辑 collection 页统一 M3ECard 网格、分段列表、骨架/空/错误状态
 - [x] 网易云 liked、详情、collection 页加入 M3E 下拉刷新，清缓存并重新同步官方账号数据
+- [x] 创建/收藏歌单详情信息头、选择模式、播放全部、批量下一首/收藏到歌单/下载占位/删除
 - [x] 无导航栏页面 MiniPlayer 四角统一大圆角
 - [x] 展开播放器 sheet 外层背景前 70% 渐显为不透明
 - [x] `MaterialYouThemeHost`：Android 使用系统 CorePalette 全部 palettes；桌面回退 accent color / 品牌 seed；resume 时刷新
