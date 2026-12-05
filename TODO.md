@@ -6,6 +6,7 @@
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
 ## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
+- [x] 网易云歌手详情：资料/关注统计、热门5首、全部歌曲、专辑分类、百科、相似艺人
 - [x] 网易云关注页：歌手/用户切换、懒加载、左滑取消关注+撤销
 
 - [x] 底栏改用 `material_3_expressive` 的 `M3ENavigationBar`

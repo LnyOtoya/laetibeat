@@ -210,6 +210,185 @@ class OnlineFollowUserPage {
   final bool hasMore;
 }
 
+class OnlineArtistDetail {
+  const OnlineArtistDetail({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    required this.avatarUrl,
+    required this.aliases,
+    required this.identities,
+    required this.briefDesc,
+    required this.albumCount,
+    required this.trackCount,
+    required this.mvCount,
+  });
+
+  final String id;
+  final String name;
+  final String? coverUrl;
+  final String? avatarUrl;
+  final List<String> aliases;
+  final List<String> identities;
+  final String briefDesc;
+  final int albumCount;
+  final int trackCount;
+  final int mvCount;
+
+  factory OnlineArtistDetail.fromJson(Map<String, dynamic> json) {
+    final aliases = json['alias'];
+    final identities = json['identities'];
+    return OnlineArtistDetail(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      coverUrl: json['cover'] as String?,
+      avatarUrl: json['avatar'] as String?,
+      aliases: aliases is List
+          ? aliases.map((value) => value.toString()).toList(growable: false)
+          : const <String>[],
+      identities: identities is List
+          ? identities.map((value) => value.toString()).toList(growable: false)
+          : const <String>[],
+      briefDesc: json['brief_desc'] as String? ?? '',
+      albumCount: _asInt(json['album_count']),
+      trackCount: _asInt(json['track_count']),
+      mvCount: _asInt(json['mv_count']),
+    );
+  }
+}
+
+class OnlineArtistFollowInfo {
+  const OnlineArtistFollowInfo({
+    required this.followed,
+    required this.fansCount,
+    required this.followCount,
+    required this.followDays,
+    required this.followDay,
+  });
+
+  final bool followed;
+  final int fansCount;
+  final int followCount;
+  final int followDays;
+  final String followDay;
+
+  factory OnlineArtistFollowInfo.fromJson(Map<String, dynamic> json) {
+    return OnlineArtistFollowInfo(
+      followed: json['followed'] as bool? ?? false,
+      fansCount: _asInt(json['fans_count']),
+      followCount: _asInt(json['follow_count']),
+      followDays: _asInt(json['follow_days']),
+      followDay: json['follow_day'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineArtistAlbum {
+  const OnlineArtistAlbum({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    required this.type,
+    required this.subType,
+    required this.size,
+    required this.publishTime,
+    required this.company,
+  });
+
+  final String id;
+  final String name;
+  final String? coverUrl;
+  final String type;
+  final String subType;
+  final int size;
+  final int publishTime;
+  final String company;
+
+  factory OnlineArtistAlbum.fromJson(Map<String, dynamic> json) {
+    return OnlineArtistAlbum(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      coverUrl: json['cover'] as String?,
+      type: json['type'] as String? ?? '',
+      subType: json['sub_type'] as String? ?? '',
+      size: _asInt(json['size']),
+      publishTime: _asInt(json['publish_time']),
+      company: json['company'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineArtistAlbumPage {
+  const OnlineArtistAlbumPage({required this.albums, required this.hasMore});
+
+  final List<OnlineArtistAlbum> albums;
+  final bool hasMore;
+}
+
+class OnlineArtistWikiSection {
+  const OnlineArtistWikiSection({required this.title, required this.text});
+
+  final String title;
+  final String text;
+
+  factory OnlineArtistWikiSection.fromJson(Map<String, dynamic> json) {
+    return OnlineArtistWikiSection(
+      title: json['title'] as String? ?? '',
+      text: json['text'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineArtistWiki {
+  const OnlineArtistWiki({required this.briefDesc, required this.sections});
+
+  final String briefDesc;
+  final List<OnlineArtistWikiSection> sections;
+}
+
+class OnlineArtistSongPage {
+  const OnlineArtistSongPage({
+    required this.tracks,
+    required this.total,
+    required this.hasMore,
+  });
+
+  final List<rust.UiTrack> tracks;
+  final int total;
+  final bool hasMore;
+}
+
+rust.UiTrack onlineTrackFromJson(Map<String, dynamic> json) {
+  final duration = _asInt(json['duration']);
+  final source = json['source'] as String? ?? 'netease';
+  final extra = json['extra'];
+  return rust.UiTrack(
+    id: json['id']?.toString() ?? '',
+    title: json['name'] as String? ?? '',
+    artist: json['artist'] as String? ?? '',
+    album: json['album'] as String? ?? '',
+    albumArtist: json['artist'] as String? ?? '',
+    albumId: json['album_id']?.toString() ?? '',
+    artistId: '',
+    duration: _durationLabel(duration),
+    durationSeconds: BigInt.from(duration),
+    path: '',
+    source: source,
+    sourceId: 'netease',
+    coverId: json['cover'] as String?,
+    sourceExtraJson: extra is Map
+        ? jsonEncode(Map<String, dynamic>.from(extra))
+        : null,
+    bitrate: _asInt(json['bitrate']),
+  );
+}
+
+String _durationLabel(int seconds) {
+  final minutes = seconds ~/ 60;
+  final rest = seconds % 60;
+  return '$minutes:${rest.toString().padLeft(2, '0')}';
+}
+
 class OnlineAlbumMeta {
   const OnlineAlbumMeta({
     required this.id,
@@ -359,6 +538,7 @@ Future<void> onlineSetArtistFollow(
     'followed': followed.toString(),
   });
   ref.invalidate(onlineFollowedArtistsPageProvider);
+  ref.invalidate(onlineArtistFollowInfoProvider);
 }
 
 Future<void> onlineSetUserFollow(
@@ -493,6 +673,135 @@ final onlineCollectedPlaylistsPageProvider =
         'limit': '${key.limit}',
       });
       return _playlistsFromData(data);
+    });
+
+final onlineArtistDetailProvider =
+    FutureProvider.family<OnlineArtistDetail, String>((ref, id) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/detail', {
+        'id': id,
+      });
+      final artist = data['artist'];
+      return OnlineArtistDetail.fromJson(
+        artist is Map ? Map<String, dynamic>.from(artist) : const {},
+      );
+    });
+
+final onlineArtistFollowInfoProvider =
+    FutureProvider.family<OnlineArtistFollowInfo, String>((ref, id) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/follow/count', {
+        'id': id,
+      });
+      return OnlineArtistFollowInfo.fromJson(data);
+    });
+
+final onlineArtistTopSongsProvider =
+    FutureProvider.family<List<rust.UiTrack>, String>((ref, id) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/top/songs', {
+        'id': id,
+      });
+      final tracks = data['tracks'];
+      return tracks is List
+          ? tracks
+                .whereType<Map>()
+                .map(
+                  (value) =>
+                      onlineTrackFromJson(Map<String, dynamic>.from(value)),
+                )
+                .toList(growable: false)
+          : const <rust.UiTrack>[];
+    });
+
+typedef OnlineArtistSongsKey = ({String id, int page, int limit, String order});
+
+final onlineArtistSongsPageProvider =
+    FutureProvider.family<OnlineArtistSongPage, OnlineArtistSongsKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/songs', {
+        'id': key.id,
+        'limit': '${key.limit}',
+        'offset': '${(key.page - 1) * key.limit}',
+        'order': key.order,
+      });
+      final tracks = data['tracks'];
+      return OnlineArtistSongPage(
+        tracks: tracks is List
+            ? tracks
+                  .whereType<Map>()
+                  .map(
+                    (value) =>
+                        onlineTrackFromJson(Map<String, dynamic>.from(value)),
+                  )
+                  .toList(growable: false)
+            : const <rust.UiTrack>[],
+        total: _asInt(data['total']),
+        hasMore: data['has_more'] as bool? ?? false,
+      );
+    });
+
+typedef OnlineArtistAlbumsKey = ({String id, int page, int limit});
+
+final onlineArtistAlbumsPageProvider =
+    FutureProvider.family<OnlineArtistAlbumPage, OnlineArtistAlbumsKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/albums', {
+        'id': key.id,
+        'limit': '${key.limit}',
+        'offset': '${(key.page - 1) * key.limit}',
+      });
+      final albums = data['albums'];
+      return OnlineArtistAlbumPage(
+        albums: albums is List
+            ? albums
+                  .whereType<Map>()
+                  .map(
+                    (value) => OnlineArtistAlbum.fromJson(
+                      Map<String, dynamic>.from(value),
+                    ),
+                  )
+                  .toList(growable: false)
+            : const <OnlineArtistAlbum>[],
+        hasMore: data['has_more'] as bool? ?? false,
+      );
+    });
+
+final onlineArtistWikiProvider =
+    FutureProvider.family<OnlineArtistWiki, String>((ref, id) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/desc', {'id': id});
+      final sections = data['introduction'];
+      return OnlineArtistWiki(
+        briefDesc: data['brief_desc'] as String? ?? '',
+        sections: sections is List
+            ? sections
+                  .whereType<Map>()
+                  .map(
+                    (value) => OnlineArtistWikiSection.fromJson(
+                      Map<String, dynamic>.from(value),
+                    ),
+                  )
+                  .toList(growable: false)
+            : const <OnlineArtistWikiSection>[],
+      );
+    });
+
+final onlineArtistSimilarProvider =
+    FutureProvider.family<List<OnlineArtist>, String>((ref, id) async {
+      final data = await _onlineGetData(ref, '/api/v1/artist/similar', {
+        'id': id,
+      });
+      final artists = data['artists'];
+      return artists is List
+          ? artists
+                .whereType<Map>()
+                .map(
+                  (value) =>
+                      OnlineArtist.fromJson(Map<String, dynamic>.from(value)),
+                )
+                .toList(growable: false)
+          : const <OnlineArtist>[];
     });
 
 final onlineFollowedArtistsPageProvider =

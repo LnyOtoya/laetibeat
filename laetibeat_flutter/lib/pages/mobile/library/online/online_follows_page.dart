@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design/design.dart';
 import '../../../../widgets/settings/online_provider.dart';
 import '../../mobile_navigation.dart';
+import '../../routes.dart';
+import 'online_artist_page.dart';
 import 'online_widgets.dart';
 
 enum _FollowTab { all, artists, users }
@@ -512,6 +514,18 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
     );
   }
 
+  void _openArtist(OnlineArtist artist) {
+    pushMobileRootPage(
+      context,
+      OnlineArtistDetailPage(
+        artistId: artist.id,
+        fallbackName: artist.name,
+        fallbackCover: artist.coverUrl,
+      ),
+      name: MobileRoutes.libraryArtists,
+    );
+  }
+
   Widget _buildArtistContent(M3EColorScheme scheme, double bottomInset) {
     final state = _artists;
     if (!state.initialized) {
@@ -566,6 +580,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
             scheme: scheme,
             itemCount: state.items.length,
             onDismiss: _unfollowArtist,
+            onTap: (int index) => _openArtist(state.items[index]),
             itemBuilder: (BuildContext context, int index) {
               final artist = state.items[index];
               return m3e_core.M3EListItem(
@@ -693,6 +708,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
     required int itemCount,
     required Future<bool> Function(int index) onDismiss,
     required Widget Function(BuildContext context, int index) itemBuilder,
+    void Function(int index)? onTap,
   }) {
     final containerColor = Color.alphaBlend(
       scheme.secondaryContainer.withValues(alpha: 0.55),
@@ -700,6 +716,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
     );
     return m3e_core.M3EDismissibleCardColumn(
       itemCount: itemCount,
+      onTap: onTap,
       onDismiss: (int index, DismissDirection direction) => onDismiss(index),
       style: m3e_core.M3EDismissibleCardStyle(
         direction: DismissDirection.endToStart,
