@@ -10,6 +10,7 @@ import '../../design/design.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/feedback/app_haptics.dart';
 import '../../shared/layout/app_bottom_inset.dart';
+import '../../widgets/app_update/app_update_dialog.dart';
 import '../../widgets/player/player_provider.dart';
 import 'home/mobile_home_page.dart';
 import 'library/mobile_library_page.dart';
@@ -46,6 +47,9 @@ class _MobileShellState extends ConsumerState<MobileShell>
   void initState() {
     super.initState();
     _playerSurfaceController = PlayerSurfaceController(vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeCheckAppUpdate(context, ref);
+    });
   }
 
   @override

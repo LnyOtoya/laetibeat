@@ -5,6 +5,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/source_links.dart';
+import '../app_update/app_update_dialog.dart';
 import 'app_info_provider.dart';
 import 'settings_pane.dart';
 
@@ -30,6 +31,12 @@ class AboutSettings extends ConsumerWidget {
       children: [
         //版本信息
         M3EListItem(headline: '版本', supportingText: versionText),
+        //检查更新
+        M3EListItem(
+          headline: '检查更新',
+          supportingText: '检查 GitHub 上的最新版本',
+          onTap: () => checkAppUpdateManually(context, ref),
+        ),
         //开源许可
         M3EListItem(
           headline: '开源许可',
