@@ -452,7 +452,7 @@ class _AlbumTracksSection extends ConsumerWidget {
     return tracksAsync.when(
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-        child: Center(child: M3ELoadingIndicator()),
+        child: Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
       ),
       error: (Object error, StackTrace stackTrace) => Padding(
         padding: const EdgeInsets.symmetric(

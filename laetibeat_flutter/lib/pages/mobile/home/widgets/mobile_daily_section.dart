@@ -96,6 +96,7 @@ class _MobileDailySectionState extends ConsumerState<MobileDailySection> {
       padding: EdgeInsets.symmetric(vertical: theme.spacing.md),
       child: Center(
         child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
           color: theme.colorScheme.primary,
           containerColor: theme.colorScheme.surfaceContainerHighest,
         ),

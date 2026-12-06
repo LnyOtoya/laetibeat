@@ -216,7 +216,7 @@ class _ArtistDetailPageState extends ConsumerState<ArtistDetailPage> {
               child: albumsAsync.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: Center(child: M3ELoadingIndicator()),
+                  child: Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
                 ),
                 error: (Object error, StackTrace stackTrace) => Padding(
                   padding: const EdgeInsets.symmetric(
@@ -536,7 +536,7 @@ class _ArtistBio extends StatelessWidget {
             biography.when(
               loading: () => const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: Center(child: M3ELoadingIndicator()),
+                child: Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
               ),
               error: (Object error, StackTrace stackTrace) => Text(
                 l10n.noArtistBio,

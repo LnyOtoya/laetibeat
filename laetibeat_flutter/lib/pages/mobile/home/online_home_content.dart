@@ -49,7 +49,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     final statuses = ref.watch(onlinePlatformStatusesProvider);
 
     return statuses.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
       error: (Object error, StackTrace? stack) => _Unavailable(
         bottomInset: bottomInset,
         message: '无法获取登录状态：$error',
@@ -70,7 +70,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
         final feed = ref.watch(onlineHomeFeedProvider((source: source)));
 
         return feed.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
           error: (Object error, StackTrace? stack) {
             // Cookie 过期时 host 会返回 401；直接回到登录提示，不展示错误页。
             if (error.toString().contains('需要登录在线音源')) {
@@ -1206,6 +1206,7 @@ class _PrivateFmRadioSectionState
                     height: 180,
                     child: Center(
                       child: M3ELoadingIndicator(
+                        variant: M3ELoadingIndicatorVariant.contained,
                         color: scheme.primary,
                         containerColor: scheme.surfaceContainerHighest,
                       ),
@@ -1750,6 +1751,7 @@ class _SeedRecommendationSectionState
                       height: 196,
                       child: Center(
                         child: M3ELoadingIndicator(
+                          variant: M3ELoadingIndicatorVariant.contained,
                           color: scheme.primary,
                           containerColor: scheme.surfaceContainerHighest,
                         ),
@@ -1884,6 +1886,7 @@ class _PrivateFmSection extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: Center(
                   child: M3ELoadingIndicator(
+                    variant: M3ELoadingIndicatorVariant.contained,
                     color: theme.colorScheme.primary,
                     containerColor: theme.colorScheme.surfaceContainerHighest,
                   ),

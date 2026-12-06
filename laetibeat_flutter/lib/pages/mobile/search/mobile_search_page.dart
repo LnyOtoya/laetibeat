@@ -16,6 +16,7 @@ import 'package:laetibeat/widgets/settings/music_library_provider.dart';
 import 'package:laetibeat/widgets/settings/online_provider.dart';
 import 'package:laetibeat/widgets/settings/persistence.dart';
 import 'package:laetibeat/widgets/settings/subsonic_provider.dart';
+import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -700,7 +701,7 @@ class _SearchResults extends ConsumerWidget {
       children.add(
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: LinearProgressIndicator(
+          child: m3e_core.M3ELinearProgressIndicator(
             minHeight: 2,
             color: theme.colorScheme.primary,
           ),
@@ -1343,6 +1344,7 @@ class _PagedSongsResultsState extends ConsumerState<_PagedSongsResults> {
       if (loading) {
         return Center(
           child: M3ELoadingIndicator(
+            variant: M3ELoadingIndicatorVariant.contained,
             color: theme.colorScheme.primary,
             containerColor: theme.colorScheme.surfaceContainerHighest,
           ),
@@ -1535,6 +1537,7 @@ class _LxPlatformResultsState extends ConsumerState<_LxPlatformResults> {
     if (_loading && _tracks.isEmpty) {
       return Center(
         child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
           color: theme.colorScheme.primary,
           containerColor: theme.colorScheme.surfaceContainerHighest,
         ),
@@ -1669,7 +1672,7 @@ Widget _empty(AppLocalizations l10n, {String? message}) {
 Widget _loading() {
   return const Padding(
     padding: EdgeInsets.symmetric(vertical: 32),
-    child: Center(child: CircularProgressIndicator()),
+    child: Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
   );
 }
 

@@ -348,7 +348,7 @@ class _MobileLxSourcesPageState extends ConsumerState<MobileLxSourcesPage> {
     AppLocalizations l10n,
   ) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained));
     }
     if (_error != null) {
       return Center(

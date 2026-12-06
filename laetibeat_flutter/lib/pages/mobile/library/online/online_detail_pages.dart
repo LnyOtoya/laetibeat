@@ -578,7 +578,7 @@ class _OnlinePlaylistCollectionPageState
         child: Center(
           child: SizedBox.square(
             dimension: 24,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+            child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 24),
           ),
         ),
       );
@@ -846,7 +846,7 @@ class _OnlineAlbumCollectionPageState
         child: Center(
           child: SizedBox.square(
             dimension: 24,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+            child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 24),
           ),
         ),
       );
@@ -897,7 +897,7 @@ class OnlineLikedSongsPage extends ConsumerWidget {
       loading: () => Scaffold(
         backgroundColor: scheme.surface,
         appBar: AppPageBar.detail(),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
       ),
       error: (Object error, StackTrace? stack) => Scaffold(
         backgroundColor: scheme.surface,
@@ -1133,7 +1133,7 @@ class _SaveToPlaylistDialogState extends ConsumerState<_SaveToPlaylistDialog> {
                 child: Center(
                   child: SizedBox.square(
                     dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 20),
                   ),
                 ),
               );
@@ -2066,7 +2066,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
         return const Center(child: Text('没有匹配结果'));
       }
       if (_loading) {
-        return const Center(child: CircularProgressIndicator());
+        return const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained));
       }
       if (_error != null) {
         return Center(
@@ -3087,7 +3087,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
           padding: EdgeInsets.all(AppSpacing.md),
           child: SizedBox.square(
             dimension: 24,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
+            child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 24),
           ),
         ),
       );

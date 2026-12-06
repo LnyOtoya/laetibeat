@@ -94,6 +94,7 @@ class _ArtistsLibraryViewState extends ConsumerState<ArtistsLibraryView> {
           if (localEntries.isEmpty) {
             return Center(
               child: M3ELoadingIndicator(
+                variant: M3ELoadingIndicatorVariant.contained,
                 color: theme.colorScheme.primary,
                 containerColor: theme.colorScheme.surfaceContainerHighest,
               ),

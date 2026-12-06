@@ -211,7 +211,7 @@ class _RecentSongsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final songs = ref.watch(onlineNeteaseRecentSongsProvider);
     return songs.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
       error: (error, _) => _RecentError(
         message: '网易云最近播放加载失败',
         detail: error.toString(),
@@ -250,7 +250,7 @@ class _RecentPlaylistsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final playlists = ref.watch(onlineNeteaseRecentPlaylistsProvider);
     return playlists.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
       error: (error, _) => _RecentError(
         message: '网易云最近歌单加载失败',
         detail: error.toString(),
@@ -295,7 +295,7 @@ class _RecentAlbumsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(onlineNeteaseRecentAlbumsProvider);
     return albums.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
       error: (error, _) => _RecentError(
         message: '网易云最近专辑加载失败',
         detail: error.toString(),

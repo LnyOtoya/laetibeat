@@ -239,6 +239,7 @@ class _RemoteLibraryViewState extends ConsumerState<RemoteLibraryView> {
   Widget _loading(M3EThemeData theme) {
     return Center(
       child: M3ELoadingIndicator(
+        variant: M3ELoadingIndicatorVariant.contained,
         color: theme.colorScheme.primary,
         containerColor: theme.colorScheme.surfaceContainerHighest,
       ),

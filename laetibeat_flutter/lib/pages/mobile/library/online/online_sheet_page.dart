@@ -119,7 +119,7 @@ class _SheetImage extends ConsumerWidget {
         loadingBuilder:
             (BuildContext context, Widget child, ImageChunkEvent? progress) {
               if (progress == null) return child;
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained));
             },
         errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
           return ColoredBox(

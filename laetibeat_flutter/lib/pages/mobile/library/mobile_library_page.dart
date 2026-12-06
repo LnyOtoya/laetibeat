@@ -423,7 +423,7 @@ class _OnlineUserProfileCard extends ConsumerWidget {
       loading: () => const _ProfileSurface(
         child: SizedBox(
           height: 160,
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
         ),
       ),
       error: (Object error, StackTrace? stack) => _ProfileSurface(

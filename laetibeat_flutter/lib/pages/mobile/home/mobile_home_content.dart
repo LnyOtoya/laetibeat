@@ -312,6 +312,7 @@ class _DiscoverySection extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: Center(
                   child: M3ELoadingIndicator(
+                    variant: M3ELoadingIndicatorVariant.contained,
                     color: theme.colorScheme.primary,
                     containerColor: theme.colorScheme.surfaceContainerHighest,
                   ),

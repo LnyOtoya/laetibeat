@@ -163,6 +163,7 @@ class _LxPlaylistPreviewPageState extends ConsumerState<LxPlaylistPreviewPage> {
       body: async.when(
         loading: () => Center(
           child: M3ELoadingIndicator(
+            variant: M3ELoadingIndicatorVariant.contained,
             color: theme.colorScheme.primary,
             containerColor: theme.colorScheme.surfaceContainerHighest,
           ),

@@ -284,6 +284,7 @@ class _SongsLibraryViewState extends ConsumerState<SongsLibraryView> {
         }
         return Center(
           child: M3ELoadingIndicator(
+            variant: M3ELoadingIndicatorVariant.contained,
             color: theme.colorScheme.primary,
             containerColor: theme.colorScheme.surfaceContainerHighest,
           ),

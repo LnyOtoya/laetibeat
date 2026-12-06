@@ -163,7 +163,7 @@ class _MobileOnlineLoginPageState extends ConsumerState<MobileOnlineLoginPage> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (_loading)
-                  const CircularProgressIndicator()
+                  const M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)
                 else if (_error != null)
                   _buildError(theme)
                 else if (_success)

@@ -324,6 +324,7 @@ class _LocalPlaylistDetailPageState
         body: detailAsync.when(
           loading: () => Center(
             child: M3ELoadingIndicator(
+              variant: M3ELoadingIndicatorVariant.contained,
               color: scheme.primary,
               containerColor: scheme.surfaceContainerHighest,
             ),

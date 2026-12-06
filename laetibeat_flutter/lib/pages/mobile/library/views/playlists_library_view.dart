@@ -181,6 +181,7 @@ class _PlaylistsLibraryViewState extends ConsumerState<PlaylistsLibraryView> {
     } else if (remoteAsync.isLoading && localEntries.isEmpty) {
       content = Center(
         child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
           color: theme.colorScheme.primary,
           containerColor: theme.colorScheme.surfaceContainerHighest,
         ),

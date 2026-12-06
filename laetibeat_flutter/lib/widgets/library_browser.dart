@@ -186,6 +186,7 @@ class _LibraryBrowserState extends ConsumerState<LibraryBrowser> {
         padding: EdgeInsets.only(top: theme.spacing.xxl),
         child: Center(
           child: M3ELoadingIndicator(
+            variant: M3ELoadingIndicatorVariant.contained,
             color: scheme.primary,
             containerColor: scheme.surfaceContainerHighest,
           ),
