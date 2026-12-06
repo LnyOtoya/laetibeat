@@ -73,6 +73,9 @@ lib/pages/desktop/
     desktop_netease_search_page.dart # 网易云桌面搜索
     desktop_netease_library_page.dart # 网易云桌面音乐库
     desktop_netease_liked_songs_page.dart # 我喜欢的音乐
+    desktop_netease_recent_page.dart      # 最近播放
+    desktop_netease_followed_artists_page.dart # 关注艺术家
+    desktop_netease_artist_page.dart      # 艺术家详情
     desktop_online_collection_page.dart   # 歌单 / 专辑集合
     desktop_online_tracks_page.dart  # 在线歌单 / 专辑详情
 

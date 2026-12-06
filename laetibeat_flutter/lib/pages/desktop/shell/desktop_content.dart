@@ -5,9 +5,11 @@ import '../../../app/app_mode.dart';
 import '../../../widgets/library_browser.dart';
 import '../desktop_navigation.dart';
 import '../home/home_content.dart';
+import '../online/desktop_netease_followed_artists_page.dart';
 import '../online/desktop_netease_home_page.dart';
 import '../online/desktop_netease_library_page.dart';
 import '../online/desktop_netease_liked_songs_page.dart';
+import '../online/desktop_netease_recent_page.dart';
 import '../online/desktop_netease_search_page.dart';
 import '../online/desktop_online_collection_page.dart';
 import '../search/search_view.dart';
@@ -52,6 +54,12 @@ class DesktopContent extends StatelessWidget {
       }
       if (destination == DesktopDestination.library) {
         return const DesktopNeteaseLibraryPage();
+      }
+      if (destination == DesktopDestination.recent) {
+        return const DesktopNeteaseRecentPage();
+      }
+      if (destination == DesktopDestination.followedArtists) {
+        return const DesktopNeteaseFollowedArtistsPage();
       }
       if (destination == DesktopDestination.likedSongs) {
         return const DesktopNeteaseLikedSongsPage();
