@@ -6,7 +6,10 @@ import '../../../widgets/library_browser.dart';
 import '../desktop_navigation.dart';
 import '../home/home_content.dart';
 import '../online/desktop_netease_home_page.dart';
+import '../online/desktop_netease_library_page.dart';
+import '../online/desktop_netease_liked_songs_page.dart';
 import '../online/desktop_netease_search_page.dart';
+import '../online/desktop_online_collection_page.dart';
 import '../search/search_view.dart';
 import '../settings/desktop_settings_page.dart';
 import 'desktop_placeholder_page.dart';
@@ -46,6 +49,22 @@ class DesktopContent extends StatelessWidget {
       }
       if (destination == DesktopDestination.search) {
         return const DesktopNeteaseSearchPage();
+      }
+      if (destination == DesktopDestination.library) {
+        return const DesktopNeteaseLibraryPage();
+      }
+      if (destination == DesktopDestination.likedSongs) {
+        return const DesktopNeteaseLikedSongsPage();
+      }
+      if (destination == DesktopDestination.createdPlaylists) {
+        return const DesktopOnlineCollectionPage(
+          kind: DesktopOnlineCollectionPageKind.createdPlaylists,
+        );
+      }
+      if (destination == DesktopDestination.savedAlbums) {
+        return const DesktopOnlineCollectionPage(
+          kind: DesktopOnlineCollectionPageKind.albums,
+        );
       }
       return DesktopPlaceholderPage(mode: mode, destination: destination);
     }
