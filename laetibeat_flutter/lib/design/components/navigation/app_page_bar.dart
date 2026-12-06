@@ -86,6 +86,7 @@ abstract final class AppPageBar {
   static PreferredSizeWidget detail({
     VoidCallback? onMenu,
     VoidCallback? onSearch,
+    VoidCallback? onShare,
     Color? backgroundColor,
     String? title,
     bool titleVisible = true,
@@ -93,6 +94,7 @@ abstract final class AppPageBar {
     return _AppDetailBar(
       onMenu: onMenu,
       onSearch: onSearch,
+      onShare: onShare,
       backgroundColor: backgroundColor,
       title: title,
       titleVisible: titleVisible,
@@ -283,6 +285,7 @@ class _AppDetailBar extends StatelessWidget implements PreferredSizeWidget {
   const _AppDetailBar({
     this.onMenu,
     this.onSearch,
+    this.onShare,
     this.backgroundColor,
     this.title,
     this.titleVisible = true,
@@ -290,6 +293,7 @@ class _AppDetailBar extends StatelessWidget implements PreferredSizeWidget {
 
   final VoidCallback? onMenu;
   final VoidCallback? onSearch;
+  final VoidCallback? onShare;
   final Color? backgroundColor;
   final String? title;
   final bool titleVisible;
@@ -356,6 +360,21 @@ class _AppDetailBar extends StatelessWidget implements PreferredSizeWidget {
               tapTargetSize: MaterialTapTargetSize.padded,
             ),
             child: const Icon(M3EIcons.search, size: 20),
+          ),
+        if (onShare != null)
+          m3e_core.M3EButton(
+            style: m3e_core.M3EButtonStyle.tonal,
+            shape: m3e_core.M3EButtonShape.round,
+            onPressed: onShare,
+            tooltip: '分享',
+            semanticLabel: '分享',
+            decoration: const m3e_core.M3EButtonDecoration(
+              minimumSize: Size(40, 40),
+              fixedSize: Size(40, 40),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            child: const Icon(M3EIcons.share, size: 20),
           ),
         m3e_core.M3EButton(
           style: m3e_core.M3EButtonStyle.tonal,

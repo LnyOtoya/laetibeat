@@ -351,6 +351,7 @@ class OnlinePrivateMessage {
     required this.shareSubtitle,
     required this.shareCoverUrl,
     required this.targetId,
+    required this.track,
     required this.time,
     required this.type,
   });
@@ -368,10 +369,12 @@ class OnlinePrivateMessage {
   final String shareSubtitle;
   final String? shareCoverUrl;
   final String targetId;
+  final rust.UiTrack? track;
   final int time;
   final int type;
 
   factory OnlinePrivateMessage.fromJson(Map<String, dynamic> json) {
+    final trackJson = json['track'];
     return OnlinePrivateMessage(
       id: json['id']?.toString() ?? '',
       fromUserId: json['from_user_id']?.toString() ?? '',
@@ -386,6 +389,9 @@ class OnlinePrivateMessage {
       shareSubtitle: json['share_subtitle'] as String? ?? '',
       shareCoverUrl: json['share_cover'] as String?,
       targetId: json['target_id']?.toString() ?? '',
+      track: trackJson is Map
+          ? onlineTrackFromJson(Map<String, dynamic>.from(trackJson))
+          : null,
       time: _asInt(json['time']),
       type: _asInt(json['type']),
     );
@@ -847,6 +853,22 @@ Future<void> onlineSetUserFollow(
   });
   ref.invalidate(onlineFollowedUsersPageProvider);
   ref.invalidate(onlineUserDetailProvider(userId));
+}
+
+Future<void> onlineSharePrivateResource(
+  WidgetRef ref, {
+  required String userId,
+  required String type,
+  required String id,
+  String message = '',
+}) async {
+  await _onlinePostFollowMutation(ref, '/api/v1/msg/private/share', {
+    'user_id': userId,
+    'type': type,
+    'id': id,
+    'msg': message,
+  });
+  ref.invalidate(onlinePrivateHistoryProvider(userId));
 }
 
 Future<void> onlineSendPrivateMessage(

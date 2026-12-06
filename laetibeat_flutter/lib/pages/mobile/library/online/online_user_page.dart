@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
+import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../design/design.dart';
+import '../../../../widgets/player/player_provider.dart';
 import '../../../../widgets/settings/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
@@ -419,6 +421,7 @@ class _OnlineUserChatPageState extends ConsumerState<OnlineUserChatPage> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _sending = false;
+  bool _didAutoScroll = false;
 
   @override
   void dispose() {
@@ -439,7 +442,7 @@ class _OnlineUserChatPageState extends ConsumerState<OnlineUserChatPage> {
       if (_scrollController.hasClients) {
         unawaited(
           _scrollController.animateTo(
-            0,
+            _scrollController.position.maxScrollExtent,
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
           ),
@@ -458,6 +461,52 @@ class _OnlineUserChatPageState extends ConsumerState<OnlineUserChatPage> {
       if (mounted) setState(() => _sending = false);
     }
   }
+
+  List<Object> _buildChatEntries(List<OnlinePrivateMessage> messages) {
+    final visible = messages.reversed.toList(growable: false);
+    final entries = <Object>[];
+    DateTime? previous;
+    for (final message in visible) {
+      final timestamp = _chatTimestamp(message.time);
+      final label = _chatTimeLabel(timestamp, previous);
+      if (label != null) entries.add(label);
+      entries.add(message);
+      previous = timestamp;
+    }
+    return entries;
+  }
+
+  DateTime _chatTimestamp(int value) {
+    final millis = value > 1000000000000 ? value : value * 1000;
+    return DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+
+  String? _chatTimeLabel(DateTime timestamp, DateTime? previous) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(timestamp.year, timestamp.month, timestamp.day);
+    if (previous == null || !_sameChatDay(previous, timestamp)) {
+      if (day == today) return '今天';
+      if (day == today.subtract(const Duration(days: 1))) return '昨天';
+      if (timestamp.year == now.year) {
+        return '${timestamp.month}月${timestamp.day}日';
+      }
+      return '${timestamp.year}年${timestamp.month}月${timestamp.day}日';
+    }
+    final gap = timestamp.difference(previous);
+    if (gap < const Duration(minutes: 30)) return null;
+    final ago = now.difference(timestamp);
+    if (!ago.isNegative && ago < const Duration(minutes: 1)) return '刚刚';
+    if (!ago.isNegative && ago < const Duration(hours: 1)) {
+      return '${ago.inMinutes}分钟前';
+    }
+    final hh = timestamp.hour.toString().padLeft(2, '0');
+    final mm = timestamp.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  bool _sameChatDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
   Widget build(BuildContext context) {
@@ -487,13 +536,30 @@ class _OnlineUserChatPageState extends ConsumerState<OnlineUserChatPage> {
                 if (messages.isEmpty) {
                   return const Center(child: Text('还没有私信，打个招呼吧'));
                 }
-                final visible = messages.reversed.toList(growable: false);
+                final entries = _buildChatEntries(messages);
+                if (!_didAutoScroll) {
+                  _didAutoScroll = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted || !_scrollController.hasClients) return;
+                    _scrollController.jumpTo(
+                      _scrollController.position.maxScrollExtent,
+                    );
+                  });
+                }
                 return ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  itemCount: visible.length,
+                  itemCount: entries.length,
                   itemBuilder: (BuildContext context, int index) {
-                    final message = visible[index];
+                    final entry = entries[index];
+                    if (entry is String) {
+                      return _ChatTimeSeparator(
+                        label: entry,
+                        theme: theme,
+                        scheme: scheme,
+                      );
+                    }
+                    final message = entry as OnlinePrivateMessage;
                     final mine = message.fromUserId != widget.uid;
                     return _MessageBubble(
                       message: message,
@@ -563,6 +629,33 @@ class _OnlineUserChatPageState extends ConsumerState<OnlineUserChatPage> {
   }
 }
 
+class _ChatTimeSeparator extends StatelessWidget {
+  const _ChatTimeSeparator({
+    required this.label,
+    required this.theme,
+    required this.scheme,
+  });
+
+  final String label;
+  final M3EThemeData theme;
+  final M3EColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Text(
+          label,
+          style: theme.typeScale.labelMedium.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.message,
@@ -614,7 +707,7 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
-class _ShareMessageBubble extends StatelessWidget {
+class _ShareMessageBubble extends ConsumerWidget {
   const _ShareMessageBubble({
     required this.message,
     required this.mine,
@@ -627,12 +720,27 @@ class _ShareMessageBubble extends StatelessWidget {
   final M3EColorScheme scheme;
   final M3EThemeData theme;
 
-  bool get _canOpen =>
-      message.targetId.isNotEmpty &&
-      (message.kind == 'playlist' || message.kind == 'album');
+  bool get _canOpen {
+    if (message.kind == 'song') return message.track != null;
+    return message.targetId.isNotEmpty &&
+        (message.kind == 'playlist' || message.kind == 'album');
+  }
 
-  void _open(BuildContext context) {
+  void _open(BuildContext context, WidgetRef ref) {
     if (!_canOpen) return;
+    if (message.kind == 'song') {
+      final track = message.track;
+      if (track != null) {
+        ref
+            .read(playerProvider.notifier)
+            .load(
+              <rust.UiTrack>[track],
+              0,
+              source: onlineSourceLabel('netease'),
+            );
+      }
+      return;
+    }
     if (message.kind == 'playlist') {
       pushMobileRootPage(
         context,
@@ -672,10 +780,18 @@ class _ShareMessageBubble extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final title = message.shareName.trim().isNotEmpty
         ? message.shareName
-        : message.shareTitle;
+        : (message.track?.title.trim().isNotEmpty == true
+              ? message.track!.title
+              : message.shareTitle);
+    final subtitle = message.shareSubtitle.trim().isNotEmpty
+        ? message.shareSubtitle
+        : (message.track?.artist ?? '');
+    final coverUrl = message.shareCoverUrl?.trim().isNotEmpty == true
+        ? message.shareCoverUrl
+        : message.track?.coverId;
     final label = message.shareTitle.trim().isNotEmpty
         ? message.shareTitle
         : '分享内容';
@@ -689,7 +805,7 @@ class _ShareMessageBubble extends StatelessWidget {
       child: Row(
         children: <Widget>[
           OnlineCover(
-            url: message.shareCoverUrl,
+            url: coverUrl,
             size: 64,
             borderRadius: BorderRadius.circular(16),
           ),
@@ -717,10 +833,10 @@ class _ShareMessageBubble extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (message.shareSubtitle.trim().isNotEmpty) ...<Widget>[
+                if (subtitle.isNotEmpty) ...<Widget>[
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
-                    message.shareSubtitle,
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.typeScale.bodySmall.copyWith(
@@ -750,7 +866,7 @@ class _ShareMessageBubble extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadii.lg),
-            onTap: _canOpen ? () => _open(context) : null,
+            onTap: _canOpen ? () => _open(context, ref) : null,
             child: card,
           ),
         ),

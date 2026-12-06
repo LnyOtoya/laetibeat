@@ -147,6 +147,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/user/artist", get(user_artist))
         .route("/api/v1/msg/private/history", get(private_message_history))
         .route("/api/v1/msg/private/send", post(send_private_message))
+        .route("/api/v1/msg/private/share", post(share_private_message))
         .route("/api/v1/user/recent/songs", get(recent_songs))
         .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
@@ -1154,6 +1155,15 @@ struct PrivateHistoryParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct PrivateShareParams {
+    user_id: String,
+    #[serde(rename = "type")]
+    kind: String,
+    id: String,
+    msg: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct CollectionParams {
     id: String,
     collected: bool,
@@ -1326,7 +1336,7 @@ async fn private_message_history(
     if let Some(message) = ncm_failure_message(&response.body, "读取私信失败") {
         return Err(api_error(StatusCode::BAD_GATEWAY, message));
     }
-    let messages = array_at(&response.body, "/msgs")
+    let mut messages = array_at(&response.body, "/msgs")
         .into_iter()
         .map(|item| {
             let raw_content = first_string(&item, &["msg", "content"]);
@@ -1336,25 +1346,55 @@ async fn private_message_history(
                 .unwrap_or(0);
             let share_title = first_string(&payload, &["title"]);
             let inner_text = first_string(&payload, &["msg"]);
-            let share_name = first_string(&payload, &["name", "songName", "albumName"]);
-            let target_id = first_string(&payload, &["id", "songId", "albumId"]);
-            let share_cover = payload
-                .get("coverImgUrl")
-                .or_else(|| payload.get("coverUrl"))
-                .or_else(|| payload.get("picUrl"))
-                .or_else(|| payload.pointer("/al/picUrl"))
-                .or_else(|| payload.pointer("/album/picUrl"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let share_subtitle = payload
-                .pointer("/creator/nickname")
-                .or_else(|| payload.pointer("/artist/name"))
-                .or_else(|| payload.pointer("/artists/0/name"))
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let kind = if payload_type == 4 || share_title.contains("歌单") {
+            let resource_key = if payload.get("playlist").is_some() {
                 "playlist"
-            } else if payload_type == 5 || share_title.contains("专辑") {
+            } else if payload.get("album").is_some() {
+                "album"
+            } else if payload.get("song").is_some() {
+                "song"
+            } else if payload.get("songInfo").is_some() {
+                "songInfo"
+            } else {
+                ""
+            };
+            let resource = if resource_key.is_empty() {
+                &payload
+            } else {
+                payload.get(resource_key).unwrap_or(&payload)
+            };
+            let share_name = first_string(resource, &["name", "songName", "albumName", "title"]);
+            let target_id = first_string(
+                resource,
+                &["id", "playlistId", "songId", "albumId", "resourceId"],
+            );
+            let share_cover = resource
+                .get("coverImgUrl")
+                .or_else(|| resource.get("coverUrl"))
+                .or_else(|| resource.get("cover_url"))
+                .or_else(|| resource.get("cover"))
+                .or_else(|| resource.get("picUrl"))
+                .or_else(|| resource.get("pic_url"))
+                .or_else(|| resource.get("img1v1Url"))
+                .or_else(|| resource.pointer("/al/picUrl"))
+                .or_else(|| resource.pointer("/album/picUrl"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let share_subtitle = resource
+                .pointer("/creator/nickname")
+                .or_else(|| resource.pointer("/artist/name"))
+                .or_else(|| resource.pointer("/artists/0/name"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let kind = if !resource_key.is_empty() {
+                match resource_key {
+                    "playlist" => "playlist",
+                    "album" => "album",
+                    "song" | "songInfo" => "song",
+                    _ => "share",
+                }
+            } else if payload_type == 4 || share_title.contains("歌单") {
+                "playlist"
+            } else if payload_type == 2 || share_title.contains("专辑") {
                 "album"
             } else if payload_type == 3
                 || share_title.contains("单曲")
@@ -1381,12 +1421,14 @@ async fn private_message_history(
             } else {
                 String::new()
             };
+            let from_user = item.get("fromUser").unwrap_or(&Value::Null);
+            let to_user = item.get("toUser").unwrap_or(&Value::Null);
             json!({
                 "id": first_string(&item, &["id", "msgId"]),
-                "from_user_id": first_string(&item, &["fromUser.userId", "fromUserId"]),
-                "from_nickname": first_string(&item, &["fromUser.nickname"]),
-                "from_avatar": normalize_https(&first_string(&item, &["fromUser.avatarUrl"])),
-                "to_user_id": first_string(&item, &["toUser.userId", "toUserId"]),
+                "from_user_id": first_string(from_user, &["userId", "id"]),
+                "from_nickname": first_string(from_user, &["nickname"]),
+                "from_avatar": normalize_https(&first_string(from_user, &["avatarUrl"])),
+                "to_user_id": first_string(to_user, &["userId", "id"]),
                 "content": raw_content,
                 "kind": kind,
                 "text": text,
@@ -1400,6 +1442,119 @@ async fn private_message_history(
             })
         })
         .collect::<Vec<_>>();
+
+    for message in &mut messages {
+        let kind = message
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let resource_id = message
+            .get("target_id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        if resource_id.is_empty() {
+            continue;
+        }
+        let cover_missing = message
+            .get("share_cover")
+            .and_then(Value::as_str)
+            .is_none_or(|value| value.trim().is_empty());
+        let name_missing = message
+            .get("share_name")
+            .and_then(Value::as_str)
+            .is_none_or(|value| value.trim().is_empty());
+        match kind.as_str() {
+            "playlist" if cover_missing || name_missing => {
+                if let Ok(detail) = client
+                    .playlist_detail(&NcmQuery::new().param("id", &resource_id))
+                    .await
+                {
+                    let playlist = detail.body.get("playlist").unwrap_or(&Value::Null);
+                    if name_missing {
+                        message["share_name"] = json!(first_string(playlist, &["name"]));
+                    }
+                    if cover_missing {
+                        message["share_cover"] = json!(normalize_https(&first_string(
+                            playlist,
+                            &["coverImgUrl", "coverUrl"],
+                        )));
+                    }
+                    if message
+                        .get("share_subtitle")
+                        .and_then(Value::as_str)
+                        .is_none_or(|value| value.trim().is_empty())
+                    {
+                        message["share_subtitle"] = json!(playlist
+                            .pointer("/creator/nickname")
+                            .and_then(Value::as_str)
+                            .unwrap_or(""));
+                    }
+                }
+            }
+            "album" if cover_missing || name_missing => {
+                if let Ok(detail) = client
+                    .album(&NcmQuery::new().param("id", &resource_id))
+                    .await
+                {
+                    let album = detail.body.get("album").unwrap_or(&Value::Null);
+                    if name_missing {
+                        message["share_name"] = json!(first_string(album, &["name"]));
+                    }
+                    if cover_missing {
+                        message["share_cover"] = json!(normalize_https(&first_string(
+                            album,
+                            &["picUrl", "blurPicUrl", "coverImgUrl"],
+                        )));
+                    }
+                    if message
+                        .get("share_subtitle")
+                        .and_then(Value::as_str)
+                        .is_none_or(|value| value.trim().is_empty())
+                    {
+                        message["share_subtitle"] = json!(album
+                            .pointer("/artist/name")
+                            .or_else(|| album.pointer("/artists/0/name"))
+                            .and_then(Value::as_str)
+                            .unwrap_or(""));
+                    }
+                }
+            }
+            "song" => {
+                if let Ok(detail) = client
+                    .song_detail(&NcmQuery::new().param("ids", &resource_id))
+                    .await
+                {
+                    if let Some(song) = detail
+                        .body
+                        .pointer("/songs/0")
+                        .or_else(|| detail.body.pointer("/data/0"))
+                    {
+                        let track = map_ne_song(song);
+                        message["track"] = track.clone();
+                        if name_missing {
+                            message["share_name"] =
+                                track.get("name").cloned().unwrap_or_else(|| json!(""));
+                        }
+                        if cover_missing {
+                            message["share_cover"] =
+                                track.get("cover").cloned().unwrap_or_else(|| json!(""));
+                        }
+                        if message
+                            .get("share_subtitle")
+                            .and_then(Value::as_str)
+                            .is_none_or(|value| value.trim().is_empty())
+                        {
+                            message["share_subtitle"] =
+                                track.get("artist").cloned().unwrap_or_else(|| json!(""));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
@@ -1426,6 +1581,66 @@ async fn send_private_message(
         .await
         .map_err(ncm_error)?;
     if let Some(message) = ncm_failure_message(&response.body, "发送私信失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({ "code": 200, "msg": "ok", "data": null })))
+}
+
+async fn share_private_message(
+    State(state): State<SharedState>,
+    Query(params): Query<PrivateShareParams>,
+) -> ApiResult {
+    let user_id = params.user_id.trim();
+    let id = params.id.trim();
+    if user_id.is_empty() || id.is_empty() {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "用户 ID 和资源 ID 不能为空",
+        ));
+    }
+    let msg = params.msg.unwrap_or_default();
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = match params.kind.as_str() {
+        "song" => {
+            client
+                .send_song(
+                    &NcmQuery::new()
+                        .param("user_ids", user_id)
+                        .param("id", id)
+                        .param("msg", &msg),
+                )
+                .await
+        }
+        "album" => {
+            client
+                .send_album(
+                    &NcmQuery::new()
+                        .param("user_ids", user_id)
+                        .param("id", id)
+                        .param("msg", &msg),
+                )
+                .await
+        }
+        "playlist" => {
+            client
+                .send_playlist(
+                    &NcmQuery::new()
+                        .param("user_ids", user_id)
+                        .param("playlist", id)
+                        .param("msg", &msg),
+                )
+                .await
+        }
+        other => {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                format!("不支持的分享类型: {other}"),
+            ))
+        }
+    }
+    .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "分享私信失败") {
         return Err(api_error(StatusCode::BAD_GATEWAY, message));
     }
     Ok(Json(json!({ "code": 200, "msg": "ok", "data": null })))

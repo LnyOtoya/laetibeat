@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
@@ -8,6 +10,7 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../design/design.dart';
 import '../../../../shared/layout/app_bottom_inset.dart';
@@ -25,6 +28,8 @@ import 'online_user_page.dart';
 import 'online_widgets.dart';
 
 enum OnlinePlaylistOrigin { unknown, created, collected }
+
+enum _PlaylistShareAction { privateMessage, copyLink, systemShare }
 
 class OnlinePlaylistDetailPage extends ConsumerWidget {
   const OnlinePlaylistDetailPage({
@@ -75,6 +80,8 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
       source: playlist.source,
       loadPage: loadPage,
       playlistId: playlist.id,
+      shareResourceType: 'playlist',
+      shareResourceId: playlist.id,
       origin: origin,
       playlistStyle: true,
       showCreatorHeader: true,
@@ -172,6 +179,8 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
       source: album.source,
       loadPage: loadPage,
       albumStyle: true,
+      shareResourceType: 'album',
+      shareResourceId: album.id,
       artistName: artist,
       artistAvatarUrl: artistAvatar,
       artistAvatarUrls: artists
@@ -936,6 +945,8 @@ class OnlineLikedSongsPage extends ConsumerWidget {
           source: playlist.source,
           loadPage: loadPage,
           likedStyle: true,
+          shareResourceType: 'playlist',
+          shareResourceId: playlist.id,
           showCreatorHeader: true,
           creatorName: creatorName,
           creatorAvatarUrl: profile?.avatarUrl,
@@ -1159,6 +1170,290 @@ class _SaveToPlaylistDialogState extends ConsumerState<_SaveToPlaylistDialog> {
   }
 }
 
+class _PlaylistShareOptions extends StatelessWidget {
+  const _PlaylistShareOptions({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      width: double.maxFinite,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typeScale.bodyMedium.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _ShareOption(
+            icon: M3EIcons.chat_bubble_outline,
+            title: '私信发送',
+            subtitle: '发送给关注的网易云用户',
+            onTap: () =>
+                Navigator.of(context).pop(_PlaylistShareAction.privateMessage),
+          ),
+          _ShareOption(
+            icon: M3EIcons.link,
+            title: '复制链接',
+            subtitle: '复制网页链接',
+            onTap: () =>
+                Navigator.of(context).pop(_PlaylistShareAction.copyLink),
+          ),
+          _ShareOption(
+            icon: M3EIcons.ios_share,
+            title: '系统分享',
+            subtitle: '通过微信、QQ 或其他应用发送',
+            onTap: () =>
+                Navigator.of(context).pop(_PlaylistShareAction.systemShare),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareOption extends StatelessWidget {
+  const _ShareOption({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadii.lg),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, color: scheme.primary),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: theme.typeScale.bodyLarge.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: theme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(M3EIcons.chevron_right, color: scheme.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareRecipientDialog extends ConsumerStatefulWidget {
+  const _ShareRecipientDialog();
+
+  @override
+  ConsumerState<_ShareRecipientDialog> createState() =>
+      _ShareRecipientDialogState();
+}
+
+class _ShareRecipientDialogState extends ConsumerState<_ShareRecipientDialog> {
+  final TextEditingController _controller = TextEditingController();
+  List<OnlineFollowUser>? _users;
+  Object? _error;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFollowedUsers();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFollowedUsers() async {
+    try {
+      final profile = await ref.read(onlineUserProfileProvider.future);
+      final users = <OnlineFollowUser>[];
+      var page = 1;
+      while (mounted && page <= 20) {
+        final result = await ref.read(
+          onlineFollowedUsersPageProvider((
+            uid: profile.uid.toString(),
+            page: page,
+            limit: 100,
+          )).future,
+        );
+        users.addAll(result.users);
+        if (!result.hasMore || result.users.isEmpty) break;
+        page += 1;
+      }
+      if (!mounted) return;
+      setState(() => _users = users);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final query = _query.trim().toLowerCase();
+    final users = _users;
+    final visible = users == null
+        ? const <OnlineFollowUser>[]
+        : (query.isEmpty
+              ? users
+              : users
+                    .where(
+                      (user) =>
+                          user.nickname.toLowerCase().contains(query) ||
+                          user.signature.toLowerCase().contains(query),
+                    )
+                    .toList(growable: false));
+    return SizedBox(
+      width: double.maxFinite,
+      height: 360,
+      child: Column(
+        children: <Widget>[
+          M3ESearchBar(
+            controller: _controller,
+            hintText: '搜索关注的用户',
+            leading: const Icon(M3EIcons.search),
+            showClearButton: true,
+            expandOnFocus: false,
+            autoFocus: true,
+            constraints: const BoxConstraints.tightFor(height: 48),
+            backgroundColor: WidgetStatePropertyAll<Color?>(
+              scheme.surfaceContainerHighest,
+            ),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Expanded(
+            child: users == null
+                ? (_error == null
+                      ? const Center(
+                          child: m3e_core.M3EContainedLoadingIndicator(
+                            width: 36,
+                            height: 36,
+                          ),
+                        )
+                      : Center(
+                          child: Text(
+                            '关注用户加载失败：$_error',
+                            textAlign: TextAlign.center,
+                          ),
+                        ))
+                : visible.isEmpty
+                ? Center(
+                    child: Text(
+                      query.isEmpty ? '还没有关注的用户' : '没有匹配的关注用户',
+                      style: theme.typeScale.bodyMedium.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: visible.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final user = visible[index];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(AppRadii.lg),
+                        onTap: () => Navigator.of(context).pop(user),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              M3EShapeContainer.circle(
+                                width: 40,
+                                height: 40,
+                                child: OnlineCover(
+                                  url: user.avatarUrl,
+                                  size: 40,
+                                  borderRadius: BorderRadius.zero,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      user.nickname,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.typeScale.bodyLarge.copyWith(
+                                        color: scheme.onSurface,
+                                      ),
+                                    ),
+                                    if (user.signature.trim().isNotEmpty)
+                                      Text(
+                                        user.signature,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.typeScale.bodySmall
+                                            .copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                M3EIcons.chevron_right,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class OnlineTracksScaffold extends ConsumerStatefulWidget {
   const OnlineTracksScaffold({
     super.key,
@@ -1168,6 +1463,8 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
     required this.source,
     required this.loadPage,
     this.playlistId,
+    this.shareResourceType,
+    this.shareResourceId,
     this.origin = OnlinePlaylistOrigin.unknown,
     this.playlistStyle = false,
     this.albumStyle = false,
@@ -1205,6 +1502,10 @@ class OnlineTracksScaffold extends ConsumerStatefulWidget {
 
   /// 当前歌单 ID；只有创建的歌单支持歌曲增删。
   final String? playlistId;
+
+  /// 当前详情页可分享的资源类型与 ID。
+  final String? shareResourceType;
+  final String? shareResourceId;
 
   /// 歌单来源，用于决定左滑删除等操作。
   final OnlinePlaylistOrigin origin;
@@ -1313,6 +1614,84 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
         .toList(growable: false);
   }
 
+  Future<void> _copyTrackName(rust.UiTrack track) async {
+    await Clipboard.setData(ClipboardData(text: track.title));
+    if (!mounted) return;
+    _showUndoSnack('已复制歌曲名：${track.title}');
+  }
+
+  Future<void> _shareResource() async {
+    final resourceId = widget.shareResourceId;
+    final resourceType = widget.shareResourceType;
+    if (resourceId == null ||
+        resourceId.isEmpty ||
+        resourceType == null ||
+        resourceType.isEmpty) {
+      return;
+    }
+    final label = widget.likedStyle
+        ? '我喜欢的音乐'
+        : (resourceType == 'album' ? '专辑' : '歌单');
+    final action = await M3EDialog.show<_PlaylistShareAction>(
+      context,
+      dialog: M3EDialog(
+        title: '分享$label',
+        icon: const Icon(M3EIcons.share),
+        content: _PlaylistShareOptions(name: widget.title),
+        actions: <Widget>[
+          M3EButton(
+            label: const Text('取消'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    final link = 'https://music.163.com/$resourceType?id=$resourceId';
+    final text = '分享$label：${widget.title}\n$link';
+    switch (action) {
+      case _PlaylistShareAction.copyLink:
+        await Clipboard.setData(ClipboardData(text: link));
+        if (mounted) _showUndoSnack('已复制歌单链接');
+      case _PlaylistShareAction.systemShare:
+        try {
+          await SharePlus.instance.share(
+            ShareParams(text: text, subject: widget.title),
+          );
+        } catch (error) {
+          if (mounted) _showUndoSnack('分享失败：$error');
+        }
+      case _PlaylistShareAction.privateMessage:
+        final user = await M3EDialog.show<OnlineFollowUser>(
+          context,
+          dialog: M3EDialog(
+            title: '选择私信收件人',
+            icon: const Icon(M3EIcons.chat_bubble_outline),
+            content: const _ShareRecipientDialog(),
+            actions: <Widget>[
+              M3EButton(
+                label: const Text('取消'),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || user == null) return;
+        try {
+          await onlineSharePrivateResource(
+            ref,
+            userId: user.id,
+            type: resourceType,
+            id: resourceId,
+            message: '分享$label：${widget.title}',
+          );
+          if (mounted) _showUndoSnack('已发送给 ${user.nickname}');
+        } catch (error) {
+          if (mounted) _showUndoSnack('发送失败：$error');
+        }
+    }
+  }
+
   void _onScroll() {
     if (widget.likedStyle || widget.playlistStyle || widget.albumStyle) {
       final bool next = _scrollController.offset > 140;
@@ -1414,6 +1793,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
               !(widget.playlistStyle || widget.albumStyle) && !_searching,
           appBar: AppPageBar.detail(
             onSearch: _canSearch ? _toggleSearch : null,
+            onShare: widget.shareResourceId == null ? null : _shareResource,
             backgroundColor:
                 widget.likedStyle || widget.playlistStyle || widget.albumStyle
                 ? headerColor
@@ -1970,37 +2350,40 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                             ),
                             itemBuilder: (BuildContext context, int _) {
                               final track = items[index];
-                              return m3e_core.M3EListItem(
-                                minHeight: 60,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 4,
-                                ),
-                                leading: OnlineCover(
-                                  url: track.coverId,
-                                  size: 52,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                headline: Text(
-                                  track.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                supportingText: Text(
-                                  track.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                headlineStyle: baseTheme.typeScale.bodyMedium
-                                    .copyWith(color: listForeground),
-                                supportingTextStyle: baseTheme
-                                    .typeScale
-                                    .bodySmall
-                                    .copyWith(
-                                      color: listForeground.withValues(
-                                        alpha: 0.9,
+                              return GestureDetector(
+                                onLongPress: () => _copyTrackName(track),
+                                child: m3e_core.M3EListItem(
+                                  minHeight: 60,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 4,
+                                  ),
+                                  leading: OnlineCover(
+                                    url: track.coverId,
+                                    size: 52,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  headline: Text(
+                                    track.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  supportingText: Text(
+                                    track.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  headlineStyle: baseTheme.typeScale.bodyMedium
+                                      .copyWith(color: listForeground),
+                                  supportingTextStyle: baseTheme
+                                      .typeScale
+                                      .bodySmall
+                                      .copyWith(
+                                        color: listForeground.withValues(
+                                          alpha: 0.9,
+                                        ),
                                       ),
-                                    ),
+                                ),
                               );
                             },
                           ),
@@ -2606,40 +2989,43 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
               isLiked: _isTrackLiked(track.id, likedIds),
             ),
             itemBuilder: (BuildContext context, int _) {
-              return m3e_core.M3EListItem(
-                minHeight: 60,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 4,
-                ),
-                leading: OnlineCover(
-                  url: track.coverId,
-                  size: 52,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                headline: Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                supportingText: Text(
-                  track.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: track.trackNumber == null
-                    ? null
-                    : Text(
-                        track.trackNumber!.toString().padLeft(2, '0'),
-                        style: baseTheme.typeScale.bodySmall.copyWith(
-                          color: listForeground.withValues(alpha: 0.8),
+              return GestureDetector(
+                onLongPress: () => _copyTrackName(track),
+                child: m3e_core.M3EListItem(
+                  minHeight: 60,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
+                  leading: OnlineCover(
+                    url: track.coverId,
+                    size: 52,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  headline: Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  supportingText: Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: track.trackNumber == null
+                      ? null
+                      : Text(
+                          track.trackNumber!.toString().padLeft(2, '0'),
+                          style: baseTheme.typeScale.bodySmall.copyWith(
+                            color: listForeground.withValues(alpha: 0.8),
+                          ),
                         ),
-                      ),
-                headlineStyle: baseTheme.typeScale.bodyMedium.copyWith(
-                  color: listForeground,
-                ),
-                supportingTextStyle: baseTheme.typeScale.bodySmall.copyWith(
-                  color: listForeground.withValues(alpha: 0.9),
+                  headlineStyle: baseTheme.typeScale.bodyMedium.copyWith(
+                    color: listForeground,
+                  ),
+                  supportingTextStyle: baseTheme.typeScale.bodySmall.copyWith(
+                    color: listForeground.withValues(alpha: 0.9),
+                  ),
                 ),
               );
             },
