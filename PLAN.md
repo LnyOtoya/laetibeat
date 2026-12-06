@@ -1,6 +1,6 @@
 # Laetibeat 多音源计划
 
-> 状态（2026-12-06）：`native` 已通过 PR #1 合入 `main`；当前稳定版本 `v1.5.1`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
+> 状态（2026-12-06）：`native` 已通过 PR #1 合入 `main`；当前稳定版本 `v1.5.2`（发布准备中）。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
 > 最后更新：2026-12-06
 > 关联文档：`docs/native-modes-migration.md`（native 设计）、`docs/musicapi-migration.md`（gomusic 分支历史）、`docs/release-checklist.md`（发版）、`TODO.md`（工程债）、`THIRD_PARTY_NOTICES.md`（许可）
 >

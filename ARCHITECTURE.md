@@ -1,7 +1,7 @@
 # Laetibeat Architecture
 
 > 最后更新：2026-12-06
-> 当前版本：`main` @ `v1.5.1`（e2aa02a）。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
+> 当前版本：`main` @ `v1.5.2`（发布准备中）。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
@@ -13,7 +13,7 @@ api        旧网易云 Node API 历史，冻结
 mode-navigation / ui-skin-architecture / feature 分支  已合并并保留
 ```
 
-最近发布：`v1.0.0`（2026-11-26）至 `v1.5.1`（2026-12-06），CI 与 Release workflow 均已通过。
+最近发布：`v1.0.0`（2026-11-26）至 `v1.5.1`（2026-12-06）；`v1.5.2` 待发布。
 
 模式：
 
