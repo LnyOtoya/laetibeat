@@ -17,6 +17,7 @@ import 'online/online_fans_page.dart';
 import 'online/online_follows_page.dart';
 import 'online/online_level_page.dart';
 import 'online/online_widgets.dart';
+import '../stats/online_listen_footprint_page.dart';
 
 Future<void> _refreshOnlineLibrary(WidgetRef ref) async {
   await onlineClearCache(ref);
@@ -609,11 +610,10 @@ class _OnlineUserProfileContent extends StatelessWidget {
                     name: MobileRoutes.libraryArtists,
                   );
                 case 3:
-                  _openPlaceholder(
+                  pushMobileRootPage(
                     context,
-                    title: '听歌时长',
-                    message: '累计听歌 ${profile.listenHours} 小时，详情将在后续接入',
-                    icon: M3EIcons.bar_chart,
+                    const OnlineListenFootprintPage(),
+                    name: MobileRoutes.stats,
                   );
               }
             },
@@ -631,24 +631,6 @@ class _OnlineUserProfileContent extends StatelessWidget {
       return '${(value / 10000).toStringAsFixed(1)}万';
     }
     return '$value';
-  }
-
-  static void _openPlaceholder(
-    BuildContext context, {
-    required String title,
-    required String message,
-    required IconData icon,
-  }) {
-    pushMobileRootPage(
-      context,
-      _LibraryPlaceholderPage(
-        title: title,
-        message: message,
-        icon: icon,
-        showLayout: false,
-      ),
-      name: MobileRoutes.library,
-    );
   }
 }
 

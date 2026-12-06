@@ -103,16 +103,6 @@ List<Widget> mobileTabBarActions(BuildContext context) {
       ),
     ),
     M3EIconButton(
-      key: const ValueKey<String>('tab-stats'),
-      variant: M3EIconButtonVariant.standard,
-      icon: const Icon(M3EIcons.bar_chart),
-      tooltip: '统计',
-      onPressed: () {
-        if (mobileCurrentRouteName.value == MobileRoutes.stats) return;
-        _mobileRootNavigator(context).pushNamed(MobileRoutes.stats);
-      },
-    ),
-    M3EIconButton(
       key: const ValueKey<String>('tab-listen-together'),
       variant: M3EIconButtonVariant.standard,
       icon: const Icon(M3EIcons.group),
