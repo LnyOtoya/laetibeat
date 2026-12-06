@@ -107,6 +107,12 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/music/search", get(search))
         .route("/api/v1/music/url", get(song_url))
         .route("/api/v1/music/lyric", get(lyric))
+        .route("/api/v1/song/wiki", get(song_wiki))
+        .route("/api/v1/song/wiki/info", get(song_wiki))
+        .route("/api/v1/style/detail", get(style_detail))
+        .route("/api/v1/style/songs", get(style_songs))
+        .route("/api/v1/sheet/list", get(sheet_list))
+        .route("/api/v1/sheet/preview", get(sheet_preview))
         .route("/api/v1/login/qr", get(qr_create))
         .route("/api/v1/login/qr/status", get(qr_status))
         .route("/api/v1/music/qualities", get(qualities))
@@ -305,6 +311,10 @@ fn should_cache_request(method: &Method, path: &str) -> bool {
         && path != "/api/v1/album/meta"
         && path != "/api/v1/playlist/meta"
         && path != "/api/v1/album/status"
+        && path != "/api/v1/song/wiki"
+        && path != "/api/v1/song/wiki/info"
+        && !path.starts_with("/api/v1/style/")
+        && !path.starts_with("/api/v1/sheet/")
         && !path.starts_with("/api/v1/login/")
         && !path.starts_with("/api/v1/system/")
 }
@@ -1165,6 +1175,25 @@ struct PrivateHistoryParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct StyleParams {
+    #[serde(rename = "tagId")]
+    tag_id: String,
+    size: Option<u32>,
+    cursor: Option<u32>,
+    sort: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SheetParams {
+    id: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct WikiParams {
+    id: String,
+}
+
+#[derive(Debug, Deserialize)]
 struct AnnualReportParams {
     year: String,
 }
@@ -1290,6 +1319,333 @@ async fn user_profile_playlists(
         "msg": "ok",
         "data": { "playlists": playlists, "has_more": has_more }
     })))
+}
+
+async fn style_detail(
+    State(state): State<SharedState>,
+    Query(params): Query<StyleParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .style_detail(&NcmQuery::new().param("tagId", &params.tag_id))
+        .await
+        .map_err(ncm_error)?;
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": response.body.get("data").cloned().unwrap_or(Value::Null),
+    })))
+}
+
+async fn style_songs(
+    State(state): State<SharedState>,
+    Query(params): Query<StyleParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .style_song(
+            &NcmQuery::new()
+                .param("tagId", &params.tag_id)
+                .param("size", &params.size.unwrap_or(20).to_string())
+                .param("cursor", &params.cursor.unwrap_or(0).to_string())
+                .param("sort", &params.sort.unwrap_or(0).to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let songs = songs_at(data, &["/songs"])
+        .into_iter()
+        .map(|item| map_ne_song(&item))
+        .collect::<Vec<_>>();
+    let page = data.get("page").cloned().unwrap_or(Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "songs": songs, "page": page }
+    })))
+}
+
+async fn sheet_list(
+    State(state): State<SharedState>,
+    Query(params): Query<SheetParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .sheet_list(&NcmQuery::new().param("id", &params.id))
+        .await
+        .map_err(ncm_error)?;
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": response.body.get("data").cloned().unwrap_or(Value::Null),
+    })))
+}
+
+async fn sheet_preview(
+    State(state): State<SharedState>,
+    Query(params): Query<SheetParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .sheet_preview(&NcmQuery::new().param("id", &params.id))
+        .await
+        .map_err(ncm_error)?;
+    let pages = array_at(&response.body, "/data")
+        .into_iter()
+        .map(|item| {
+            json!({
+                "page": first_i64(&item, &["pageNumber", "page"]).unwrap_or(0),
+                "url": normalize_https(&first_string(&item, &["url"])),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "pages": pages }
+    })))
+}
+
+async fn song_wiki(
+    State(state): State<SharedState>,
+    Query(params): Query<WikiParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let ext_json = json!({
+        "states": {
+            "playingResource": {
+                "current": params.id,
+                "scene": "songWiki"
+            }
+        }
+    });
+    let response = client
+        .request(
+            "/api/link/page/parent/relation/construct/info",
+            json!({
+                "extJson": ext_json.to_string(),
+                "positionCode": "songWikiMainPosition"
+            }),
+            RequestOption {
+                crypto: CryptoType::Eapi,
+                ..RequestOption::default()
+            },
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取歌曲百科失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let blocks = data
+        .pointer("/blocks/0/rnData/blocks")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let block = |code: &str| {
+        blocks
+            .iter()
+            .find(|item| item.get("blockCode").and_then(Value::as_str) == Some(code))
+    };
+    let song_info = block("wikiSubBlockSongInfoVo");
+    let base_info = block("wikiSubBlockBaseInfoVo");
+    let entertainment = block("wikiSubBlockEntertainmentVo");
+    let mv = block("wikiSubBlockMvInfoVo");
+    let sheet = block("wikiSubBlockSheetInfoVo");
+    let summary = song_info
+        .and_then(|item| item.pointer("/blockInfo/desc"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let base_values = base_info
+        .map(|item| wiki_base_values(item))
+        .unwrap_or_default();
+    let mut language = String::new();
+    let mut publish_time = String::new();
+    let mut release_version = String::new();
+    let mut bpm = String::new();
+    let mut genres = Vec::new();
+    let mut tags = Vec::new();
+    for value in &base_values {
+        let title = value.get("title").and_then(Value::as_str).unwrap_or("");
+        let content = value.get("content").and_then(Value::as_str).unwrap_or("");
+        match title {
+            "语种" => language = content.to_string(),
+            "发行时间" => publish_time = content.to_string(),
+            "发行版本" => release_version = content.to_string(),
+            "BPM" => bpm = content.to_string(),
+            "曲风" => genres = array_at(value, "/values"),
+            "推荐标签" => tags = array_at(value, "/values"),
+            _ => {}
+        }
+    }
+    let entertainments = entertainment
+        .map(|item| {
+            array_at(item, "/blockInfo/wikiSubElementVos")
+                .into_iter()
+                .map(|entry| {
+                    json!({
+                        "id": entry.get("id").cloned().unwrap_or(Value::Null),
+                        "title": first_string(&entry, &["title"]),
+                        "type": first_string(&entry, &["type"]),
+                        "resource_type": first_string(&entry, &["resourceType"]),
+                        "image": normalize_https(&first_string(&entry, &["imgUrl"])),
+                        "jump_url": first_string(&entry, &["jumpUrl"]),
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let mvs = mv
+        .map(|item| {
+            array_at(item, "/blockInfo/wikiSubElementVos")
+                .into_iter()
+                .map(|entry| {
+                    json!({
+                        "title": first_string(&entry, &["title"]),
+                        "artists": first_string(&entry, &["artists"]),
+                        "play_count": first_i64(&entry, &["playNum"]).unwrap_or(0),
+                        "cover": normalize_https(&first_string(&entry, &["imgUrl"])),
+                        "publish_time": first_string(&entry, &["publishTime"]),
+                        "duration": first_i64(&entry, &["duration"]).unwrap_or(0),
+                        "jump_url": first_string(&entry, &["jumpUrl"]),
+                        "id": mv_id_from_jump(&first_string(&entry, &["jumpUrl"])),
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let sheets = sheet
+        .map(|item| {
+            array_at(item, "/blockInfo/wikiSubElementVos")
+                .into_iter()
+                .map(|entry| {
+                    let instruments = array_at(&entry, "/type")
+                        .into_iter()
+                        .map(|instrument| {
+                            json!({
+                                "code": first_i64(&instrument, &["code"]).unwrap_or(0),
+                                "name": first_string(&instrument, &["name"]),
+                                "icon": normalize_https(&first_string(&instrument, &["icon"])),
+                            })
+                        })
+                        .collect::<Vec<_>>();
+                    json!({
+                        "id": first_i64(&entry, &["id"]).unwrap_or(0),
+                        "name": first_string(&entry, &["name"]),
+                        "instruments": instruments,
+                        "cover": normalize_https(&first_string(&entry, &["coverImageUrl"])),
+                        "total_page_size": first_i64(&entry, &["totalPageSize"]).unwrap_or(0),
+                        "difficulty": first_string(&entry, &["difficulty"]),
+                        "music_key": first_string(&entry, &["musicKey"]),
+                        "play_version": first_string(&entry, &["playVersion"]),
+                        "chord_name": first_string(&entry, &["chordName"]),
+                        "bpm": first_i64(&entry, &["bpm"]).unwrap_or(0),
+                        "jump_url": first_string(&entry, &["jumpUrl"]),
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let ugc = client
+        .ugc_song_get(&NcmQuery::new().param("id", &params.id))
+        .await
+        .ok()
+        .and_then(|response| response.body.get("data").cloned())
+        .unwrap_or(Value::Null);
+    let people = |key: &str| {
+        array_at(&ugc, &format!("/{key}"))
+            .into_iter()
+            .map(|item| {
+                json!({
+                    "id": first_string(&item, &["artistId", "id"]),
+                    "name": first_string(&item, &["artistName", "name"]),
+                    "avatar": normalize_https(&first_string(&item, &["avatarPicUrl", "avatarUrl"])),
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    let album = ugc.get("albumRepVo").unwrap_or(&Value::Null);
+    let instrument = base_values
+        .iter()
+        .find(|item| item.get("title").and_then(Value::as_str) == Some("乐器"))
+        .and_then(|item| item.get("content"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "id": params.id,
+            "summary": summary,
+            "bpm": bpm,
+            "language": if language.is_empty() {
+                first_string(&ugc, &["language"])
+            } else {
+                language
+            },
+            "publish_time": first_i64(&ugc, &["publishTime"]).unwrap_or(0),
+            "release_date": publish_time,
+            "release_version": release_version,
+            "instrument": instrument,
+            "genres": genres,
+            "tags": tags,
+            "entertainments": entertainments,
+            "mvs": mvs,
+            "sheets": sheets,
+            "base_values": base_values,
+            "title": first_string(&ugc, &["songName", "name"]),
+            "subtitle": first_string(&ugc, &["songSubTitle", "transName"]),
+            "duration": first_i64(&ugc, &["duration"]).unwrap_or(0),
+            "album": {
+                "id": first_string(album, &["albumId", "id"]),
+                "name": first_string(album, &["albumName", "name"]),
+            },
+            "artists": people("artistRepVos"),
+            "lyricists": people("lyricArtists"),
+            "composers": people("composeArtists"),
+            "arrangers": people("arrangeArtists"),
+            "has_lyrics": ugc.get("lyricContent").and_then(Value::as_str).is_some_and(|v| !v.trim().is_empty()),
+        }
+    })))
+}
+
+fn wiki_base_values(block: &Value) -> Vec<Value> {
+    array_at(block, "/blockInfo/wikiSubElementVos")
+        .into_iter()
+        .map(|entry| {
+            let values = array_at(&entry, "/wikiSubMetaVos")
+                .into_iter()
+                .map(|meta| {
+                    json!({
+                        "id": meta.get("id").cloned().unwrap_or(Value::Null),
+                        "text": first_string(&meta, &["text"]),
+                        "jump_url": first_string(&meta, &["jumpUrl"]),
+                    })
+                })
+                .collect::<Vec<_>>();
+            json!({
+                "pattern": first_i64(&entry, &["pattern"]).unwrap_or(0),
+                "title": first_string(&entry, &["title"]),
+                "content": first_string(&entry, &["content"]),
+                "values": values,
+            })
+        })
+        .collect()
+}
+
+fn mv_id_from_jump(jump: &str) -> String {
+    jump.trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .to_string()
 }
 
 async fn annual_report(

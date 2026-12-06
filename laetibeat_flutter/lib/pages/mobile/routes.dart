@@ -14,6 +14,7 @@ abstract final class MobileRoutes {
   static const String search = '/search';
   static const String searchResults = '/search/results';
   static const String playback = '/player';
+  static const String songWiki = '/player/song-wiki';
   static const String albumDetail = '/library/albums/detail';
   static const String artistDetail = '/library/artists/detail';
   static const String artistHotSongs = '/library/artists/hot-songs';

@@ -22,6 +22,9 @@ import 'squish_button_row.dart';
 import 'lyrics_search_dialog.dart';
 import 'lyrics_view.dart';
 import 'queue_panel.dart';
+import '../../pages/mobile/library/online/online_song_wiki_page.dart';
+import '../../pages/mobile/mobile_navigation.dart';
+import '../../pages/mobile/routes.dart';
 
 //共享播放面板:三个区域(来源区/播放显示区/控制区)
 //主页/搜索/音乐库右侧默认显示;全屏页复用同一面板
@@ -913,10 +916,20 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
   Widget _moreMenu(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = M3ETheme.of(context).colorScheme;
+    final track = ref.read(playerProvider).current;
     return M3EMenu.entries(
       position: M3EMenuAnchorPosition.bottomEnd,
       entries: [
         M3EMenuEntry(label: l10n.addToQueue),
+        if (track != null && track.source == 'netease')
+          M3EMenuEntry(
+            label: '歌曲百科',
+            onPressed: () => pushMobileRootPage(
+              context,
+              OnlineSongWikiPage(track: track),
+              name: MobileRoutes.songWiki,
+            ),
+          ),
         M3EMenuEntry(
           label: l10n.searchLyrics,
           onPressed: () {

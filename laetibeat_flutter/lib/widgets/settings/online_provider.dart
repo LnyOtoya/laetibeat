@@ -63,6 +63,309 @@ class OnlineMembership {
   }
 }
 
+class OnlineWikiPerson {
+  const OnlineWikiPerson({
+    required this.id,
+    required this.name,
+    required this.avatarUrl,
+  });
+
+  final String id;
+  final String name;
+  final String? avatarUrl;
+
+  factory OnlineWikiPerson.fromJson(Map<String, dynamic> json) {
+    return OnlineWikiPerson(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      avatarUrl: json['avatar'] as String?,
+    );
+  }
+}
+
+class OnlineWikiAlbum {
+  const OnlineWikiAlbum({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory OnlineWikiAlbum.fromJson(Map<String, dynamic> json) {
+    return OnlineWikiAlbum(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineWikiMeta {
+  const OnlineWikiMeta({
+    required this.id,
+    required this.text,
+    required this.jumpUrl,
+  });
+
+  final String id;
+  final String text;
+  final String? jumpUrl;
+
+  factory OnlineWikiMeta.fromJson(Map<String, dynamic> json) {
+    return OnlineWikiMeta(
+      id: json['id']?.toString() ?? '',
+      text: json['text'] as String? ?? '',
+      jumpUrl: json['jump_url'] as String?,
+    );
+  }
+}
+
+class OnlineWikiEntertainment {
+  const OnlineWikiEntertainment({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.resourceType,
+    required this.imageUrl,
+    required this.jumpUrl,
+  });
+
+  final String id;
+  final String title;
+  final String type;
+  final String resourceType;
+  final String? imageUrl;
+  final String? jumpUrl;
+}
+
+class OnlineWikiMv {
+  const OnlineWikiMv({
+    required this.id,
+    required this.title,
+    required this.artists,
+    required this.playCount,
+    required this.coverUrl,
+    required this.publishTime,
+    required this.duration,
+  });
+
+  final String id;
+  final String title;
+  final String artists;
+  final int playCount;
+  final String? coverUrl;
+  final String publishTime;
+  final int duration;
+}
+
+class OnlineWikiInstrument {
+  const OnlineWikiInstrument({
+    required this.code,
+    required this.name,
+    required this.iconUrl,
+  });
+
+  final int code;
+  final String name;
+  final String? iconUrl;
+}
+
+class OnlineWikiSheet {
+  const OnlineWikiSheet({
+    required this.id,
+    required this.name,
+    required this.instruments,
+    required this.coverUrl,
+    required this.totalPageSize,
+    required this.difficulty,
+    required this.musicKey,
+    required this.playVersion,
+    required this.chordName,
+    required this.bpm,
+  });
+
+  final int id;
+  final String name;
+  final List<OnlineWikiInstrument> instruments;
+  final String? coverUrl;
+  final int totalPageSize;
+  final String difficulty;
+  final String musicKey;
+  final String playVersion;
+  final String chordName;
+  final int bpm;
+}
+
+class OnlineSongWiki {
+  const OnlineSongWiki({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.summary,
+    required this.bpm,
+    required this.language,
+    required this.publishTime,
+    required this.releaseDate,
+    required this.releaseVersion,
+    required this.instrument,
+    required this.duration,
+    required this.album,
+    required this.artists,
+    required this.lyricists,
+    required this.composers,
+    required this.arrangers,
+    required this.genres,
+    required this.tags,
+    required this.tagItems,
+    required this.entertainments,
+    required this.mvs,
+    required this.sheets,
+    required this.mvIds,
+    required this.hasLyrics,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final String summary;
+  final String bpm;
+  final String language;
+  final int publishTime;
+  final String releaseDate;
+  final String releaseVersion;
+  final String instrument;
+  final int duration;
+  final OnlineWikiAlbum album;
+  final List<OnlineWikiPerson> artists;
+  final List<OnlineWikiPerson> lyricists;
+  final List<OnlineWikiPerson> composers;
+  final List<OnlineWikiPerson> arrangers;
+  final List<OnlineWikiMeta> genres;
+  final List<String> tags;
+  final List<OnlineWikiMeta> tagItems;
+  final List<OnlineWikiEntertainment> entertainments;
+  final List<OnlineWikiMv> mvs;
+  final List<OnlineWikiSheet> sheets;
+  final List<String> mvIds;
+  final bool hasLyrics;
+
+  factory OnlineSongWiki.fromJson(Map<String, dynamic> json) {
+    List<OnlineWikiPerson> people(dynamic value) => value is List
+        ? value
+              .whereType<Map>()
+              .map(
+                (item) =>
+                    OnlineWikiPerson.fromJson(Map<String, dynamic>.from(item)),
+              )
+              .toList(growable: false)
+        : const <OnlineWikiPerson>[];
+    List<OnlineWikiMeta> metas(dynamic value) => value is List
+        ? value
+              .whereType<Map>()
+              .map(
+                (item) =>
+                    OnlineWikiMeta.fromJson(Map<String, dynamic>.from(item)),
+              )
+              .toList(growable: false)
+        : const <OnlineWikiMeta>[];
+    final album = json['album'];
+    final tagItems = metas(json['tags']);
+    final mvs = json['mvs'] is List
+        ? (json['mvs'] as List)
+              .whereType<Map>()
+              .map((item) {
+                final map = Map<String, dynamic>.from(item);
+                return OnlineWikiMv(
+                  id: map['id']?.toString() ?? '',
+                  title: map['title'] as String? ?? '',
+                  artists: map['artists'] as String? ?? '',
+                  playCount: _asInt(map['play_count']),
+                  coverUrl: map['cover'] as String?,
+                  publishTime: map['publish_time'] as String? ?? '',
+                  duration: _asInt(map['duration']),
+                );
+              })
+              .toList(growable: false)
+        : const <OnlineWikiMv>[];
+    final sheets = json['sheets'] is List
+        ? (json['sheets'] as List)
+              .whereType<Map>()
+              .map((item) {
+                final map = Map<String, dynamic>.from(item);
+                final instruments = map['instruments'];
+                return OnlineWikiSheet(
+                  id: _asInt(map['id']),
+                  name: map['name'] as String? ?? '',
+                  instruments: instruments is List
+                      ? instruments
+                            .whereType<Map>()
+                            .map((value) {
+                              final instrument = Map<String, dynamic>.from(
+                                value,
+                              );
+                              return OnlineWikiInstrument(
+                                code: _asInt(instrument['code']),
+                                name: instrument['name'] as String? ?? '',
+                                iconUrl: instrument['icon'] as String?,
+                              );
+                            })
+                            .toList(growable: false)
+                      : const <OnlineWikiInstrument>[],
+                  coverUrl: map['cover'] as String?,
+                  totalPageSize: _asInt(map['total_page_size']),
+                  difficulty: map['difficulty'] as String? ?? '',
+                  musicKey: map['music_key'] as String? ?? '',
+                  playVersion: map['play_version'] as String? ?? '',
+                  chordName: map['chord_name'] as String? ?? '',
+                  bpm: _asInt(map['bpm']),
+                );
+              })
+              .toList(growable: false)
+        : const <OnlineWikiSheet>[];
+    final entertainments = json['entertainments'] is List
+        ? (json['entertainments'] as List)
+              .whereType<Map>()
+              .map((item) {
+                final map = Map<String, dynamic>.from(item);
+                return OnlineWikiEntertainment(
+                  id: map['id']?.toString() ?? '',
+                  title: map['title'] as String? ?? '',
+                  type: map['type'] as String? ?? '',
+                  resourceType: map['resource_type'] as String? ?? '',
+                  imageUrl: map['image'] as String?,
+                  jumpUrl: map['jump_url'] as String?,
+                );
+              })
+              .toList(growable: false)
+        : const <OnlineWikiEntertainment>[];
+    return OnlineSongWiki(
+      id: json['id']?.toString() ?? '',
+      title: json['title'] as String? ?? '',
+      subtitle: json['subtitle'] as String? ?? '',
+      summary: json['summary'] as String? ?? '',
+      bpm: json['bpm']?.toString() ?? '',
+      language: json['language'] as String? ?? '',
+      publishTime: _asInt(json['publish_time']),
+      releaseDate: json['release_date'] as String? ?? '',
+      releaseVersion: json['release_version'] as String? ?? '',
+      instrument: json['instrument'] as String? ?? '',
+      duration: _asInt(json['duration']),
+      album: album is Map
+          ? OnlineWikiAlbum.fromJson(Map<String, dynamic>.from(album))
+          : const OnlineWikiAlbum(id: '', name: ''),
+      artists: people(json['artists']),
+      lyricists: people(json['lyricists']),
+      composers: people(json['composers']),
+      arrangers: people(json['arrangers']),
+      genres: metas(json['genres']),
+      tags: tagItems.map((item) => item.text).toList(growable: false),
+      tagItems: tagItems,
+      entertainments: entertainments,
+      mvs: mvs,
+      sheets: sheets,
+      mvIds: mvs.map((item) => item.id).toList(growable: false),
+      hasLyrics: json['has_lyrics'] as bool? ?? false,
+    );
+  }
+}
+
 class OnlineListenDaily {
   const OnlineListenDaily({
     required this.period,
@@ -1025,6 +1328,78 @@ final onlineListenYearProvider = FutureProvider<OnlineListenYearReport>((
               .toList(growable: false)
         : const <OnlineListenYearItem>[],
   );
+});
+
+class OnlineSheetPage {
+  const OnlineSheetPage({required this.page, required this.url});
+
+  final int page;
+  final String url;
+}
+
+final onlineStyleDetailProvider =
+    FutureProvider.family<Map<String, dynamic>, String>((ref, tagId) async {
+      return _onlineGetData(ref, '/api/v1/style/detail', {'tagId': tagId});
+    });
+
+typedef OnlineStyleSongsKey = ({String tagId, int cursor, int size});
+
+final onlineStyleSongsProvider =
+    FutureProvider.family<List<rust.UiTrack>, OnlineStyleSongsKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/style/songs', {
+        'tagId': key.tagId,
+        'cursor': '${key.cursor}',
+        'size': '${key.size}',
+        'sort': '0',
+      });
+      final songs = data['songs'];
+      return songs is List
+          ? songs
+                .whereType<Map>()
+                .map(
+                  (item) =>
+                      onlineTrackFromJson(Map<String, dynamic>.from(item)),
+                )
+                .toList(growable: false)
+          : const <rust.UiTrack>[];
+    });
+
+final onlineSheetListProvider =
+    FutureProvider.family<Map<String, dynamic>, String>((ref, songId) async {
+      return _onlineGetData(ref, '/api/v1/sheet/list', {'id': songId});
+    });
+
+final onlineSheetPreviewProvider =
+    FutureProvider.family<List<OnlineSheetPage>, String>((ref, sheetId) async {
+      final data = await _onlineGetData(ref, '/api/v1/sheet/preview', {
+        'id': sheetId,
+      });
+      final pages = data['pages'];
+      return pages is List
+          ? pages
+                .whereType<Map>()
+                .map(
+                  (item) => OnlineSheetPage(
+                    page: _asInt(item['page']),
+                    url: item['url'] as String? ?? '',
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineSheetPage>[];
+    });
+
+final onlineSongWikiProvider = FutureProvider.family<OnlineSongWiki, String>((
+  ref,
+  songId,
+) async {
+  final data = await _onlineGetData(ref, '/api/v1/song/wiki/info', {
+    'id': songId,
+    'v': '3',
+  });
+  return OnlineSongWiki.fromJson(data);
 });
 
 final onlineAnnualReportProvider =
