@@ -5,6 +5,18 @@
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
+## 2026-12-06 网易云听歌足迹本地化（feature/local-listen-footprint）
+
+- [x] `play_events` schema v2：新增 `playback_origin` 与 `(source, started_at)` 索引
+- [x] 本周 / 本月改由本机 `play_events` 聚合，包含洛雪后备、排除试听
+- [x] 修复在线音源随机 instance id 导致听歌足迹查询为空
+- [x] 常听列表显示封面并支持点击播放
+- [x] 周柱状图改用 `primary` / `tertiary` 高饱和取色
+- [x] 日期范围统一为“x月x日 - x月x日”
+- [x] 本地午夜刷新；最新周 / 月自动跨周期，历史周期不跳转
+- [x] 周 / 月本地数据与官方年度回归验证
+- [ ] 真机验证封面、点击播放、柱状图颜色、日期格式与自动跨周期（需后续允许 build/install）
+
 ## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
 - [x] 共享专辑详情骨架并迁移本地/OpenSubsonic 专辑页
 - [x] 共享歌单详情骨架并迁移本地/OpenSubsonic 歌单页

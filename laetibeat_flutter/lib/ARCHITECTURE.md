@@ -123,7 +123,14 @@ lib/pages/mobile/
   search/                       # 搜索与结果页面
   settings/                     # 设置及子页面
   player/                       # 播放器及 MiniPlayer
+  stats/                        # 本地统计与网易云听歌足迹
 ```
+
+移动端统计：
+
+- 本地 / Subsonic 使用 `widgets/player/playback_stats.dart` 与 `pages/mobile/stats/` 的本地统计页。
+- 网易云模式的本周 / 本月由 `pages/mobile/stats/local_listen_footprint_provider.dart` 从本机 `play_events` 聚合，年度继续使用官方报告。
+- 播放会话由 `playback_session_tracker.dart` 写入 `play_events`，并携带 `playback_origin` 区分网易云原生、洛雪后备和试听。
 
 移动端新增页面时，建议继续放在 `lib/pages/mobile/` 下，例如：
 
@@ -150,6 +157,7 @@ lib/widgets/player/cover_provider.dart
 lib/widgets/player/lyric_provider.dart
 lib/widgets/player/lyrics_view.dart
 lib/widgets/player/playback_backend.dart
+lib/widgets/player/playback_session_tracker.dart
 lib/core/playback/laetibeat_audio_handler.dart
 
 lib/widgets/settings/music_library_provider.dart
