@@ -143,6 +143,11 @@ class _LxUrlCacheEntry {
 
 class PlayerNotifier extends Notifier<PlayerState> {
   static const Duration _lxUrlTtl = Duration(minutes: 5);
+  static const int _maxAutoSkips = 3;
+
+  int _autoSkipCount = 0;
+  bool _handlingFailure = false;
+  String? _engineRetryTrackKey;
 
   /// LX URLs are short-lived and source resolution is expensive. Keep only a
   /// small in-memory cache; expired URLs are re-resolved before playback.
@@ -246,16 +251,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         state = state.copyWith(bufferedPosition: position);
       }),
     );
-    _subs.add(
-      _backend.errorStream.listen((message) {
-        final trimmed = message.trim();
-        if (trimmed.isEmpty) return;
-        state = state.copyWith(
-          phase: PlaybackPhase.error,
-          errorMessage: _playbackErrorMessage(trimmed),
-        );
-      }),
-    );
+    _subs.add(_backend.errorStream.listen(_onBackendError));
 
     ref.onDispose(() {
       _fadeCommandGeneration++;
@@ -314,6 +310,64 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void _onPlaying(bool on) {
     state = state.copyWith(isPlaying: on);
     _sessionTracker.onPlaying(on);
+  }
+
+  String _trackKey(rust.UiTrack track) =>
+      '${track.source}\u0000${track.sourceId}\u0000${track.id}';
+
+  void _onBackendError(String message) {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) return;
+    final track = state.current;
+    if (track == null) return;
+    final key = _trackKey(track);
+    if (_engineRetryTrackKey != key) {
+      _engineRetryTrackKey = key;
+      unawaited(_retryAfterEngineError(track, trimmed));
+      return;
+    }
+    unawaited(_handlePlaybackFailure(track, StateError(trimmed)));
+  }
+
+  Future<void> _retryAfterEngineError(
+    rust.UiTrack track,
+    String message,
+  ) async {
+    if (state.current != track) return;
+    debugPrint('播放引擎错误，尝试重试一次: $message');
+    state = state.copyWith(isPlaying: false, phase: PlaybackPhase.error);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (state.current != track) return;
+    if (track.source == 'lx') _invalidateLxUrl(track);
+    await _openResolved(track, attempt: 1);
+  }
+
+  Future<void> _handlePlaybackFailure(rust.UiTrack track, Object error) async {
+    if (_handlingFailure) return;
+    _handlingFailure = true;
+    try {
+      final queue = state.queue;
+      final index = state.currentIndex;
+      final key = _trackKey(track);
+      debugPrint('播放失败: $error; track=$key; autoSkips=$_autoSkipCount');
+      if (queue.length > 1 && _autoSkipCount < _maxAutoSkips) {
+        _autoSkipCount++;
+        final next = (index + 1) % queue.length;
+        play(next);
+        return;
+      }
+      _mediaLoaded = false;
+      state = state.copyWith(
+        isPlaying: false,
+        phase: PlaybackPhase.error,
+        errorMessage: _playbackErrorMessage(error),
+      );
+      try {
+        await _backend.stop();
+      } catch (_) {}
+    } finally {
+      _handlingFailure = false;
+    }
   }
 
   /// 播放会话达到阈值后写入 Rust 统计库
@@ -547,6 +601,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _mediaLoaded = true;
     _pendingPosition = Duration.zero;
     _currentNeteaseScrobbleEligible = false;
+    _engineRetryTrackKey = null;
     _sessionTracker.onTrackChanged(tracks[idx]);
     unawaited(_openResolved(tracks[idx]));
     // 队列内容变化才写队列文件;状态文件另写
@@ -706,6 +761,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _mediaLoaded = true;
     _pendingPosition = Duration.zero;
     _currentNeteaseScrobbleEligible = false;
+    _engineRetryTrackKey = null;
     _sessionTracker.onTrackChanged(track);
     unawaited(_openResolved(track));
     unawaited(_saveState());
@@ -762,27 +818,19 @@ class PlayerNotifier extends Notifier<PlayerState> {
         isPreview: playbackTrack.isPreview,
         errorMessage: null,
       );
+      _autoSkipCount = 0;
       _reportNowPlaying(track);
       await _fadeAfterOpen(fadeCommandGeneration);
     } catch (e) {
       if (generation != _openGeneration) return;
-      if (track.source == 'lx' && attempt < 1) {
-        debugPrint('LX 播放失败，清除 URL 缓存并重试一次: $e');
-        _invalidateLxUrl(track);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (attempt < 1) {
+        debugPrint('打开曲目失败，重试一次: $e');
+        if (track.source == 'lx') _invalidateLxUrl(track);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
         if (generation != _openGeneration) return;
         return _openResolved(track, attempt: attempt + 1);
       }
-      debugPrint('打开曲目失败: $e');
-      _mediaLoaded = false;
-      state = state.copyWith(
-        isPlaying: false,
-        phase: PlaybackPhase.error,
-        errorMessage: _playbackErrorMessage(e),
-      );
-      try {
-        await _backend.stop();
-      } catch (_) {}
+      await _handlePlaybackFailure(track, e);
     }
   }
 
@@ -796,6 +844,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final track = state.current;
     if (track == null) return;
     clearError();
+    _autoSkipCount = 0;
+    _engineRetryTrackKey = null;
     if (track.source == 'lx') _invalidateLxUrl(track);
     await _openResolved(track);
   }
@@ -1248,12 +1298,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
 
-    // 试听片段播完不要自动切下一首：用户还没听到完整歌曲，
-    // 继续切歌会被误认为播放异常。停在试听末尾，等用户手动处理。
+    // 试听片段结束后仍然按队列继续；只有队列确实没有下一首时才停在末尾。
+    // 这样预览曲目不会阻塞整个队列的连续播放。
     if (state.isPreview) {
-      debugPrint('网易云试听结束，停止而不再自动切歌');
-      state = state.copyWith(position: state.duration, isPlaying: false);
-      return;
+      debugPrint('试听片段结束，按当前队列继续');
     }
 
     // 随机模式:优先选本轮未播放过的曲目;本轮听完且非列表循环时停在末尾

@@ -103,17 +103,6 @@ List<Widget> mobileTabBarActions(BuildContext context) {
       ),
     ),
     M3EIconButton(
-      key: const ValueKey<String>('tab-listen-together'),
-      variant: M3EIconButtonVariant.standard,
-      icon: const Icon(M3EIcons.group),
-      tooltip: '一起听',
-      onPressed: () => pushMobileRootPage(
-        context,
-        const MobileListenTogetherPage(),
-        name: MobileRoutes.listenTogether,
-      ),
-    ),
-    M3EIconButton(
       key: const ValueKey<String>('tab-settings'),
       variant: M3EIconButtonVariant.standard,
       icon: const Icon(M3EIcons.settings),
