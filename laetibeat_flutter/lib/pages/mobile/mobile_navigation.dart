@@ -422,22 +422,41 @@ class MobileNavigatorObserver extends NavigatorObserver {
     _setRoute(route);
   }
 
+  /// 返回到无名路由时，必须清空当前路由名。
+  ///
+  /// Shell 根路由和部分 `M3ECard` 容器路由没有 settings.name。此前这里
+  /// 直接复用上一个命名路由，导致从二级页返回后 navbar 继续按二级页隐藏；
+  /// 进入 MiniPlayer 再退出时路由栈变化才恢复。
+  void _setRouteAfterPop(Route<dynamic>? previousRoute) {
+    final String? name = previousRoute?.settings.name;
+    if (name == null || name.isEmpty) {
+      mobileCurrentRouteName.value = null;
+      return;
+    }
+    mobileCurrentRouteName.value = name;
+  }
+
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (_isPopup(route)) return;
-    _setRoute(previousRoute);
+    _setRouteAfterPop(previousRoute);
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (_isPopup(route)) return;
-    _setRoute(previousRoute);
+    _setRouteAfterPop(previousRoute);
   }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     if (_isPopup(newRoute)) return;
-    _setRoute(newRoute ?? oldRoute);
+    final String? name = newRoute?.settings.name ?? oldRoute?.settings.name;
+    if (name == null || name.isEmpty) {
+      mobileCurrentRouteName.value = null;
+      return;
+    }
+    mobileCurrentRouteName.value = name;
   }
 }
 
