@@ -148,6 +148,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/user/listen/report", get(listen_report))
         .route("/api/v1/user/listen/year", get(listen_year))
         .route("/api/v1/user/listen/today/songs", get(listen_today_songs))
+        .route("/api/v1/user/annual/report", get(annual_report))
         .route("/api/v1/user/follow", post(set_user_follow))
         .route("/api/v1/user/detail", get(user_detail_public))
         .route("/api/v1/user/playlists", get(user_profile_playlists))
@@ -1162,6 +1163,11 @@ struct PrivateHistoryParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct AnnualReportParams {
+    year: String,
+}
+
+#[derive(Debug, Deserialize)]
 struct ListenReportParams {
     #[serde(rename = "type")]
     kind: Option<String>,
@@ -1281,6 +1287,30 @@ async fn user_profile_playlists(
         "code": 200,
         "msg": "ok",
         "data": { "playlists": playlists, "has_more": has_more }
+    })))
+}
+
+async fn annual_report(
+    State(state): State<SharedState>,
+    Query(params): Query<AnnualReportParams>,
+) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .summary_annual(&NcmQuery::new().param("year", &params.year))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取年度报告失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let report = response.body.get("data").cloned().unwrap_or(Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "year": params.year,
+            "report": report,
+        }
     })))
 }
 

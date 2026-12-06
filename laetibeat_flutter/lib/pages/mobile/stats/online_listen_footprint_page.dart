@@ -1,15 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design/design.dart';
+import '../../../widgets/player/player_provider.dart';
 import '../../../widgets/settings/online_provider.dart';
-import '../library/online/online_widgets.dart';
 import '../mobile_navigation.dart';
+import '../library/online/online_artist_page.dart';
+import '../library/online/online_widgets.dart';
+import '../routes.dart';
 
 enum _ListenPeriod { week, month, year }
 
@@ -25,6 +29,7 @@ class _OnlineListenFootprintPageState
     extends ConsumerState<OnlineListenFootprintPage> {
   _ListenPeriod _period = _ListenPeriod.week;
   late DateTime _anchor;
+  int? _selectedYear;
   Timer? _pollTimer;
 
   @override
@@ -178,11 +183,7 @@ class _OnlineListenFootprintPageState
         : _snapshot(ref).value;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppPageBar.subpage(
-        title: '听歌足迹',
-        onSearch: () => openMobileSearch(context),
-        showLayout: false,
-      ),
+      appBar: AppPageBar.settings(title: '听歌足迹'),
       body: Column(
         children: <Widget>[
           Padding(
@@ -311,14 +312,10 @@ class _OnlineListenFootprintPageState
             icon: M3EIcons.bar_chart,
           );
         }
-        final today = isLatest
-            ? ref.watch(onlineListenTodaySongsProvider)
-            : null;
         return m3e_core.M3EPullToRefreshIndicator(
           onRefresh: () async {
             if (isLatest) {
               ref.invalidate(onlineListenRealtimeProvider(_type));
-              ref.invalidate(onlineListenTodaySongsProvider);
               await ref.read(onlineListenRealtimeProvider(_type).future);
             } else {
               ref.invalidate(
@@ -368,8 +365,15 @@ class _OnlineListenFootprintPageState
                   theme: theme,
                 ),
               ],
-              if (today != null)
-                _TodaySection(async: today, scheme: scheme, theme: theme),
+              if (_period == _ListenPeriod.month) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                _MonthCalendar(
+                  month: _start,
+                  daily: data.daily,
+                  scheme: scheme,
+                  theme: theme,
+                ),
+              ],
             ],
           ),
         );
@@ -405,28 +409,77 @@ class _OnlineListenFootprintPageState
             icon: M3EIcons.bar_chart,
           );
         }
-        final total = report.years.fold<int>(
-          0,
-          (sum, item) => sum + item.playDuration,
+        int? latestReportYear;
+        for (final item in report.years) {
+          if (item.year <= 2024) {
+            latestReportYear = item.year;
+            break;
+          }
+        }
+        final defaultYear = latestReportYear ?? report.years.first.year;
+        final selectedYear =
+            _selectedYear != null &&
+                report.years.any(
+                  (OnlineListenYearItem item) => item.year == _selectedYear,
+                )
+            ? _selectedYear!
+            : defaultYear;
+        final selected = report.years.firstWhere(
+          (OnlineListenYearItem item) => item.year == selectedYear,
         );
+        final details = selectedYear <= 2024
+            ? ref.watch(onlineAnnualReportProvider(selectedYear))
+            : null;
+        final detailsWidget = details != null
+            ? details.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                  child: Center(
+                    child: m3e_core.M3EContainedLoadingIndicator(
+                      width: 44,
+                      height: 44,
+                    ),
+                  ),
+                ),
+                error: (Object error, StackTrace stack) => _AnnualNotice(
+                  text: '$selectedYear 年度报告详情加载失败',
+                  scheme: scheme,
+                  theme: theme,
+                ),
+                data: (Map<String, dynamic> data) =>
+                    _AnnualDetails(data: data, scheme: scheme, theme: theme),
+              )
+            : _AnnualNotice(
+                text: '$selectedYear 年度报告暂未开放',
+                scheme: scheme,
+                theme: theme,
+              );
         return ListView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + bottomInset),
+          padding: EdgeInsets.only(top: 8, bottom: 24 + bottomInset),
           children: <Widget>[
-            _ListenHero(
-              label: '年度听歌足迹',
-              duration: total,
-              listenDays: 0,
-              songCount: report.years.fold<int>(
-                0,
-                (sum, item) => sum + item.playNum,
-              ),
-              redCount: 0,
+            _YearSelector(
+              years: report.years,
+              selectedYear: selectedYear,
               scheme: scheme,
               theme: theme,
+              onSelected: (int year) => setState(() => _selectedYear = year),
             ),
             const SizedBox(height: AppSpacing.md),
-            for (final item in report.years)
-              _YearCard(item: item, scheme: scheme, theme: theme),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _AnnualHero(
+                year: selectedYear,
+                playNum: selected.playNum,
+                playDuration: selected.playDuration,
+                scheme: scheme,
+                theme: theme,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: detailsWidget,
+            ),
           ],
         );
       },
@@ -461,6 +514,1026 @@ class _OnlineListenFootprintPageState
     }
     return '${start.month}月${start.day}日 - ${end.month}月${end.day}日';
   }
+}
+
+class _YearSelector extends StatelessWidget {
+  const _YearSelector({
+    required this.years,
+    required this.selectedYear,
+    required this.scheme,
+    required this.theme,
+    required this.onSelected,
+  });
+
+  final List<OnlineListenYearItem> years;
+  final int selectedYear;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(left: 16),
+      child: Row(
+        children: <Widget>[
+          for (final item in years)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: M3EButton(
+                style: item.year == selectedYear
+                    ? M3EButtonStyle.filled
+                    : M3EButtonStyle.tonal,
+                size: M3EButtonSize.sm,
+                onPressed: () => onSelected(item.year),
+                child: Text('${item.year}'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnnualHero extends StatelessWidget {
+  const _AnnualHero({
+    required this.year,
+    required this.playNum,
+    required this.playDuration,
+    required this.scheme,
+    required this.theme,
+  });
+
+  final int year;
+  final int playNum;
+  final int playDuration;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final hours = playDuration ~/ 3600;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(32),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            '$year 年度听歌',
+            style: theme.typeScale.labelLarge.copyWith(
+              color: scheme.onPrimaryContainer.withValues(alpha: 0.75),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '$playNum 首',
+            style: theme.typeScale.displaySmall.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '听歌总数',
+            style: theme.typeScale.bodySmall.copyWith(
+              color: scheme.onPrimaryContainer.withValues(alpha: 0.68),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            '$hours 小时',
+            style: theme.typeScale.headlineMedium.copyWith(
+              color: scheme.onPrimaryContainer,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            '收听时长',
+            style: theme.typeScale.bodySmall.copyWith(
+              color: scheme.onPrimaryContainer.withValues(alpha: 0.68),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnnualDetails extends ConsumerWidget {
+  const _AnnualDetails({
+    required this.data,
+    required this.scheme,
+    required this.theme,
+  });
+
+  final Map<String, dynamic> data;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+
+  void _playAnnualSong(WidgetRef ref, _AnnualSongInfo song) {
+    final track = rust.UiTrack(
+      id: song.id,
+      title: song.name,
+      artist: song.artist,
+      album: '',
+      albumArtist: song.artist,
+      albumId: '',
+      artistId: '',
+      duration: '0:00',
+      durationSeconds: BigInt.zero,
+      path: '',
+      source: 'netease',
+      sourceId: 'netease',
+      coverId: song.coverUrl,
+    );
+    ref
+        .read(playerProvider.notifier)
+        .load(<rust.UiTrack>[track], 0, source: '网易云音乐');
+  }
+
+  void _openAnnualArtist(BuildContext context, _AnnualArtistInfo artist) {
+    pushMobileRootPage(
+      context,
+      OnlineArtistDetailPage(
+        artistId: artist.id,
+        fallbackName: artist.name,
+        fallbackCover: artist.coverUrl,
+      ),
+      name: MobileRoutes.libraryArtists,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final song = _annualSong(data);
+    final artist = _annualArtist(data);
+    final genres = _annualGenres(data);
+    final keyword = _annualKeyword(data);
+    final topSongs = _annualTopSongs(data);
+    final months = _annualMonths(data);
+    final seasons = _annualSeasons(data);
+    final album = _annualAlbum(data);
+    final loop = _annualLoopSong(data);
+    final late = _annualLateSong(data);
+    final newArtists = _annualNewArtists(data);
+    if (song == null &&
+        artist == null &&
+        genres.isEmpty &&
+        keyword == null &&
+        topSongs.isEmpty &&
+        months.isEmpty &&
+        seasons.isEmpty &&
+        album == null &&
+        loop == null &&
+        late == null &&
+        newArtists.isEmpty) {
+      return _AnnualNotice(text: '该年份暂无年度报告详情', scheme: scheme, theme: theme);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (song != null)
+          _AnnualInfoCard(
+            title: '年度歌曲',
+            scheme: scheme,
+            theme: theme,
+            child: GestureDetector(
+              onTap: song.id.isEmpty ? null : () => _playAnnualSong(ref, song),
+              child: Row(
+                children: <Widget>[
+                  OnlineCover(
+                    url: song.coverUrl,
+                    size: 56,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          song.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typeScale.titleMedium.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          song.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typeScale.bodySmall.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (song.playCount > 0)
+                    Text(
+                      '${song.playCount} 次',
+                      style: theme.typeScale.labelMedium.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (artist != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '年度歌手',
+            scheme: scheme,
+            theme: theme,
+            child: GestureDetector(
+              onTap: artist.id.isEmpty
+                  ? null
+                  : () => _openAnnualArtist(context, artist),
+              child: Row(
+                children: <Widget>[
+                  OnlineCover(
+                    url: artist.coverUrl,
+                    size: 56,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      artist.name,
+                      style: theme.typeScale.titleMedium.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (artist.playCount > 0)
+                    Text(
+                      '${artist.playCount} 次',
+                      style: theme.typeScale.labelMedium.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (newArtists.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '年度新发现',
+            scheme: scheme,
+            theme: theme,
+            child: SizedBox(
+              height: 86,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: newArtists.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.md),
+                itemBuilder: (BuildContext context, int index) {
+                  final item = newArtists[index];
+                  return SizedBox(
+                    width: 62,
+                    child: Column(
+                      children: <Widget>[
+                        OnlineCover(
+                          url: item.coverUrl,
+                          size: 52,
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.typeScale.labelSmall.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+        if (topSongs.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '年度 Top 10',
+            scheme: scheme,
+            theme: theme,
+            child: Column(
+              children: <Widget>[
+                for (var index = 0; index < topSongs.length; index++)
+                  _AnnualTrackRow(
+                    song: topSongs[index],
+                    leadingLabel: '${index + 1}',
+                    scheme: scheme,
+                    theme: theme,
+                    onTap: topSongs[index].id.isEmpty
+                        ? null
+                        : () => _playAnnualSong(ref, topSongs[index]),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (months.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '月度听歌',
+            scheme: scheme,
+            theme: theme,
+            child: _AnnualMonthChart(
+              months: months,
+              scheme: scheme,
+              theme: theme,
+            ),
+          ),
+        ],
+        if (seasons.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '四季歌曲',
+            scheme: scheme,
+            theme: theme,
+            child: Column(
+              children: <Widget>[
+                for (final season in seasons)
+                  _AnnualTrackRow(
+                    song: season.song,
+                    leadingLabel: season.label,
+                    scheme: scheme,
+                    theme: theme,
+                    onTap: season.song.id.isEmpty
+                        ? null
+                        : () => _playAnnualSong(ref, season.song),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (album != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '年度专辑',
+            scheme: scheme,
+            theme: theme,
+            child: Row(
+              children: <Widget>[
+                OnlineCover(
+                  url: album.coverUrl,
+                  size: 56,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        album.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typeScale.titleMedium.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        album.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typeScale.bodySmall.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (loop != null || late != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '年度循环',
+            scheme: scheme,
+            theme: theme,
+            child: Column(
+              children: <Widget>[
+                if (loop != null)
+                  _AnnualTrackRow(
+                    song: loop,
+                    leadingLabel: '循环',
+                    scheme: scheme,
+                    theme: theme,
+                    onTap: loop.id.isEmpty
+                        ? null
+                        : () => _playAnnualSong(ref, loop),
+                  ),
+                if (late != null)
+                  _AnnualTrackRow(
+                    song: late,
+                    leadingLabel: '深夜',
+                    scheme: scheme,
+                    theme: theme,
+                    onTap: late.id.isEmpty
+                        ? null
+                        : () => _playAnnualSong(ref, late),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (genres.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '年度曲风',
+            scheme: scheme,
+            theme: theme,
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: <Widget>[
+                for (final genre in genres)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      genre,
+                      style: theme.typeScale.labelMedium.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (keyword != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _AnnualInfoCard(
+            title: '年度关键词',
+            scheme: scheme,
+            theme: theme,
+            child: Text(
+              keyword,
+              style: theme.typeScale.headlineSmall.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AnnualTrackRow extends StatelessWidget {
+  const _AnnualTrackRow({
+    required this.song,
+    required this.leadingLabel,
+    required this.scheme,
+    required this.theme,
+    this.onTap,
+  });
+
+  final _AnnualSongInfo song;
+  final String leadingLabel;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 26,
+              child: Text(
+                leadingLabel,
+                textAlign: TextAlign.center,
+                style: theme.typeScale.labelSmall.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            OnlineCover(
+              url: song.coverUrl,
+              size: 44,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    song.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typeScale.bodyMedium.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    song.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (song.playCount > 0)
+              Text(
+                '${song.playCount} 次',
+                style: theme.typeScale.labelSmall.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AnnualMonthChart extends StatelessWidget {
+  const _AnnualMonthChart({
+    required this.months,
+    required this.scheme,
+    required this.theme,
+  });
+
+  final Map<int, int> months;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxValue = months.values.fold<int>(
+      0,
+      (max, value) => value > max ? value : max,
+    );
+    return SizedBox(
+      height: 112,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (var month = 1; month <= 12; month++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Column(
+                  children: <Widget>[
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          widthFactor: 0.62,
+                          heightFactor: maxValue == 0
+                              ? 0
+                              : ((months[month] ?? 0) / maxValue).clamp(
+                                  0.02,
+                                  1,
+                                ),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$month',
+                      style: theme.typeScale.labelSmall.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnnualSeasonInfo {
+  const _AnnualSeasonInfo({required this.label, required this.song});
+
+  final String label;
+  final _AnnualSongInfo song;
+}
+
+class _AnnualAlbumInfo {
+  const _AnnualAlbumInfo({
+    required this.name,
+    required this.artist,
+    required this.coverUrl,
+  });
+
+  final String name;
+  final String artist;
+  final String? coverUrl;
+}
+
+class _AnnualNewArtist {
+  const _AnnualNewArtist({required this.name, required this.coverUrl});
+
+  final String name;
+  final String? coverUrl;
+}
+
+class _AnnualInfoCard extends StatelessWidget {
+  const _AnnualInfoCard({
+    required this.title,
+    required this.child,
+    required this.scheme,
+    required this.theme,
+  });
+
+  final String title;
+  final Widget child;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            title,
+            style: theme.typeScale.labelLarge.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _AnnualNotice extends StatelessWidget {
+  const _AnnualNotice({
+    required this.text,
+    required this.scheme,
+    required this.theme,
+  });
+
+  final String text;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(M3EIcons.info, size: 18, color: scheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.typeScale.bodyMedium.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnnualSongInfo {
+  const _AnnualSongInfo({
+    required this.id,
+    required this.name,
+    required this.artist,
+    required this.coverUrl,
+    required this.playCount,
+  });
+
+  final String id;
+  final String name;
+  final String artist;
+  final String? coverUrl;
+  final int playCount;
+}
+
+class _AnnualArtistInfo {
+  const _AnnualArtistInfo({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    required this.playCount,
+  });
+
+  final String id;
+  final String name;
+  final String? coverUrl;
+  final int playCount;
+}
+
+Map<String, dynamic>? _annualMap(dynamic value) {
+  return value is Map ? Map<String, dynamic>.from(value) : null;
+}
+
+List<Map<String, dynamic>> _annualMapList(dynamic value) {
+  if (value is! List) return const <Map<String, dynamic>>[];
+  return value
+      .whereType<Map>()
+      .map((Map item) => Map<String, dynamic>.from(item))
+      .toList(growable: false);
+}
+
+String? _annualText(dynamic value) {
+  if (value is List) {
+    final names = value
+        .map((item) => item?.toString().trim() ?? '')
+        .where((item) => item.isNotEmpty)
+        .toList();
+    return names.isEmpty ? null : names.join('、');
+  }
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
+int _annualInt(dynamic value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+String? _annualImageUrl(dynamic value) {
+  return _annualText(value)?.replaceFirst(RegExp(r'^http://'), 'https://');
+}
+
+_AnnualSongInfo? _annualSong(Map<String, dynamic> data) {
+  final song =
+      _annualMap(data['annualSong']) ??
+      _annualMap(data['songOf2021y']) ??
+      _annualMap(data['single']);
+  if (song != null) {
+    final name = _annualText(song['songName'] ?? song['name']);
+    if (name != null) {
+      return _AnnualSongInfo(
+        id: _annualText(song['songId'] ?? song['id']) ?? '',
+        name: name,
+        artist:
+            _annualText(
+              song['artistNameList'] ??
+                  song['artistnamelist'] ??
+                  song['artistName'] ??
+                  song['artist'],
+            ) ??
+            '',
+        coverUrl: _annualImageUrl(
+          song['songPicUrl'] ?? song['coverUrl'] ?? song['picUrl'],
+        ),
+        playCount: _annualInt(
+          song['playCnt'] ??
+              song['playCount'] ??
+              song['playNum'] ??
+              song['times'],
+        ),
+      );
+    }
+  }
+  final name = _annualText(data['mostDaySongName']);
+  if (name == null) return null;
+  return _AnnualSongInfo(
+    id: _annualText(data['mostDaySongId']) ?? '',
+    name: name,
+    artist: _annualText(data['mostDayArtistName']) ?? '',
+    coverUrl: _annualImageUrl(data['mostDaySongCoverUrl']),
+    playCount: _annualInt(data['mostDaySongDayCount']),
+  );
+}
+
+_AnnualArtistInfo? _annualArtist(Map<String, dynamic> data) {
+  final singer =
+      _annualMap(data['annualSinger']) ??
+      _annualMap(data['singerOf2021y']) ??
+      _annualMap(data['singer']);
+  if (singer != null) {
+    final name = _annualText(
+      singer['singerName'] ?? singer['artist'] ?? singer['name'],
+    );
+    if (name != null) {
+      return _AnnualArtistInfo(
+        id:
+            _annualText(
+              singer['artistId'] ?? singer['singerId'] ?? singer['id'],
+            ) ??
+            '',
+        name: name,
+        coverUrl: _annualImageUrl(
+          singer['singerPicUrl'] ?? singer['coverUrl'] ?? singer['picUrl'],
+        ),
+        playCount: _annualInt(singer['playCount'] ?? singer['playNum']),
+      );
+    }
+  }
+  final name = _annualText(data['annualArtistName']);
+  if (name == null) return null;
+  return _AnnualArtistInfo(
+    id: _annualText(data['annualArtistId']) ?? '',
+    name: name,
+    coverUrl: _annualImageUrl(data['annualArtistImgUrl']),
+    playCount: _annualInt(data['annualArtistPlayCount']),
+  );
+}
+
+_AnnualSongInfo? _annualSongFromMap(Map<String, dynamic> item) {
+  final name = _annualText(item['songName'] ?? item['name'] ?? item['title']);
+  if (name == null) return null;
+  return _AnnualSongInfo(
+    id: _annualText(item['songId'] ?? item['id']) ?? '',
+    name: name,
+    artist:
+        _annualText(
+          item['artistName'] ??
+              item['singerName'] ??
+              item['artistNameList'] ??
+              item['artist'],
+        ) ??
+        '',
+    coverUrl: _annualImageUrl(
+      item['songPicUrl'] ??
+          item['picUrl'] ??
+          item['coverUrl'] ??
+          item['artistPicUrl'],
+    ),
+    playCount: _annualInt(
+      item['playCount'] ?? item['playCnt'] ?? item['playNum'] ?? item['times'],
+    ),
+  );
+}
+
+List<_AnnualSongInfo> _annualTopSongs(Map<String, dynamic> data) {
+  final playlist =
+      _annualMap(data['annualPlaylist']) ?? _annualMap(data['playList']);
+  final items = _annualMapList(playlist?['items'] ?? playlist?['playList']);
+  return items
+      .map(_annualSongFromMap)
+      .whereType<_AnnualSongInfo>()
+      .take(10)
+      .toList(growable: false);
+}
+
+Map<int, int> _annualMonths(Map<String, dynamic> data) {
+  final monthly = _annualMap(data['monthListenDTO']);
+  final items = _annualMapList(monthly?['monthListenItemList']);
+  final result = <int, int>{};
+  for (final item in items) {
+    final month = _annualInt(item['monthIndex']);
+    final seconds = _annualInt(item['playTime']);
+    if (month >= 1 && month <= 12) result[month] = seconds;
+  }
+  return result;
+}
+
+List<_AnnualSeasonInfo> _annualSeasons(Map<String, dynamic> data) {
+  final seasons = _annualMap(data['seasonsListen']);
+  if (seasons == null) return const <_AnnualSeasonInfo>[];
+  const labels = <String, String>{
+    'spring': '春',
+    'summer': '夏',
+    'autumn': '秋',
+    'winter': '冬',
+  };
+  final result = <_AnnualSeasonInfo>[];
+  for (final entry in labels.entries) {
+    final song = _annualMap(seasons[entry.key]);
+    if (song == null) continue;
+    final parsed = _annualSongFromMap(song);
+    if (parsed != null) {
+      result.add(_AnnualSeasonInfo(label: entry.value, song: parsed));
+    }
+  }
+  return result;
+}
+
+_AnnualAlbumInfo? _annualAlbum(Map<String, dynamic> data) {
+  final holder = _annualMap(data['annualPlaylistAlbum']);
+  final album = _annualMap(holder?['favoriteAlbum']);
+  if (album == null) return null;
+  final name = _annualText(album['albumName'] ?? album['name']);
+  if (name == null) return null;
+  return _AnnualAlbumInfo(
+    name: name,
+    artist: _annualText(album['artistName'] ?? album['artist']) ?? '',
+    coverUrl: _annualImageUrl(
+      album['albumPicUrl'] ?? album['picUrl'] ?? album['coverUrl'],
+    ),
+  );
+}
+
+_AnnualSongInfo? _annualLoopSong(Map<String, dynamic> data) {
+  final item = _annualMap(data['loopSongDTO']);
+  return item == null ? null : _annualSongFromMap(item);
+}
+
+_AnnualSongInfo? _annualLateSong(Map<String, dynamic> data) {
+  final item = _annualMap(data['latePlayDTO']);
+  return item == null ? null : _annualSongFromMap(item);
+}
+
+List<_AnnualNewArtist> _annualNewArtists(Map<String, dynamic> data) {
+  final discovery = _annualMap(data['newDiscoveryDTO']);
+  final details = _annualMapList(discovery?['top5SingerDetails']);
+  return details
+      .map((Map<String, dynamic> item) {
+        final name = _annualText(item['singerName'] ?? item['artistName']);
+        return name == null
+            ? null
+            : _AnnualNewArtist(
+                name: name,
+                coverUrl: _annualImageUrl(
+                  item['singerCoverUrl'] ?? item['coverUrl'],
+                ),
+              );
+      })
+      .whereType<_AnnualNewArtist>()
+      .take(5)
+      .toList(growable: false);
+}
+
+List<String> _annualGenres(Map<String, dynamic> data) {
+  final rank =
+      _annualMap(data['genrePlayRank']) ?? _annualMap(data['genrePlayRanks']);
+  final items = _annualMapList(rank?['genreRank']);
+  final names = <String>[];
+  for (final item in items) {
+    final name = _annualText(item['genreTagName'] ?? item['oneGenreTagName']);
+    if (name != null && !names.contains(name)) names.add(name);
+  }
+  return names.take(5).toList(growable: false);
+}
+
+String? _annualKeyword(Map<String, dynamic> data) {
+  final keyWord = _annualMap(data['keyWord']);
+  final first = keyWord == null ? null : _annualMap(keyWord['firstKeyWord']);
+  return _annualText(
+    first?['keyword'] ?? keyWord?['keyword'] ?? data['keyword'],
+  );
 }
 
 class _ListenHero extends StatelessWidget {
@@ -1001,122 +2074,162 @@ class _PillBar extends StatelessWidget {
   }
 }
 
-class _TodaySection extends StatelessWidget {
-  const _TodaySection({
-    required this.async,
+class _MonthCalendar extends StatelessWidget {
+  const _MonthCalendar({
+    required this.month,
+    required this.daily,
     required this.scheme,
     required this.theme,
   });
 
-  final AsyncValue<List<OnlineListenTodaySong>> async;
+  final DateTime month;
+  final List<OnlineListenDaily> daily;
   final M3EColorScheme scheme;
   final M3EThemeData theme;
 
   @override
   Widget build(BuildContext context) {
-    return async.when(
-      loading: () => const SizedBox.shrink(),
-      error: (Object error, StackTrace stack) => const SizedBox.shrink(),
-      data: (List<OnlineListenTodaySong> songs) {
-        if (songs.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final durations = <String, int>{
+      for (final item in daily) item.period: item.duration,
+    };
+    final first = DateTime(month.year, month.month, 1);
+    final dayCount = DateTime(month.year, month.month + 1, 0).day;
+    final leading = first.weekday % 7;
+    final total = ((leading + dayCount + 6) ~/ 7) * 7;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
             children: <Widget>[
-              Text(
-                '今日收听',
-                style: theme.typeScale.titleLarge.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  '${month.month}月听歌日历',
+                  style: theme.typeScale.titleLarge.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              for (final song in songs.take(5))
-                M3ECard(
-                  variant: M3ECardVariant.filled,
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                  padding: EdgeInsets.zero,
-                  child: m3e_core.M3EListItem(
-                    minHeight: 60,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    leading: OnlineCover(
-                      url: song.coverUrl,
-                      size: 48,
-                      borderRadius: BorderRadius.circular(12),
+              _CalendarDot(
+                color: scheme.primary,
+                label: '有听歌',
+                scheme: scheme,
+                theme: theme,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: <Widget>[
+              for (final label in const <String>[
+                '日',
+                '一',
+                '二',
+                '三',
+                '四',
+                '五',
+                '六',
+              ])
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: theme.typeScale.labelSmall.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                    headline: Text(
-                      song.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    supportingText: Text(
-                      song.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: song.redStar
-                        ? Icon(
-                            M3EIcons.favorite,
-                            color: scheme.primary,
-                            size: 18,
-                          )
-                        : null,
                   ),
                 ),
             ],
           ),
-        );
-      },
+          const SizedBox(height: AppSpacing.xs),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: total,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              childAspectRatio: 1,
+            ),
+            itemBuilder: (BuildContext context, int index) {
+              final day = index - leading + 1;
+              if (day < 1 || day > dayCount) return const SizedBox.shrink();
+              final date = DateTime(month.year, month.month, day);
+              final key =
+                  '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+              final duration = durations[key] ?? 0;
+              final listened = duration > 0;
+              final color = listened
+                  ? scheme.primary
+                  : scheme.surfaceContainerHighest;
+              final foreground = listened
+                  ? scheme.onPrimary
+                  : scheme.onSurfaceVariant;
+              return Center(
+                child: M3EShapeContainer.circle(
+                  width: 36,
+                  height: 36,
+                  color: color,
+                  child: Center(
+                    child: Text(
+                      '$day',
+                      style: theme.typeScale.labelMedium.copyWith(
+                        color: foreground,
+                        fontWeight: listened
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _YearCard extends StatelessWidget {
-  const _YearCard({
-    required this.item,
+class _CalendarDot extends StatelessWidget {
+  const _CalendarDot({
+    required this.color,
+    required this.label,
     required this.scheme,
     required this.theme,
   });
 
-  final OnlineListenYearItem item;
+  final Color color;
+  final String label;
   final M3EColorScheme scheme;
   final M3EThemeData theme;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadii.lg),
-      ),
-      child: Row(
-        children: <Widget>[
-          Text(
-            '${item.year}',
-            style: theme.typeScale.titleLarge.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: theme.typeScale.labelSmall.copyWith(
+            color: scheme.onSurfaceVariant,
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              '${item.playNum} 次播放',
-              style: theme.typeScale.bodyMedium.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Text(
-            _formatListenDuration(item.playDuration),
-            style: theme.typeScale.titleSmall.copyWith(color: scheme.onSurface),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

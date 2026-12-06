@@ -1027,6 +1027,17 @@ final onlineListenYearProvider = FutureProvider<OnlineListenYearReport>((
   );
 });
 
+final onlineAnnualReportProvider =
+    FutureProvider.family<Map<String, dynamic>, int>((ref, year) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/annual/report', {
+        'year': '$year',
+      });
+      final report = data['report'];
+      return report is Map
+          ? Map<String, dynamic>.from(report)
+          : const <String, dynamic>{};
+    });
+
 final onlineListenTodaySongsProvider =
     FutureProvider<List<OnlineListenTodaySong>>((ref) async {
       final data = await _onlineGetData(ref, '/api/v1/user/listen/today/songs');
