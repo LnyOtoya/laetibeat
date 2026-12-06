@@ -157,6 +157,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/msg/private/send", post(send_private_message))
         .route("/api/v1/msg/private/share", post(share_private_message))
         .route("/api/v1/user/recent/songs", get(recent_songs))
+        .route("/api/v1/user/recent/playlists", get(recent_playlists))
+        .route("/api/v1/user/recent/albums", get(recent_albums))
         .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
         .route("/api/v1/playlist/status", get(playlist_favorite_status))
@@ -3160,6 +3162,52 @@ async fn recent_songs(
         "code": 200,
         "msg": "ok",
         "data": { "songs": map_recent_songs(&response.body) }
+    })))
+}
+
+async fn recent_playlists(
+    State(state): State<SharedState>,
+    Query(params): Query<ListParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(50).clamp(1, 100).to_string();
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .record_recent_playlist(&NcmQuery::new().param("limit", &limit))
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let playlists = array_at(data, "/list")
+        .into_iter()
+        .filter_map(|entry| entry.get("data").map(|item| map_ne_playlist(item)))
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "playlists": playlists }
+    })))
+}
+
+async fn recent_albums(
+    State(state): State<SharedState>,
+    Query(params): Query<ListParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(50).clamp(1, 100).to_string();
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .record_recent_album(&NcmQuery::new().param("limit", &limit))
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let albums = array_at(data, "/list")
+        .into_iter()
+        .filter_map(|entry| entry.get("data").map(|item| map_ne_album(item)))
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "albums": albums }
     })))
 }
 

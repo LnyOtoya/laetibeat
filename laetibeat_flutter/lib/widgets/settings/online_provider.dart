@@ -1882,6 +1882,55 @@ final onlineNeteaseRecentSongsProvider =
       );
     });
 
+final onlineNeteaseRecentPlaylistsProvider =
+    FutureProvider.autoDispose<List<rust_online.UiOnlinePlaylist>>((ref) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/recent/playlists', {
+        'limit': '50',
+      });
+      final items = data['playlists'];
+      if (items is! List) return const <rust_online.UiOnlinePlaylist>[];
+      return items
+          .whereType<Map>()
+          .map((Map item) {
+            final map = Map<String, dynamic>.from(item);
+            return rust_online.UiOnlinePlaylist(
+              source: 'netease',
+              id: map['id']?.toString() ?? '',
+              name: map['name'] as String? ?? '',
+              coverUrl: map['cover'] as String?,
+              trackCount: _asInt(map['track_count']),
+              playCount: BigInt.from(_asInt(map['play_count'])),
+              creator: map['creator'] as String?,
+              description: map['description'] as String?,
+              link: map['link'] as String?,
+            );
+          })
+          .toList(growable: false);
+    });
+
+final onlineNeteaseRecentAlbumsProvider =
+    FutureProvider.autoDispose<List<rust_online.UiOnlineAlbum>>((ref) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/recent/albums', {
+        'limit': '50',
+      });
+      final items = data['albums'];
+      if (items is! List) return const <rust_online.UiOnlineAlbum>[];
+      return items
+          .whereType<Map>()
+          .map((Map item) {
+            final map = Map<String, dynamic>.from(item);
+            return rust_online.UiOnlineAlbum(
+              source: 'netease',
+              id: map['id']?.toString() ?? '',
+              name: map['name'] as String? ?? '',
+              coverUrl: map['cover'] as String?,
+              trackCount: _asInt(map['track_count']),
+              artist: map['creator'] as String?,
+            );
+          })
+          .toList(growable: false);
+    });
+
 final onlineRadarPlaylistsProvider =
     FutureProvider<List<rust_online.UiOnlinePlaylist>>((ref) async {
       final baseUrl = ref.watch(onlineBaseUrlProvider);

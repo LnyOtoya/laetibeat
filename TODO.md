@@ -6,6 +6,7 @@
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
 ## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
+- [x] 最近播放：歌曲/歌单/专辑分类与详情跳转
 - [x] 网易云听歌足迹（周/月/年）
 - [x] 听歌足迹 M3E Expressive 改版：周期/收集中状态/Pill Bar Chart
 - [x] 听歌足迹月度听歌日历：按当天是否有听歌分色

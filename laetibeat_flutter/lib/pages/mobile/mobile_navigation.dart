@@ -8,6 +8,7 @@ import '../../app/app_mode.dart';
 import '../../design/design.dart';
 import '../../widgets/player/player_provider.dart';
 import '../../widgets/settings/online_provider.dart';
+import 'library/online/online_detail_pages.dart';
 import 'library/online/online_widgets.dart';
 import 'routes.dart';
 
@@ -154,7 +155,11 @@ class MobileRecentPage extends ConsumerWidget {
               size: M3EIconButtonSize.sm,
               icon: const Icon(M3EIcons.refresh),
               tooltip: '刷新',
-              onPressed: () => ref.invalidate(onlineNeteaseRecentSongsProvider),
+              onPressed: () {
+                ref.invalidate(onlineNeteaseRecentSongsProvider);
+                ref.invalidate(onlineNeteaseRecentPlaylistsProvider);
+                ref.invalidate(onlineNeteaseRecentAlbumsProvider);
+              },
             ),
           M3EIconButton(
             variant: M3EIconButtonVariant.standard,
@@ -166,43 +171,76 @@ class MobileRecentPage extends ConsumerWidget {
         ],
       ),
       body: switch (mode) {
-        AppMode.netease => const _NeteaseRecentSongsBody(),
+        AppMode.netease => const _NeteaseRecentBody(),
         _ => Center(child: Text('${mode.label}最近播放暂未接入')),
       },
     );
   }
 }
 
-class _NeteaseRecentSongsBody extends ConsumerWidget {
-  const _NeteaseRecentSongsBody();
+enum _RecentKind { songs, playlists, albums }
+
+class _NeteaseRecentBody extends ConsumerStatefulWidget {
+  const _NeteaseRecentBody();
+
+  @override
+  ConsumerState<_NeteaseRecentBody> createState() => _NeteaseRecentBodyState();
+}
+
+class _NeteaseRecentBodyState extends ConsumerState<_NeteaseRecentBody> {
+  _RecentKind _kind = _RecentKind.songs;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: M3EButtonGroup(
+            type: M3EButtonGroupType.connected,
+            shape: M3EButtonShape.round,
+            size: M3EButtonSize.sm,
+            style: M3EButtonStyle.tonal,
+            selectedIndex: _kind.index,
+            onSelectedIndexChanged: (int? index) {
+              if (index == null) return;
+              setState(() => _kind = _RecentKind.values[index]);
+            },
+            actions: const <M3EButtonGroupAction>[
+              M3EButtonGroupAction(label: Text('歌曲')),
+              M3EButtonGroupAction(label: Text('歌单')),
+              M3EButtonGroupAction(label: Text('专辑')),
+            ],
+          ),
+        ),
+        Expanded(
+          child: switch (_kind) {
+            _RecentKind.songs => _RecentSongsList(),
+            _RecentKind.playlists => _RecentPlaylistsList(),
+            _RecentKind.albums => _RecentAlbumsList(),
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _RecentSongsList extends ConsumerWidget {
+  const _RecentSongsList();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final songs = ref.watch(onlineNeteaseRecentSongsProvider);
     return songs.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Text('网易云最近播放加载失败'),
-              const SizedBox(height: AppSpacing.sm),
-              Text(error.toString(), textAlign: TextAlign.center),
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(
-                onPressed: () =>
-                    ref.invalidate(onlineNeteaseRecentSongsProvider),
-                child: const Text('重试'),
-              ),
-            ],
-          ),
-        ),
+      error: (error, _) => _RecentError(
+        message: '网易云最近播放加载失败',
+        detail: error.toString(),
+        onRetry: () => ref.invalidate(onlineNeteaseRecentSongsProvider),
       ),
       data: (tracks) {
         if (tracks.isEmpty) {
-          return const Center(child: Text('网易云暂无最近播放歌曲'));
+          return const _RecentEmpty(message: '网易云暂无最近播放歌曲');
         }
         return m3e_core.M3ESegmentedList.builder(
           itemCount: tracks.length,
@@ -211,16 +249,7 @@ class _NeteaseRecentSongsBody extends ConsumerWidget {
           onTap: (int index) => ref
               .read(playerProvider.notifier)
               .load(tracks, index, source: '网易云最近播放'),
-          decoration: const m3e_core.M3ESegmentedListDecoration(
-            outerRadius: 24,
-            innerRadius: 16,
-            pressedRadius: 8,
-            pressedScale: 0.98,
-            hoveredRadius: 16,
-            gap: 6,
-            padding: EdgeInsets.all(4),
-            margin: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          ),
+          decoration: _recentListDecoration,
           itemBuilder: (BuildContext context, int index) {
             final track = tracks[index];
             return m3e_core.M3EListItem(
@@ -231,6 +260,147 @@ class _NeteaseRecentSongsBody extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _RecentPlaylistsList extends ConsumerWidget {
+  const _RecentPlaylistsList();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playlists = ref.watch(onlineNeteaseRecentPlaylistsProvider);
+    return playlists.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _RecentError(
+        message: '网易云最近歌单加载失败',
+        detail: error.toString(),
+        onRetry: () => ref.invalidate(onlineNeteaseRecentPlaylistsProvider),
+      ),
+      data: (items) {
+        if (items.isEmpty) {
+          return const _RecentEmpty(message: '网易云暂无最近播放歌单');
+        }
+        return m3e_core.M3ESegmentedList.builder(
+          itemCount: items.length,
+          listPadding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(),
+          onTap: (int index) => pushMobileRootPage(
+            context,
+            OnlinePlaylistDetailPage(playlist: items[index]),
+            name: MobileRoutes.libraryArtists,
+          ),
+          decoration: _recentListDecoration,
+          itemBuilder: (BuildContext context, int index) {
+            final playlist = items[index];
+            final supporting = <String>[
+              if (playlist.creator?.isNotEmpty == true) playlist.creator!,
+              if (playlist.trackCount > 0) '${playlist.trackCount} 首',
+            ].join(' · ');
+            return m3e_core.M3EListItem(
+              headline: Text(playlist.name),
+              supportingText: Text(supporting),
+              leading: OnlineCover(url: playlist.coverUrl, size: 48),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _RecentAlbumsList extends ConsumerWidget {
+  const _RecentAlbumsList();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final albums = ref.watch(onlineNeteaseRecentAlbumsProvider);
+    return albums.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _RecentError(
+        message: '网易云最近专辑加载失败',
+        detail: error.toString(),
+        onRetry: () => ref.invalidate(onlineNeteaseRecentAlbumsProvider),
+      ),
+      data: (items) {
+        if (items.isEmpty) {
+          return const _RecentEmpty(message: '网易云暂无最近播放专辑');
+        }
+        return m3e_core.M3ESegmentedList.builder(
+          itemCount: items.length,
+          listPadding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(),
+          onTap: (int index) => pushMobileRootPage(
+            context,
+            OnlineAlbumDetailPage(album: items[index]),
+            name: MobileRoutes.libraryArtists,
+          ),
+          decoration: _recentListDecoration,
+          itemBuilder: (BuildContext context, int index) {
+            final album = items[index];
+            final supporting = <String>[
+              if (album.artist?.isNotEmpty == true) album.artist!,
+              if (album.trackCount > 0) '${album.trackCount} 首',
+            ].join(' · ');
+            return m3e_core.M3EListItem(
+              headline: Text(album.name),
+              supportingText: Text(supporting),
+              leading: OnlineCover(url: album.coverUrl, size: 48),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+const _recentListDecoration = m3e_core.M3ESegmentedListDecoration(
+  outerRadius: 24,
+  innerRadius: 16,
+  pressedRadius: 8,
+  pressedScale: 0.98,
+  hoveredRadius: 16,
+  gap: 6,
+  padding: EdgeInsets.all(4),
+  margin: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+);
+
+class _RecentEmpty extends StatelessWidget {
+  const _RecentEmpty({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(child: Text(message));
+}
+
+class _RecentError extends StatelessWidget {
+  const _RecentError({
+    required this.message,
+    required this.detail,
+    required this.onRetry,
+  });
+
+  final String message;
+  final String detail;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(message),
+            const SizedBox(height: AppSpacing.sm),
+            Text(detail, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(onPressed: onRetry, child: const Text('重试')),
+          ],
+        ),
+      ),
     );
   }
 }
