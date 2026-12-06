@@ -16,6 +16,8 @@ pub struct UiPlayEvent {
     pub queue_source: Option<String>,
     /// 标题/艺术家/专辑等展示信息快照
     pub metadata_json: Option<String>,
+    /// 播放来源: netease_native / netease_lx_fallback / netease_preview 等
+    pub playback_origin: Option<String>,
 }
 
 /// 曲目聚合统计
@@ -45,6 +47,43 @@ pub struct UiHistorySummary {
     pub top_album_plays: i64,
 }
 
+/// 本地听歌足迹中的单日汇总
+#[frb(non_opaque)]
+pub struct UiListenFootprintDay {
+    /// 本地日期 YYYY-MM-DD
+    pub date: String,
+    pub listened_ms: i64,
+    pub play_count: i64,
+    pub track_count: i64,
+}
+
+/// 本地听歌足迹中的常听歌曲
+#[frb(non_opaque)]
+pub struct UiListenFootprintTrack {
+    pub track_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub album_id: String,
+    pub artist_id: String,
+    pub cover_url: String,
+    pub duration_ms: i64,
+    pub play_count: i64,
+    pub listened_ms: i64,
+    pub last_played_at: i64,
+}
+
+/// 某时间段内的本地听歌足迹
+#[frb(non_opaque)]
+pub struct UiListenFootprint {
+    pub listened_ms: i64,
+    pub play_count: i64,
+    pub track_count: i64,
+    pub listen_days: i64,
+    pub daily: Vec<UiListenFootprintDay>,
+    pub top_tracks: Vec<UiListenFootprintTrack>,
+}
+
 /// 初始化统计库(Dart 启动时传入应用数据目录下的 db 路径)
 pub fn init_stats_db(path: String) -> Result<(), String> {
     core_stats::init_db(&path)
@@ -63,6 +102,7 @@ pub fn record_play_event(event: UiPlayEvent) -> Result<(), String> {
         skipped: event.skipped,
         queue_source: event.queue_source,
         metadata_json: event.metadata_json,
+        playback_origin: event.playback_origin,
     })
 }
 
@@ -108,6 +148,7 @@ pub fn query_recent_play_events(limit: u32) -> Result<Vec<UiPlayEvent>, String> 
             skipped: event.skipped,
             queue_source: event.queue_source,
             metadata_json: event.metadata_json,
+            playback_origin: event.playback_origin,
         })
         .collect())
 }
@@ -127,6 +168,51 @@ pub fn query_history_summary(
 pub fn query_history_summary_all(start_ms: i64, end_ms: i64) -> Result<UiHistorySummary, String> {
     let summary = core_stats::query_history_summary_all(start_ms, end_ms)?;
     Ok(map_history_summary(summary))
+}
+
+/// 查询某时间段内的本地听歌足迹
+pub fn query_listen_footprint(
+    source: String,
+    source_id: String,
+    start_ms: i64,
+    end_ms: i64,
+    include_preview: bool,
+) -> Result<UiListenFootprint, String> {
+    let footprint =
+        core_stats::query_listen_footprint(&source, &source_id, start_ms, end_ms, include_preview)?;
+    Ok(UiListenFootprint {
+        listened_ms: footprint.listened_ms,
+        play_count: footprint.play_count,
+        track_count: footprint.track_count,
+        listen_days: footprint.listen_days,
+        daily: footprint
+            .daily
+            .into_iter()
+            .map(|day| UiListenFootprintDay {
+                date: day.date,
+                listened_ms: day.listened_ms,
+                play_count: day.play_count,
+                track_count: day.track_count,
+            })
+            .collect(),
+        top_tracks: footprint
+            .top_tracks
+            .into_iter()
+            .map(|track| UiListenFootprintTrack {
+                track_id: track.track_id,
+                title: track.title,
+                artist: track.artist,
+                album: track.album,
+                album_id: track.album_id,
+                artist_id: track.artist_id,
+                cover_url: track.cover_url,
+                duration_ms: track.duration_ms,
+                play_count: track.play_count,
+                listened_ms: track.listened_ms,
+                last_played_at: track.last_played_at,
+            })
+            .collect(),
+    })
 }
 
 fn map_history_summary(summary: core_stats::HistorySummary) -> UiHistorySummary {

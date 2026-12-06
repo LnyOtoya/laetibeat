@@ -1,7 +1,7 @@
 # Laetibeat Architecture
 
-> 最后更新：2026-12-03
-> 当前版本：`main` @ `v1.4.1`（dd90f93）。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
+> 最后更新：2026-12-06
+> 当前版本：`main` @ `v1.5.1`（e2aa02a）。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
@@ -13,7 +13,7 @@ api        旧网易云 Node API 历史，冻结
 mode-navigation / ui-skin-architecture / feature 分支  已合并并保留
 ```
 
-最近发布：`v1.0.0`（2026-11-26）至 `v1.4.1`（2026-12-01），CI 与 Release workflow 均已通过。
+最近发布：`v1.0.0`（2026-11-26）至 `v1.5.1`（2026-12-06），CI 与 Release workflow 均已通过。
 
 模式：
 
@@ -100,6 +100,15 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - OpenSubsonic：歌曲 starred 经 `laetibeat_remote` 读取和写入。
 - QQ 在线收藏尚未接入。
 
+### 听歌足迹
+
+- 网易云模式的统计入口为听歌足迹：本周 / 本月使用本机 `play_events` 聚合，年度继续读取官方年度报告。
+- 聚合入口：`lib/pages/mobile/stats/local_listen_footprint_provider.dart` → FRB `queryListenFootprint` → `laetibeat_core::stats::query_listen_footprint`。
+- 统计口径：`source='netease'`；`source_id` 为空表示忽略在线音源每次启动变化的 instance id。纳入 `netease_native` / `netease_lx_fallback` / 历史未知来源，排除 `netease_preview`。
+- 周期：周为周日到周六，月为自然月；当前周期在本地午夜自动刷新，最新周 / 月在周日 / 每月 1 日自动进入新周期，历史周期不自动跳转。
+- 常听列表读取 `play_events.metadata_json` 的标题、歌手、专辑、封面与时长，支持点击后以当前列表为队列播放；周柱状图使用 `primary` / `tertiary` 高饱和取色。
+- 官方 `listen/realtime` 与 `listen/report` 不再作为本周 / 本月数据源。
+
 ### 播放与 Android 系统媒体
 
 - 桌面端使用 `MediaKitBackend`；移动端使用 `JustAudioBackend`。
@@ -152,6 +161,12 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - `laetibeat_flutter/rust/src/api/online.rs`：FRB facade。
 - `native_mode_probe`：可分别指向两个 host 做本地联调。
 
+### `laetibeat_core::stats`
+
+- 播放统计使用 `play_events` 作为事件源、`track_stats` 作为聚合缓存。
+- schema v2 为 `play_events` 增加 `playback_origin` 与 `(source, started_at)` 索引；来源包含 `netease_native` / `netease_lx_fallback` / `netease_preview` 等。
+- `query_listen_footprint` 按时间段返回总时长、播放 / 去重数、听歌天数、每日汇总和 Top 20 常听歌曲。
+
 ### 播放解析
 
 `lib/widgets/player/player_provider.dart`：
@@ -159,7 +174,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 1. `source == netease/qq` → `onlineResolveAudio`
 2. 在线 URL 解析失败且非登录错误时，开启 LX 后备则按 `onlineLxPlatform(source)` 映射 `wy` / `tx` 并调用 LX 解析。
 3. 网易云 URL 响应带 `is_preview` 时，开启 LX 后备则优先解析完整音源；后备失败会报错，不播放试听片段。关闭后备时保留试听 URL，并把试听状态传给播放器。
-4. 返回 `PlaybackTrack(uri, headers, enforceHttps: true)`；完整在线音源与试听状态随响应传递。
+4. 返回 `PlaybackTrack(uri, headers, enforceHttps: true, playbackOrigin: ...)`；完整在线音源、试听状态与播放来源随响应传递，并写入本地统计。
 
 音频 URL 经 `lib/core/playback/online_audio_https_proxy.dart`：
 
@@ -182,7 +197,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 搜索 / URL / 歌词（原词、翻译、罗马音）/ 二维码登录 / Cookie
 - 登录后读取网易云最近播放歌曲；账号私有结果不进入 host 响应缓存
 - 登录后支持歌曲喜欢、歌单收藏、专辑收藏的读取与写入
-- 网易云原生全曲播放会话结束或切歌时，收听达到 30 秒或曲目时长一半后，通过 host 提交 `startplay` 与 `play`；试听片段和 LX 后备播放不提交
+- 网易云原生全曲播放会话结束或切歌时，收听达到 30 秒或曲目时长一半后，通过 host 提交 `startplay` 与 `play`；试听片段和 LX 后备播放不提交官方统计，但仍写入本机 `play_events` 供听歌足迹使用
 - eapi 游客 token 注册；`song_url_v1` 失败时回退旧 `br` 接口
 - 兼容端点同上
 

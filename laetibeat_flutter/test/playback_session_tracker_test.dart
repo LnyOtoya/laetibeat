@@ -29,6 +29,7 @@ void main() {
     );
     tracker.onPlaying(true);
     tracker.setNeteaseScrobbleEligible(true);
+    tracker.setPlaybackOrigin('netease_native');
     for (var second = 1; second <= 30; second++) {
       tracker.onPosition(Duration(seconds: second));
     }
@@ -40,6 +41,7 @@ void main() {
     expect(recorded!.trackId, '123456');
     expect(recorded!.listenedMs, 30000);
     expect(recorded!.neteaseScrobbleEligible, isTrue);
+    expect(recorded!.playbackOrigin, 'netease_native');
   });
 
   test('fallback 播放的网易云曲目不允许提交', () {
@@ -67,6 +69,7 @@ void main() {
       ),
     );
     tracker.onPlaying(true);
+    tracker.setPlaybackOrigin('netease_lx_fallback');
     for (var second = 1; second <= 30; second++) {
       tracker.onPosition(Duration(seconds: second));
     }
@@ -75,5 +78,6 @@ void main() {
     expect(recorded, isNotNull);
     expect(recorded!.source, 'netease');
     expect(recorded!.neteaseScrobbleEligible, isFalse);
+    expect(recorded!.playbackOrigin, 'netease_lx_fallback');
   });
 }

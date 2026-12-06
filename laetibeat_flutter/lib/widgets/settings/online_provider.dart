@@ -1288,28 +1288,6 @@ final onlineListenTotalProvider = FutureProvider<int>((ref) async {
   return _asInt(data['total_duration']);
 });
 
-final onlineListenRealtimeProvider =
-    FutureProvider.family<OnlineListenSnapshot, String>((ref, type) async {
-      final data = await _onlineGetData(ref, '/api/v1/user/listen/realtime', {
-        'type': type,
-      });
-      return OnlineListenSnapshot.fromJson(data);
-    });
-
-typedef OnlineListenReportKey = ({String type, int endTime});
-
-final onlineListenReportProvider =
-    FutureProvider.family<OnlineListenSnapshot, OnlineListenReportKey>((
-      ref,
-      key,
-    ) async {
-      final data = await _onlineGetData(ref, '/api/v1/user/listen/report', {
-        'type': key.type,
-        'endTime': '${key.endTime}',
-      });
-      return OnlineListenSnapshot.fromJson(data);
-    });
-
 final onlineListenYearProvider = FutureProvider<OnlineListenYearReport>((
   ref,
 ) async {

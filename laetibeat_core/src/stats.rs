@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use std::sync::{Mutex, OnceLock};
 
 /// 统计库结构版本;后续变更通过 PRAGMA user_version 迁移
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 static DB: OnceLock<Mutex<Connection>> = OnceLock::new();
 
@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS track_stats (
 );
 "#;
 
+const SCHEMA_V2: &str = r#"
+ALTER TABLE play_events ADD COLUMN playback_origin TEXT;
+CREATE INDEX IF NOT EXISTS idx_play_events_source_started
+    ON play_events(source, started_at);
+"#;
+
 /// 一次播放会话事件(已通过记录阈值)
 #[derive(Debug, Clone)]
 pub struct PlayEvent {
@@ -55,6 +61,8 @@ pub struct PlayEvent {
     pub queue_source: Option<String>,
     /// 标题/艺术家/专辑等展示信息快照
     pub metadata_json: Option<String>,
+    /// 播放来源: netease_native / netease_lx_fallback / netease_preview 等
+    pub playback_origin: Option<String>,
 }
 
 /// 曲目聚合统计
@@ -84,6 +92,43 @@ pub struct HistorySummary {
     pub top_album_plays: i64,
 }
 
+/// 本地听歌足迹中的单日汇总
+#[derive(Debug, Clone)]
+pub struct ListenFootprintDay {
+    /// 本地日期 YYYY-MM-DD
+    pub date: String,
+    pub listened_ms: i64,
+    pub play_count: i64,
+    pub track_count: i64,
+}
+
+/// 本地听歌足迹中的常听歌曲
+#[derive(Debug, Clone)]
+pub struct ListenFootprintTrack {
+    pub track_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub album_id: String,
+    pub artist_id: String,
+    pub cover_url: String,
+    pub duration_ms: i64,
+    pub play_count: i64,
+    pub listened_ms: i64,
+    pub last_played_at: i64,
+}
+
+/// 某时间段内的本地听歌足迹
+#[derive(Debug, Clone, Default)]
+pub struct ListenFootprint {
+    pub listened_ms: i64,
+    pub play_count: i64,
+    pub track_count: i64,
+    pub listen_days: i64,
+    pub daily: Vec<ListenFootprintDay>,
+    pub top_tracks: Vec<ListenFootprintTrack>,
+}
+
 fn map_err<E: std::fmt::Display>(error: E) -> String {
     error.to_string()
 }
@@ -110,11 +155,17 @@ pub fn init_db(path: &str) -> Result<(), String> {
 }
 
 fn migrate(conn: &Connection) -> Result<(), String> {
-    let version: i64 = conn
+    let mut version: i64 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .map_err(map_err)?;
-    if version < SCHEMA_VERSION {
+    if version < 1 {
         conn.execute_batch(SCHEMA_V1).map_err(map_err)?;
+        version = 1;
+        conn.pragma_update(None, "user_version", version)
+            .map_err(map_err)?;
+    }
+    if version < SCHEMA_VERSION {
+        conn.execute_batch(SCHEMA_V2).map_err(map_err)?;
         conn.pragma_update(None, "user_version", SCHEMA_VERSION)
             .map_err(map_err)?;
     }
@@ -133,8 +184,9 @@ fn record_event_on(conn: &Connection, event: &PlayEvent) -> Result<(), String> {
     conn.execute(
         "INSERT INTO play_events (
             source, source_id, track_id, started_at, listened_ms,
-            track_duration_ms, completed, skipped, queue_source, metadata_json
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            track_duration_ms, completed, skipped, queue_source, metadata_json,
+            playback_origin
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             event.source,
             event.source_id,
@@ -146,6 +198,7 @@ fn record_event_on(conn: &Connection, event: &PlayEvent) -> Result<(), String> {
             if event.skipped { 1 } else { 0 },
             event.queue_source,
             event.metadata_json,
+            event.playback_origin,
         ],
     )
     .map_err(map_err)?;
@@ -262,7 +315,8 @@ fn query_recent_events_on(conn: &Connection, limit: u32) -> Result<Vec<PlayEvent
     let mut stmt = conn
         .prepare(
             "SELECT source, source_id, track_id, started_at, listened_ms,
-                    track_duration_ms, completed, skipped, queue_source, metadata_json
+                    track_duration_ms, completed, skipped, queue_source, metadata_json,
+                    playback_origin
              FROM play_events
              ORDER BY started_at DESC
              LIMIT ?1",
@@ -282,6 +336,7 @@ fn query_recent_events_on(conn: &Connection, limit: u32) -> Result<Vec<PlayEvent
                 skipped: row.get::<_, i64>(7)? != 0,
                 queue_source: row.get(8)?,
                 metadata_json: row.get(9)?,
+                playback_origin: row.get(10)?,
             })
         })
         .map_err(map_err)?;
@@ -465,6 +520,176 @@ fn query_history_summary_all_on(
     Ok(summary)
 }
 
+/// 查询某时间段内的本地听歌足迹。
+///
+/// `source_id` 为空时统计该 source 下的全部实例（在线音源每次启动的
+/// instance id 会变化）。`include_preview` 为 false 时排除
+/// `netease_preview` 事件；历史数据没有 `playback_origin` 时按未知来源纳入。
+pub fn query_listen_footprint(
+    source: &str,
+    source_id: &str,
+    start_ms: i64,
+    end_ms: i64,
+    include_preview: bool,
+) -> Result<ListenFootprint, String> {
+    let conn = db()?;
+    query_listen_footprint_on(&conn, source, source_id, start_ms, end_ms, include_preview)
+}
+
+fn query_listen_footprint_on(
+    conn: &Connection,
+    source: &str,
+    source_id: &str,
+    start_ms: i64,
+    end_ms: i64,
+    include_preview: bool,
+) -> Result<ListenFootprint, String> {
+    let include_preview = if include_preview { 1_i64 } else { 0_i64 };
+    let mut footprint = conn
+        .query_row(
+            "SELECT COUNT(*),
+                    COUNT(DISTINCT track_id),
+                    COALESCE(SUM(listened_ms), 0),
+                    COUNT(DISTINCT date(started_at / 1000, 'unixepoch', 'localtime'))
+             FROM play_events
+             WHERE source = ?1 AND (?2 = '' OR source_id = ?2)
+               AND started_at >= ?3 AND started_at < ?4
+               AND (?5 = 1 OR playback_origin IS NULL OR playback_origin <> 'netease_preview')",
+            params![source, source_id, start_ms, end_ms, include_preview],
+            |row| {
+                Ok(ListenFootprint {
+                    play_count: row.get(0)?,
+                    track_count: row.get(1)?,
+                    listened_ms: row.get(2)?,
+                    listen_days: row.get(3)?,
+                    ..ListenFootprint::default()
+                })
+            },
+        )
+        .map_err(map_err)?;
+
+    let mut daily_stmt = conn
+        .prepare(
+            "SELECT date(started_at / 1000, 'unixepoch', 'localtime') AS day,
+                    COALESCE(SUM(listened_ms), 0) AS listened_ms,
+                    COUNT(*) AS play_count,
+                    COUNT(DISTINCT track_id) AS track_count
+             FROM play_events
+             WHERE source = ?1 AND (?2 = '' OR source_id = ?2)
+               AND started_at >= ?3 AND started_at < ?4
+               AND (?5 = 1 OR playback_origin IS NULL OR playback_origin <> 'netease_preview')
+             GROUP BY day
+             ORDER BY day",
+        )
+        .map_err(map_err)?;
+    let daily_rows = daily_stmt
+        .query_map(
+            params![source, source_id, start_ms, end_ms, include_preview],
+            |row| {
+                Ok(ListenFootprintDay {
+                    date: row.get(0)?,
+                    listened_ms: row.get(1)?,
+                    play_count: row.get(2)?,
+                    track_count: row.get(3)?,
+                })
+            },
+        )
+        .map_err(map_err)?;
+    for row in daily_rows {
+        footprint.daily.push(row.map_err(map_err)?);
+    }
+
+    let mut tracks_stmt = conn
+        .prepare(
+            "SELECT track_id,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.title') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS title,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.artist') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS artist,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.album') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS album,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.albumId') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS album_id,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.artistId') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS artist_id,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.coverId') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS cover_url,
+                    COALESCE(MAX(track_duration_ms), 0) AS duration_ms,
+                    COUNT(*) AS play_count,
+                    COALESCE(SUM(listened_ms), 0) AS listened_ms,
+                    MAX(started_at) AS last_played_at
+             FROM play_events
+             WHERE source = ?1 AND (?2 = '' OR source_id = ?2)
+               AND started_at >= ?3 AND started_at < ?4
+               AND (?5 = 1 OR playback_origin IS NULL OR playback_origin <> 'netease_preview')
+             GROUP BY track_id
+             ORDER BY play_count DESC, listened_ms DESC, last_played_at DESC
+             LIMIT 20",
+        )
+        .map_err(map_err)?;
+    let track_rows = tracks_stmt
+        .query_map(
+            params![source, source_id, start_ms, end_ms, include_preview],
+            |row| {
+                Ok(ListenFootprintTrack {
+                    track_id: row.get(0)?,
+                    title: row.get(1)?,
+                    artist: row.get(2)?,
+                    album: row.get(3)?,
+                    album_id: row.get(4)?,
+                    artist_id: row.get(5)?,
+                    cover_url: row.get(6)?,
+                    duration_ms: row.get(7)?,
+                    play_count: row.get(8)?,
+                    listened_ms: row.get(9)?,
+                    last_played_at: row.get(10)?,
+                })
+            },
+        )
+        .map_err(map_err)?;
+    for row in track_rows {
+        footprint.top_tracks.push(row.map_err(map_err)?);
+    }
+
+    Ok(footprint)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -485,6 +710,7 @@ mod tests {
             skipped: true,
             queue_source: Some("搜索".to_string()),
             metadata_json: Some(r#"{"artist":"A","album":"Alb","albumId":"aid"}"#.to_string()),
+            playback_origin: None,
         };
         record_event_on(&conn, &event).unwrap();
 
@@ -532,6 +758,7 @@ mod tests {
             skipped: false,
             queue_source: None,
             metadata_json: Some(r#"{"artist":"Local","album":"LA","albumId":"la"}"#.to_string()),
+            playback_origin: None,
         };
         let remote = PlayEvent {
             source: "opensubsonic".to_string(),
@@ -544,6 +771,7 @@ mod tests {
             skipped: false,
             queue_source: Some("Navidrome".to_string()),
             metadata_json: Some(r#"{"artist":"Remote","album":"RA","albumId":"ra"}"#.to_string()),
+            playback_origin: None,
         };
         record_event_on(&conn, &local).unwrap();
         record_event_on(&conn, &remote).unwrap();
@@ -556,5 +784,132 @@ mod tests {
         assert_eq!(summary.listened_ms, 70_000);
         assert!(summary.top_artist.is_some());
         assert!(summary.top_album.is_some());
+    }
+
+    #[test]
+    fn listen_footprint_excludes_previews_and_groups_days() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+
+        let day = 86_400_000_i64;
+        let base = 1_790_000_000_000_i64;
+        let event =
+            |track_id: &str, started_at: i64, listened_ms: i64, origin: Option<&str>| PlayEvent {
+                source: "netease".to_string(),
+                source_id: "netease".to_string(),
+                track_id: track_id.to_string(),
+                started_at,
+                listened_ms,
+                track_duration_ms: Some(180_000),
+                completed: true,
+                skipped: false,
+                queue_source: None,
+                metadata_json: Some(format!(
+                    r#"{{"title":"Song {track_id}","artist":"Artist"}}"#
+                )),
+                playback_origin: origin.map(str::to_string),
+            };
+
+        record_event_on(&conn, &event("t1", base, 60_000, Some("netease_native"))).unwrap();
+        record_event_on(
+            &conn,
+            &event("t2", base + 1_000, 30_000, Some("netease_lx_fallback")),
+        )
+        .unwrap();
+        record_event_on(
+            &conn,
+            &event("t3", base + day, 45_000, Some("netease_preview")),
+        )
+        .unwrap();
+        record_event_on(&conn, &event("t4", base + day + 1_000, 20_000, None)).unwrap();
+        record_event_on(
+            &conn,
+            &event("t1", base + day + 2_000, 40_000, Some("netease_native")),
+        )
+        .unwrap();
+
+        let footprint =
+            query_listen_footprint_on(&conn, "netease", "netease", 0, i64::MAX, false).unwrap();
+        assert_eq!(footprint.listened_ms, 150_000);
+        assert_eq!(footprint.play_count, 4);
+        assert_eq!(footprint.track_count, 3);
+        assert_eq!(footprint.listen_days, 2);
+        assert_eq!(footprint.daily.len(), 2);
+        assert_eq!(footprint.daily[0].listened_ms, 90_000);
+        assert_eq!(footprint.daily[1].listened_ms, 60_000);
+        assert_eq!(footprint.top_tracks[0].track_id, "t1");
+        assert_eq!(footprint.top_tracks[0].play_count, 2);
+        assert_eq!(footprint.top_tracks[0].listened_ms, 100_000);
+        assert_eq!(footprint.top_tracks[0].title, "Song t1");
+        assert_eq!(footprint.top_tracks[0].artist, "Artist");
+
+        let with_preview =
+            query_listen_footprint_on(&conn, "netease", "netease", 0, i64::MAX, true).unwrap();
+        assert_eq!(with_preview.listened_ms, 195_000);
+        assert_eq!(with_preview.play_count, 5);
+        assert_eq!(with_preview.track_count, 4);
+    }
+
+    #[test]
+    fn migrates_v1_database_to_playback_origin() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA_V1).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+
+        migrate(&conn).unwrap();
+
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
+
+        let event = PlayEvent {
+            source: "netease".to_string(),
+            source_id: "netease".to_string(),
+            track_id: "legacy".to_string(),
+            started_at: 1_000,
+            listened_ms: 30_000,
+            track_duration_ms: Some(180_000),
+            completed: true,
+            skipped: false,
+            queue_source: None,
+            metadata_json: Some(r#"{"title":"Legacy","artist":"Artist"}"#.to_string()),
+            playback_origin: Some("netease_unknown".to_string()),
+        };
+        record_event_on(&conn, &event).unwrap();
+
+        let footprint =
+            query_listen_footprint_on(&conn, "netease", "netease", 0, 10_000, false).unwrap();
+        assert_eq!(footprint.play_count, 1);
+        assert_eq!(footprint.listened_ms, 30_000);
+    }
+
+    #[test]
+    fn listen_footprint_can_ignore_rotating_instance_id() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+
+        let event = PlayEvent {
+            source: "netease".to_string(),
+            source_id: "musicapi:http://127.0.0.1:37519".to_string(),
+            track_id: "406232".to_string(),
+            started_at: 1_000,
+            listened_ms: 268_000,
+            track_duration_ms: Some(300_000),
+            completed: true,
+            skipped: false,
+            queue_source: None,
+            metadata_json: Some(r#"{"title":"Luv Letter","artist":"DJ Okawari"}"#.to_string()),
+            playback_origin: Some("netease_native".to_string()),
+        };
+        record_event_on(&conn, &event).unwrap();
+
+        let exact =
+            query_listen_footprint_on(&conn, "netease", "netease", 0, 10_000, false).unwrap();
+        assert_eq!(exact.play_count, 0);
+
+        let wildcard = query_listen_footprint_on(&conn, "netease", "", 0, 10_000, false).unwrap();
+        assert_eq!(wildcard.play_count, 1);
+        assert_eq!(wildcard.top_tracks[0].title, "Luv Letter");
     }
 }

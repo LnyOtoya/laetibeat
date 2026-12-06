@@ -55,6 +55,21 @@ Future<UiHistorySummary> queryHistorySummaryAll({
   endMs: endMs,
 );
 
+/// 查询某时间段内的本地听歌足迹
+Future<UiListenFootprint> queryListenFootprint({
+  required String source,
+  required String sourceId,
+  required PlatformInt64 startMs,
+  required PlatformInt64 endMs,
+  required bool includePreview,
+}) => RustLib.instance.api.crateApiStatsQueryListenFootprint(
+  source: source,
+  sourceId: sourceId,
+  startMs: startMs,
+  endMs: endMs,
+  includePreview: includePreview,
+);
+
 /// 某时间段内的播放汇总
 class UiHistorySummary {
   final PlatformInt64 playCount;
@@ -103,6 +118,139 @@ class UiHistorySummary {
           topAlbumPlays == other.topAlbumPlays;
 }
 
+/// 某时间段内的本地听歌足迹
+class UiListenFootprint {
+  final PlatformInt64 listenedMs;
+  final PlatformInt64 playCount;
+  final PlatformInt64 trackCount;
+  final PlatformInt64 listenDays;
+  final List<UiListenFootprintDay> daily;
+  final List<UiListenFootprintTrack> topTracks;
+
+  const UiListenFootprint({
+    required this.listenedMs,
+    required this.playCount,
+    required this.trackCount,
+    required this.listenDays,
+    required this.daily,
+    required this.topTracks,
+  });
+
+  @override
+  int get hashCode =>
+      listenedMs.hashCode ^
+      playCount.hashCode ^
+      trackCount.hashCode ^
+      listenDays.hashCode ^
+      daily.hashCode ^
+      topTracks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiListenFootprint &&
+          runtimeType == other.runtimeType &&
+          listenedMs == other.listenedMs &&
+          playCount == other.playCount &&
+          trackCount == other.trackCount &&
+          listenDays == other.listenDays &&
+          daily == other.daily &&
+          topTracks == other.topTracks;
+}
+
+/// 本地听歌足迹中的单日汇总
+class UiListenFootprintDay {
+  /// 本地日期 YYYY-MM-DD
+  final String date;
+  final PlatformInt64 listenedMs;
+  final PlatformInt64 playCount;
+  final PlatformInt64 trackCount;
+
+  const UiListenFootprintDay({
+    required this.date,
+    required this.listenedMs,
+    required this.playCount,
+    required this.trackCount,
+  });
+
+  @override
+  int get hashCode =>
+      date.hashCode ^
+      listenedMs.hashCode ^
+      playCount.hashCode ^
+      trackCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiListenFootprintDay &&
+          runtimeType == other.runtimeType &&
+          date == other.date &&
+          listenedMs == other.listenedMs &&
+          playCount == other.playCount &&
+          trackCount == other.trackCount;
+}
+
+/// 本地听歌足迹中的常听歌曲
+class UiListenFootprintTrack {
+  final String trackId;
+  final String title;
+  final String artist;
+  final String album;
+  final String albumId;
+  final String artistId;
+  final String coverUrl;
+  final PlatformInt64 durationMs;
+  final PlatformInt64 playCount;
+  final PlatformInt64 listenedMs;
+  final PlatformInt64 lastPlayedAt;
+
+  const UiListenFootprintTrack({
+    required this.trackId,
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.albumId,
+    required this.artistId,
+    required this.coverUrl,
+    required this.durationMs,
+    required this.playCount,
+    required this.listenedMs,
+    required this.lastPlayedAt,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      albumId.hashCode ^
+      artistId.hashCode ^
+      coverUrl.hashCode ^
+      durationMs.hashCode ^
+      playCount.hashCode ^
+      listenedMs.hashCode ^
+      lastPlayedAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiListenFootprintTrack &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          albumId == other.albumId &&
+          artistId == other.artistId &&
+          coverUrl == other.coverUrl &&
+          durationMs == other.durationMs &&
+          playCount == other.playCount &&
+          listenedMs == other.listenedMs &&
+          lastPlayedAt == other.lastPlayedAt;
+}
+
 /// 播放事件(已通过记录阈值)
 class UiPlayEvent {
   final String source;
@@ -120,6 +268,9 @@ class UiPlayEvent {
   /// 标题/艺术家/专辑等展示信息快照
   final String? metadataJson;
 
+  /// 播放来源: netease_native / netease_lx_fallback / netease_preview 等
+  final String? playbackOrigin;
+
   const UiPlayEvent({
     required this.source,
     required this.sourceId,
@@ -131,6 +282,7 @@ class UiPlayEvent {
     required this.skipped,
     this.queueSource,
     this.metadataJson,
+    this.playbackOrigin,
   });
 
   @override
@@ -144,7 +296,8 @@ class UiPlayEvent {
       completed.hashCode ^
       skipped.hashCode ^
       queueSource.hashCode ^
-      metadataJson.hashCode;
+      metadataJson.hashCode ^
+      playbackOrigin.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -160,7 +313,8 @@ class UiPlayEvent {
           completed == other.completed &&
           skipped == other.skipped &&
           queueSource == other.queueSource &&
-          metadataJson == other.metadataJson;
+          metadataJson == other.metadataJson &&
+          playbackOrigin == other.playbackOrigin;
 }
 
 /// 曲目聚合统计

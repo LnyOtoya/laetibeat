@@ -17,6 +17,7 @@ class PlaySessionEvent {
     required this.neteaseScrobbleEligible,
     required this.queueSource,
     required this.metadataJson,
+    required this.playbackOrigin,
   });
 
   final String source;
@@ -32,6 +33,7 @@ class PlaySessionEvent {
   final bool neteaseScrobbleEligible;
   final String? queueSource;
   final String? metadataJson;
+  final String? playbackOrigin;
 }
 
 /// 把播放器的状态变化整理成"播放会话",达到阈值后产出一条事件。
@@ -83,6 +85,7 @@ class PlaybackSessionTracker {
       startedAt: DateTime.now().millisecondsSinceEpoch,
       durationMs: track.durationSeconds.toInt() * 1000,
       neteaseScrobbleEligible: false,
+      playbackOrigin: null,
     );
   }
 
@@ -90,6 +93,12 @@ class PlaybackSessionTracker {
     final session = _session;
     if (session == null || session.source != 'netease') return;
     session.neteaseScrobbleEligible = eligible;
+  }
+
+  void setPlaybackOrigin(String? origin) {
+    final session = _session;
+    if (session == null) return;
+    session.playbackOrigin = origin;
   }
 
   String _platformTrackId(rust.UiTrack track) {
@@ -153,6 +162,7 @@ class PlaybackSessionTracker {
         skipped: !completed,
         neteaseScrobbleEligible: session.neteaseScrobbleEligible,
         queueSource: session.queueSource,
+        playbackOrigin: session.playbackOrigin,
         metadataJson: jsonEncode(<String, Object?>{
           'title': track.title,
           'artist': track.artist,
@@ -160,6 +170,7 @@ class PlaybackSessionTracker {
           'albumId': track.albumId,
           'artistId': track.artistId,
           'genre': track.genre,
+          'coverId': track.coverId,
         }),
       ),
     );
@@ -176,6 +187,7 @@ class _Session {
     required this.startedAt,
     required this.durationMs,
     required this.neteaseScrobbleEligible,
+    required this.playbackOrigin,
   });
 
   final rust.UiTrack track;
@@ -186,6 +198,7 @@ class _Session {
   final int startedAt;
   final int durationMs;
   bool neteaseScrobbleEligible;
+  String? playbackOrigin;
 
   int listenedMs = 0;
   int lastPositionMs = 0;

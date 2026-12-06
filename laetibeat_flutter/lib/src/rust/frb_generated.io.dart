@@ -109,6 +109,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiArtist> dco_decode_list_ui_artist(dynamic raw);
 
   @protected
+  List<UiListenFootprintDay> dco_decode_list_ui_listen_footprint_day(
+    dynamic raw,
+  );
+
+  @protected
+  List<UiListenFootprintTrack> dco_decode_list_ui_listen_footprint_track(
+    dynamic raw,
+  );
+
+  @protected
   List<UiLocalPlaylistItem> dco_decode_list_ui_local_playlist_item(dynamic raw);
 
   @protected
@@ -245,6 +255,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiLibrary dco_decode_ui_library(dynamic raw);
+
+  @protected
+  UiListenFootprint dco_decode_ui_listen_footprint(dynamic raw);
+
+  @protected
+  UiListenFootprintDay dco_decode_ui_listen_footprint_day(dynamic raw);
+
+  @protected
+  UiListenFootprintTrack dco_decode_ui_listen_footprint_track(dynamic raw);
 
   @protected
   UiLocalPlaylistDetail dco_decode_ui_local_playlist_detail(dynamic raw);
@@ -473,6 +492,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiArtist> sse_decode_list_ui_artist(SseDeserializer deserializer);
 
   @protected
+  List<UiListenFootprintDay> sse_decode_list_ui_listen_footprint_day(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiListenFootprintTrack> sse_decode_list_ui_listen_footprint_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiLocalPlaylistItem> sse_decode_list_ui_local_playlist_item(
     SseDeserializer deserializer,
   );
@@ -643,6 +672,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiLibrary sse_decode_ui_library(SseDeserializer deserializer);
+
+  @protected
+  UiListenFootprint sse_decode_ui_listen_footprint(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiListenFootprintDay sse_decode_ui_listen_footprint_day(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiListenFootprintTrack sse_decode_ui_listen_footprint_track(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UiLocalPlaylistDetail sse_decode_ui_local_playlist_detail(
@@ -935,6 +979,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_ui_artist(List<UiArtist> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_ui_listen_footprint_day(
+    List<UiListenFootprintDay> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_listen_footprint_track(
+    List<UiListenFootprintTrack> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_local_playlist_item(
     List<UiLocalPlaylistItem> self,
     SseSerializer serializer,
@@ -1146,6 +1202,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_library(UiLibrary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_listen_footprint(
+    UiListenFootprint self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_listen_footprint_day(
+    UiListenFootprintDay self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_listen_footprint_track(
+    UiListenFootprintTrack self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_local_playlist_detail(

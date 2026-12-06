@@ -27,6 +27,9 @@ class PlaybackTrack {
   /// 网易云曲目是否通过网易云完整音源播放，而非试听或后备音源。
   final bool isNeteaseScrobbleEligible;
 
+  /// 播放来源，用于本地听歌足迹区分原生、洛雪后备和试听。
+  final String? playbackOrigin;
+
   /// 在线音源需要随请求携带的头部（Referer / User-Agent 等）。
   final Map<String, String> headers;
 
@@ -38,6 +41,7 @@ class PlaybackTrack {
     this.fallbackDuration = Duration.zero,
     this.isPreview = false,
     this.isNeteaseScrobbleEligible = false,
+    this.playbackOrigin,
     this.headers = const <String, String>{},
     this.enforceHttps = false,
   });
