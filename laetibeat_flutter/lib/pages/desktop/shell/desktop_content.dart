@@ -6,6 +6,7 @@ import '../../../widgets/library_browser.dart';
 import '../desktop_navigation.dart';
 import '../home/home_content.dart';
 import '../online/desktop_netease_home_page.dart';
+import '../online/desktop_netease_search_page.dart';
 import '../search/search_view.dart';
 import '../settings/desktop_settings_page.dart';
 import 'desktop_placeholder_page.dart';
@@ -42,6 +43,9 @@ class DesktopContent extends StatelessWidget {
     if (mode == AppMode.netease) {
       if (destination == DesktopDestination.home) {
         return const DesktopNeteaseHomePage();
+      }
+      if (destination == DesktopDestination.search) {
+        return const DesktopNeteaseSearchPage();
       }
       return DesktopPlaceholderPage(mode: mode, destination: destination);
     }
