@@ -7,6 +7,7 @@
 
 ## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
 - [x] 网易云听歌足迹（周/月/年）
+- [x] 听歌足迹 M3E Expressive 改版：周期/收集中状态/Pill Bar Chart
 - [x] 网易云等级详情页
 - [x] 修复搜索分类栏滚动与空白结果页
 - [x] 网易云粉丝页
