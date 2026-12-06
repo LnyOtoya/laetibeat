@@ -2,8 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_mode.dart';
 import '../../../design/components/navigation/app_page_bar.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../widgets/settings/app_info_provider.dart';
+import '../../../widgets/settings/appearance_color_settings.dart';
+import '../../../widgets/settings/settings_provider.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import 'about/mobile_about_settings_page.dart';
@@ -21,53 +25,112 @@ class MobileSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
+    final themeMode = ref.watch(appThemeModeProvider);
+    final colorSource = ref.watch(appColorSourceProvider);
+    final mode = ref.watch(appModeProvider);
+    final version = ref.watch(appVersionLabelProvider).value;
+    final themeModeLabel = _themeModeLabel(l10n, themeMode);
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: scheme.surface,
       appBar: AppPageBar.settings(
         title: l10n.settingsTitle,
-        backgroundColor: theme.colorScheme.surface,
+        backgroundColor: scheme.surface,
       ),
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          children: <Widget>[
             MobileSettingsSection(
+              title: '个性化',
               onTap: (index) => _openSettings(context, index),
-              children: [
+              children: <Widget>[
                 MobileSettingsRow(
                   title: l10n.settingsAppearance,
-                  supportingText: l10n.settingsAppearanceSupporting,
-                  leading: _SettingsLeadingAvatar(icon: M3EIcons.palette),
+                  supportingText:
+                      '$themeModeLabel · ${colorSourceLabel(colorSource, l10n)}',
+                  leading: _SettingsLeadingAvatar(
+                    icon: M3EIcons.palette,
+                    kind: M3EShapeKind.cookie4Sided,
+                    color: scheme.primaryContainer,
+                    onColor: scheme.onPrimaryContainer,
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            MobileSettingsSection(
+              title: '播放',
+              onTap: (index) => _openSettings(context, index + 1),
+              children: <Widget>[
                 MobileSettingsRow(
                   title: l10n.settingsPlaybackAudio,
                   supportingText: l10n.settingsPlaybackAudioSupporting,
-                  leading: _SettingsLeadingAvatar(icon: M3EIcons.graphic_eq),
+                  leading: _SettingsLeadingAvatar(
+                    icon: M3EIcons.graphic_eq,
+                    kind: M3EShapeKind.cookie12Sided,
+                    color: scheme.secondaryContainer,
+                    onColor: scheme.onSecondaryContainer,
+                  ),
                 ),
                 MobileSettingsRow(
                   title: l10n.settingsContent,
                   supportingText: l10n.settingsContentSupporting,
                   leading: _SettingsLeadingAvatar(
                     icon: M3EIcons.library_music,
+                    kind: M3EShapeKind.square,
+                    color: scheme.tertiaryContainer,
+                    onColor: scheme.onTertiaryContainer,
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            MobileSettingsSection(
+              title: '数据与账号',
+              onTap: (index) => _openSettings(context, index + 3),
+              children: <Widget>[
                 MobileSettingsRow(
                   title: l10n.settingsSourcesAccounts,
-                  supportingText: l10n.settingsSourcesAccountsSupporting,
-                  leading: _SettingsLeadingAvatar(icon: M3EIcons.cloud),
+                  supportingText: '当前音源：${mode.label}',
+                  leading: _SettingsLeadingAvatar(
+                    icon: M3EIcons.cloud,
+                    kind: M3EShapeKind.cookie6Sided,
+                    color: scheme.primaryContainer,
+                    onColor: scheme.onPrimaryContainer,
+                  ),
                 ),
                 MobileSettingsRow(
                   title: l10n.settingsStorage,
                   supportingText: l10n.settingsStorageSupporting,
-                  leading: _SettingsLeadingAvatar(icon: M3EIcons.storage),
+                  leading: _SettingsLeadingAvatar(
+                    icon: M3EIcons.storage,
+                    kind: M3EShapeKind.square,
+                    color: scheme.surfaceContainerHighest,
+                    onColor: scheme.onSurfaceVariant,
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            MobileSettingsSection(
+              title: '系统',
+              onTap: (_) => _openSettings(context, 5),
+              children: <Widget>[
                 MobileSettingsRow(
                   title: l10n.settingsAbout,
-                  supportingText: l10n.settingsAboutSupporting,
-                  leading: _SettingsLeadingAvatar(icon: M3EIcons.info),
+                  supportingText: version == null || version.isEmpty
+                      ? l10n.settingsAboutSupporting
+                      : 'Laetibeat $version',
+                  leading: _SettingsLeadingAvatar(
+                    icon: M3EIcons.info,
+                    kind: M3EShapeKind.circle,
+                    color: scheme.secondaryContainer,
+                    onColor: scheme.onSecondaryContainer,
+                  ),
                 ),
               ],
             ),
@@ -119,32 +182,37 @@ class MobileSettingsPage extends ConsumerWidget {
         break;
     }
   }
+
+  static String _themeModeLabel(AppLocalizations l10n, AppThemeMode mode) {
+    return switch (mode) {
+      AppThemeMode.light => l10n.themeLight,
+      AppThemeMode.dark => l10n.themeDark,
+      AppThemeMode.system => l10n.themeSystem,
+    };
+  }
 }
 
 class _SettingsLeadingAvatar extends StatelessWidget {
-  const _SettingsLeadingAvatar({required this.icon});
+  const _SettingsLeadingAvatar({
+    required this.icon,
+    required this.kind,
+    required this.color,
+    required this.onColor,
+  });
 
   final IconData icon;
+  final M3EShapeKind kind;
+  final Color color;
+  final Color onColor;
 
   @override
   Widget build(BuildContext context) {
-    final theme = M3ETheme.of(context);
-
-    return SizedBox.square(
-      dimension: 40,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer,
-          shape: BoxShape.circle,
-        ),
-        child: Center(
-          child: Icon(
-            icon,
-            size: 20,
-            color: theme.colorScheme.onPrimaryContainer,
-          ),
-        ),
-      ),
+    return M3EShapeContainer(
+      kind: kind,
+      width: 40,
+      height: 40,
+      color: color,
+      child: Icon(icon, size: 20, color: onColor),
     );
   }
 }

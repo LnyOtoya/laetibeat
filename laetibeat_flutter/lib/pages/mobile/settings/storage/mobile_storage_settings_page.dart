@@ -127,9 +127,7 @@ class _CacheBodyState extends ConsumerState<_CacheBody>
   Future<void> _doRefresh() async {
     if (!mounted) return;
     try {
-      await ref
-          .refresh(cacheUsageProvider.future)
-          .then<void>((_) {});
+      await ref.refresh(cacheUsageProvider.future).then<void>((_) {});
     } catch (error) {
       debugPrint('刷新缓存占用失败: $error');
     }
@@ -174,16 +172,19 @@ class _CacheBodyState extends ConsumerState<_CacheBody>
           const SizedBox(height: 28),
           _CacheGroupSection(
             title: l10n.cacheLocal,
+            icon: M3EIcons.storage,
             usage: usage.local,
           ),
           const SizedBox(height: 20),
           _CacheGroupSection(
             title: l10n.cacheSubsonic,
+            icon: M3EIcons.cloud,
             usage: usage.subsonic,
           ),
           const SizedBox(height: 20),
           _CacheGroupSection(
             title: l10n.cacheLx,
+            icon: M3EIcons.extension,
             usage: usage.lx,
           ),
           const SizedBox(height: 28),
@@ -240,8 +241,6 @@ class _CacheBodyState extends ConsumerState<_CacheBody>
       if (context.mounted) _showMessage(context, error.toString());
     }
   }
-
-
 }
 
 class _StorageSummary extends StatelessWidget {
@@ -258,70 +257,108 @@ class _StorageSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final used = formatCacheSizeParts(usedBytes);
     final total = totalLimitBytes == null
         ? null
         : formatCacheSizeParts(totalLimitBytes!);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text.rich(
-                  TextSpan(
-                    children: <InlineSpan>[
-                      TextSpan(
-                        text: '${l10n.cacheUsed} ',
-                        style: theme.typeScale.bodyMedium.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      TextSpan(
-                        text: used.value,
-                        style: theme.typeScale.displaySmall.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      TextSpan(
-                        text: ' ${used.unit}',
-                        style: theme.typeScale.bodyMedium.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                  maxLines: 1,
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(28),
+      padding: const EdgeInsets.all(20),
+      expanded: true,
+      elevation: 0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              M3EShapeContainer.cookie12Sided(
+                width: 44,
+                height: 44,
+                color: scheme.primaryContainer,
+                child: Icon(
+                  M3EIcons.storage,
+                  size: 22,
+                  color: scheme.onPrimaryContainer,
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              total == null
-                  ? '${l10n.cacheTotal} ∞'
-                  : '${l10n.cacheTotal} ${total.value} ${total.unit}',
-              style: theme.typeScale.bodyMedium.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      l10n.cacheUsed,
+                      style: theme.typeScale.labelMedium.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      '缓存占用',
+                      style: theme.typeScale.titleMedium.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        M3EProgressIndicator.linearWavy(
-          value: progress,
-          strokeWidth: 16,
-          trackStrokeWidth: 16,
-          gapSize: 0,
-          color: theme.colorScheme.primary,
-          trackColor: theme.colorScheme.surfaceContainerHighest,
-        ),
-      ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text.rich(
+                    TextSpan(
+                      children: <InlineSpan>[
+                        TextSpan(
+                          text: used.value,
+                          style: theme.typeScale.displaySmall.copyWith(
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        TextSpan(
+                          text: ' ${used.unit}',
+                          style: theme.typeScale.bodyMedium.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                total == null
+                    ? '${l10n.cacheTotal} ∞'
+                    : '${l10n.cacheTotal} ${total.value} ${total.unit}',
+                style: theme.typeScale.bodyMedium.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          M3EProgressIndicator.linearWavy(
+            value: progress,
+            strokeWidth: 16,
+            trackStrokeWidth: 16,
+            gapSize: 0,
+            color: scheme.primary,
+            trackColor: scheme.surfaceContainerHighest,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -347,12 +384,17 @@ class _FreeSpaceCard extends StatelessWidget {
       onPressed: onTap,
       child: Row(
         children: <Widget>[
-          Icon(
-            M3EIcons.delete_outline,
-            size: 24,
-            color: scheme.onPrimaryContainer,
+          M3EShapeContainer.circle(
+            width: 44,
+            height: 44,
+            color: scheme.onPrimaryContainer.withValues(alpha: 0.12),
+            child: Icon(
+              M3EIcons.delete_outline,
+              size: 22,
+              color: scheme.onPrimaryContainer,
+            ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,10 +424,12 @@ class _FreeSpaceCard extends StatelessWidget {
 class _CacheGroupSection extends StatelessWidget {
   const _CacheGroupSection({
     required this.title,
+    required this.icon,
     required this.usage,
   });
 
   final String title;
+  final IconData icon;
   final CacheGroupUsage usage;
 
   @override
@@ -423,15 +467,28 @@ class _CacheGroupSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: 16, bottom: 8),
+          padding: const EdgeInsetsDirectional.only(start: 8, bottom: 8),
           child: Row(
             children: <Widget>[
+              M3EShapeContainer.square(
+                width: 28,
+                height: 28,
+                color: scheme.primaryContainer,
+                child: Icon(icon, size: 16, color: scheme.onPrimaryContainer),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
                   style: theme.typeScale.titleSmall.copyWith(
-                    color: scheme.onPrimaryContainer,
+                    color: scheme.onSurfaceVariant,
                   ),
+                ),
+              ),
+              Text(
+                formatCacheBytes(total),
+                style: theme.typeScale.labelSmall.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -439,8 +496,8 @@ class _CacheGroupSection extends StatelessWidget {
         ),
         M3ECard(
           variant: M3ECardVariant.filled,
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(20),
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(24),
           padding: EdgeInsets.zero,
           expanded: true,
           elevation: 0,
@@ -502,8 +559,13 @@ class _CacheMetricRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
-            Icon(metric.icon, size: 24, color: metric.color),
-            const SizedBox(width: 16),
+            M3EShapeContainer.circle(
+              width: 36,
+              height: 36,
+              color: metric.color.withValues(alpha: 0.14),
+              child: Icon(metric.icon, size: 18, color: metric.color),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -570,8 +632,8 @@ class _TotalCacheLimitCard extends StatelessWidget {
 
     return M3ECard(
       variant: M3ECardVariant.filled,
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(20),
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(24),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       expanded: true,
       elevation: 0,
@@ -595,10 +657,7 @@ class _TotalCacheLimitCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          _CacheLimitSlider(
-            selectedMb: selectedMb,
-            onSelected: onSelected,
-          ),
+          _CacheLimitSlider(selectedMb: selectedMb, onSelected: onSelected),
         ],
       ),
     );
@@ -606,10 +665,7 @@ class _TotalCacheLimitCard extends StatelessWidget {
 }
 
 class _CacheLimitSlider extends StatefulWidget {
-  const _CacheLimitSlider({
-    required this.selectedMb,
-    required this.onSelected,
-  });
+  const _CacheLimitSlider({required this.selectedMb, required this.onSelected});
 
   final int selectedMb;
   final ValueChanged<int> onSelected;

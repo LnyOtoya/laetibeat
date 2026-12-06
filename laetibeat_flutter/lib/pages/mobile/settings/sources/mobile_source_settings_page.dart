@@ -12,10 +12,12 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../widgets/settings/mode_host.dart';
 import '../../../../widgets/settings/online_provider.dart';
 import '../../../../widgets/settings/online_settings.dart';
+import '../../../../widgets/settings/subsonic_provider.dart';
 import '../../routes.dart';
 import '../../mobile_navigation.dart';
 import '../mobile_settings_section.dart';
 import 'mobile_music_sources_page.dart';
+import 'opensubsonic/mobile_opensubsonic_config_page.dart';
 import '../online/mobile_online_login_page.dart';
 
 /// 移动端音源模式、账号与在线播放设置。
@@ -29,7 +31,8 @@ class MobileSourceSettingsPage extends ConsumerStatefulWidget {
       _MobileSourceSettingsPageState();
 }
 
-class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsPage> {
+class _MobileSourceSettingsPageState
+    extends ConsumerState<MobileSourceSettingsPage> {
   bool _busy = false;
 
   Future<void> _run(Future<void> Function() action) async {
@@ -45,9 +48,7 @@ class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsP
   Future<void> _switchMode(AppMode nextMode) async {
     if (_busy || nextMode == ref.read(appModeProvider)) return;
     try {
-      await _run(
-        () => ref.read(modeHostProvider.notifier).switchTo(nextMode),
-      );
+      await _run(() => ref.read(modeHostProvider.notifier).switchTo(nextMode));
       if (!mounted) return;
       final host = ref.read(modeHostProvider);
       if (host.hasError) {
@@ -162,6 +163,9 @@ class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsP
     final l10n = AppLocalizations.of(context);
     final mode = ref.watch(appModeProvider);
     final host = ref.watch(modeHostProvider);
+    final subsonicServers =
+        ref.watch(subsonicServersProvider).value ??
+        const <SubsonicServerConfig>[];
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -226,7 +230,7 @@ class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsP
                       mode.usesOnlineHost
                           ? '切换模式会先暂停播放并停止当前在线服务；各模式的登录信息分别保存。'
                           : mode == AppMode.subsonic
-                          ? 'Subsonic 服务连接信息可在下方来源管理中配置。'
+                          ? 'Subsonic 服务连接信息可在下方 Subsonic 配置中管理。'
                           : '本地模式不会启动在线服务。',
                       style: theme.typeScale.bodyMedium.copyWith(
                         color: scheme.onSecondaryContainer,
@@ -236,6 +240,27 @@ class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsP
                 ],
               ),
             ),
+            if (mode == AppMode.subsonic) ...<Widget>[
+              const SizedBox(height: AppSpacing.lg),
+              MobileSettingsSection(
+                title: 'Subsonic 配置',
+                onTap: (_) => pushMobileRootPage(
+                  context,
+                  const MobileOpensubsonicConfigPage(),
+                  name: MobileRoutes.opensubsonicConfig,
+                ),
+                children: [
+                  MobileSettingsRow(
+                    title: '服务器配置',
+                    supportingText: subsonicServers.isEmpty
+                        ? '尚未配置服务器'
+                        : '${subsonicServers.first.name} · ${subsonicServers.first.baseUrl}',
+                    leading: const Icon(M3EIcons.cloud),
+                    trailing: const Icon(M3EIcons.chevron_right),
+                  ),
+                ],
+              ),
+            ],
             if (mode.usesOnlineHost) ...<Widget>[
               const SizedBox(height: AppSpacing.lg),
               Text('服务状态', style: theme.typeScale.titleSmall),
@@ -261,8 +286,7 @@ class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsP
                     onPressed: _busy || !host.isRunning
                         ? null
                         : () => _runHostAction(
-                            () =>
-                                ref.read(modeHostProvider.notifier).restart(),
+                            () => ref.read(modeHostProvider.notifier).restart(),
                           ),
                   ),
                   M3EButton(
@@ -322,7 +346,7 @@ class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsP
               children: const [
                 MobileSettingsRow(
                   title: '来源管理',
-                  supportingText: '配置 Subsonic 服务器与洛雪解析源',
+                  supportingText: '配置洛雪解析源',
                   leading: Icon(M3EIcons.settings),
                   trailing: Icon(M3EIcons.chevron_right),
                 ),
@@ -453,9 +477,7 @@ class _MobileSourceSettingsPageState extends ConsumerState<MobileSourceSettingsP
     return MobileSettingsRow(
       title: label,
       supportingText: statusText,
-      leading: Icon(
-        source == 'netease' ? M3EIcons.music_note : M3EIcons.forum,
-      ),
+      leading: Icon(source == 'netease' ? M3EIcons.music_note : M3EIcons.forum),
       trailing: M3EButton(
         style: M3EButtonStyle.tonal,
         size: M3EButtonSize.sm,

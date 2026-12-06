@@ -7,7 +7,6 @@ import '../../mobile_navigation.dart';
 import '../../routes.dart';
 import '../mobile_settings_section.dart';
 import 'lx/mobile_lx_sources_page.dart';
-import 'opensubsonic/mobile_opensubsonic_config_page.dart';
 
 /// 音乐源配置页面。
 class MobileMusicSourcesPage extends StatelessWidget {
@@ -30,29 +29,13 @@ class MobileMusicSourcesPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             MobileSettingsSection(
-              title: '已接入音源',
-              onTap: (int index) {
-                if (index == 0) {
-                  pushMobileRootPage(
-                    context,
-                    const MobileOpensubsonicConfigPage(),
-                    name: MobileRoutes.opensubsonicConfig,
-                  );
-                } else if (index == 1) {
-                  pushMobileRootPage(
-                    context,
-                    const MobileLxSourcesPage(),
-                    name: MobileRoutes.lxSources,
-                  );
-                }
-              },
+              title: '解析来源',
+              onTap: (_) => pushMobileRootPage(
+                context,
+                const MobileLxSourcesPage(),
+                name: MobileRoutes.lxSources,
+              ),
               children: [
-                MobileSettingsRow(
-                  title: 'OpenSubsonic',
-                  supportingText: l10n.openSubsonicDescription,
-                  leading: const Icon(M3EIcons.cloud),
-                  trailing: const Icon(M3EIcons.chevron_right),
-                ),
                 MobileSettingsRow(
                   title: l10n.sourceLxMusic,
                   supportingText: l10n.lxSourcesSupporting,
