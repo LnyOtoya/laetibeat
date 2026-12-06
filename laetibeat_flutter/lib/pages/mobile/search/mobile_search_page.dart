@@ -464,9 +464,10 @@ class _MobileSearchResultsPageState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    padding: const EdgeInsets.only(top: 8, bottom: 8),
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(left: 16),
                       child: _CategoryTabs(
                         categories: categories,
                         selected: selectedCategory,
@@ -519,21 +520,27 @@ class _CategoryTabs extends StatelessWidget {
       MobileSearchCategory.users => M3EIcons.people,
     };
 
-    return M3ESegmentedButton<MobileSearchCategory>(
-      segments: <M3ESegment<MobileSearchCategory>>[
+    return M3EButtonGroup(
+      type: M3EButtonGroupType.standard,
+      direction: Axis.horizontal,
+      shape: M3EButtonShape.round,
+      size: M3EButtonSize.sm,
+      style: M3EButtonStyle.tonal,
+      overflow: M3EButtonGroupOverflow.scroll,
+      selectedIndex: categories.indexOf(selected),
+      onSelectedIndexChanged: (int? index) {
+        if (index != null && index >= 0 && index < categories.length) {
+          onSelected(categories[index]);
+        }
+      },
+      actions: <M3EButtonGroupAction>[
         for (final category in categories)
-          M3ESegment<MobileSearchCategory>(
-            value: category,
-            label: label(category),
+          M3EButtonGroupAction(
             icon: Icon(icon(category)),
+            label: Text(label(category)),
+            semanticLabel: label(category),
           ),
       ],
-      selected: <MobileSearchCategory>{selected},
-      showSelectedIcon: false,
-      semanticLabel: l10n.navSearch,
-      onSelectionChanged: (selection) {
-        if (selection.isNotEmpty) onSelected(selection.first);
-      },
     );
   }
 }
