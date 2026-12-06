@@ -25,7 +25,7 @@ flutter run -d linux
 flutter build apk --debug --target-platform android-arm64
 ```
 
-当前版本：`1.5.0+1005000`。发布与版本号规则见 `../docs/release-checklist.md`。
+当前版本：`1.5.1+1005001`。发布与版本号规则见 `../docs/release-checklist.md`。
 
 ## 相关文档
 
