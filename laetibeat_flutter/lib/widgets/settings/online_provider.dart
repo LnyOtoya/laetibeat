@@ -63,6 +63,44 @@ class OnlineMembership {
   }
 }
 
+class OnlineUserLevel {
+  const OnlineUserLevel({
+    required this.level,
+    required this.progress,
+    required this.nowPlayCount,
+    required this.nextPlayCount,
+    required this.nowLoginCount,
+    required this.nextLoginCount,
+    required this.info,
+  });
+
+  final int level;
+  final double progress;
+  final int nowPlayCount;
+  final int nextPlayCount;
+  final int nowLoginCount;
+  final int nextLoginCount;
+  final String info;
+
+  List<String> get benefits => info
+      .split(r'$')
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toList(growable: false);
+
+  factory OnlineUserLevel.fromJson(Map<String, dynamic> json) {
+    return OnlineUserLevel(
+      level: _asInt(json['level']),
+      progress: (json['progress'] as num?)?.toDouble() ?? 0,
+      nowPlayCount: _asInt(json['nowPlayCount']),
+      nextPlayCount: _asInt(json['nextPlayCount']),
+      nowLoginCount: _asInt(json['nowLoginCount']),
+      nextLoginCount: _asInt(json['nextLoginCount']),
+      info: json['info'] as String? ?? '',
+    );
+  }
+}
+
 class OnlineUserProfile {
   const OnlineUserProfile({
     required this.uid,
@@ -754,6 +792,11 @@ final onlineUserProfileProvider = FutureProvider<OnlineUserProfile>((
   } finally {
     client.close(force: true);
   }
+});
+
+final onlineUserLevelProvider = FutureProvider<OnlineUserLevel>((ref) async {
+  final data = await _onlineGetData(ref, '/api/v1/user/level');
+  return OnlineUserLevel.fromJson(data);
 });
 
 Future<Map<String, dynamic>> _onlineGetData(

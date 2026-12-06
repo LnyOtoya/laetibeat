@@ -142,6 +142,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/artist/similar", get(similar_artists))
         .route("/api/v1/user/follows", get(user_follows))
         .route("/api/v1/user/followers", get(user_followers))
+        .route("/api/v1/user/level", get(user_level_info))
         .route("/api/v1/user/follow", post(set_user_follow))
         .route("/api/v1/user/detail", get(user_detail_public))
         .route("/api/v1/user/playlists", get(user_profile_playlists))
@@ -1267,6 +1268,25 @@ async fn user_profile_playlists(
         "code": 200,
         "msg": "ok",
         "data": { "playlists": playlists, "has_more": has_more }
+    })))
+}
+
+async fn user_level_info(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .user_level(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取等级信息失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let data = response.body.get("data").cloned().unwrap_or(Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": data,
+        "full": response.body.get("full").and_then(Value::as_bool).unwrap_or(false),
     })))
 }
 

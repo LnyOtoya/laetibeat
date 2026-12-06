@@ -15,6 +15,7 @@ import 'mobile_library_subpages.dart';
 import 'online/online_detail_pages.dart';
 import 'online/online_fans_page.dart';
 import 'online/online_follows_page.dart';
+import 'online/online_level_page.dart';
 import 'online/online_widgets.dart';
 
 Future<void> _refreshOnlineLibrary(WidgetRef ref) async {
@@ -602,11 +603,10 @@ class _OnlineUserProfileContent extends StatelessWidget {
                     name: MobileRoutes.libraryArtists,
                   );
                 case 2:
-                  _openPlaceholder(
+                  pushMobileRootPage(
                     context,
-                    title: '等级',
-                    message: '当前等级 Lv.${profile.level}，详情将在后续接入',
-                    icon: M3EIcons.star,
+                    const OnlineLevelPage(),
+                    name: MobileRoutes.libraryArtists,
                   );
                 case 3:
                   _openPlaceholder(
