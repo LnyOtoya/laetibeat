@@ -63,9 +63,14 @@ lib/pages/desktop/
     desktop_shell_controller.dart  # 显隐、宽度、目的地状态
     desktop_sidebar.dart           # 自定义分组侧栏
     desktop_resize_handle.dart     # 拖拽分隔条
+    desktop_content.dart           # 内容区嵌套 Navigator 与模式路由
     desktop_playback_dock.dart     # 右侧播放器 Dock
     desktop_mini_player.dart       # 底部 MiniPlayer
     desktop_placeholder_page.dart  # 未接入内容的占位页
+
+  online/
+    desktop_netease_home_page.dart   # 网易云桌面首页
+    desktop_online_tracks_page.dart  # 在线歌单 / 专辑详情
 
   settings/
     desktop_settings_page.dart  # 设置页
@@ -181,6 +186,7 @@ lib/widgets/player/playback_stats.dart
 
 ```text
 lib/widgets/library_browser.dart        # 音乐库浏览 UI
+lib/widgets/online_cover.dart           # 在线音源封面与图片代理
 lib/widgets/settings/                   # 设置详情内容
 lib/widgets/player/playback_panel.dart  # 播放面板核心
 lib/widgets/player/lyrics_view.dart

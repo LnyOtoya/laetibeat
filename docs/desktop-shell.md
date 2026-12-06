@@ -191,6 +191,12 @@ lib/pages/desktop/
 - 我喜欢的音乐；
 - 创建的歌单。
 
+当前进度：
+
+- 首页已接入今日推荐、首页推荐区块、歌单 / 专辑详情和播放；
+- 内容区已使用嵌套 `Navigator`，详情页不会覆盖左侧栏和右侧播放器 Dock；
+- 在线封面加载已抽到共享 `lib/widgets/online_cover.dart`。
+
 ### Phase 3：本地 / Subsonic 迁移
 
 - 复用桌面 Shell；

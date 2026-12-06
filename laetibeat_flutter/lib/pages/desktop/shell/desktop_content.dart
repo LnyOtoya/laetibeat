@@ -1,10 +1,11 @@
-import 'package:flutter/widgets.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_mode.dart';
 import '../../../widgets/library_browser.dart';
 import '../desktop_navigation.dart';
 import '../home/home_content.dart';
+import '../online/desktop_netease_home_page.dart';
 import '../search/search_view.dart';
 import '../settings/desktop_settings_page.dart';
 import 'desktop_placeholder_page.dart';
@@ -25,17 +26,31 @@ class DesktopContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final root = _rootPage(context);
+    return Navigator(
+      key: ValueKey<String>('${mode.name}:${destination.name}'),
+      onGenerateRoute: (RouteSettings settings) =>
+          MaterialPageRoute<void>(settings: settings, builder: (_) => root),
+    );
+  }
+
+  Widget _rootPage(BuildContext context) {
     if (destination == DesktopDestination.settings) {
       return const DesktopSettingsPage();
     }
 
-    return switch (mode) {
-      AppMode.netease || AppMode.qq => DesktopPlaceholderPage(
-        mode: mode,
-        destination: destination,
-      ),
-      AppMode.local || AppMode.subsonic => _legacyContent(context),
-    };
+    if (mode == AppMode.netease) {
+      if (destination == DesktopDestination.home) {
+        return const DesktopNeteaseHomePage();
+      }
+      return DesktopPlaceholderPage(mode: mode, destination: destination);
+    }
+
+    if (mode == AppMode.qq) {
+      return DesktopPlaceholderPage(mode: mode, destination: destination);
+    }
+
+    return _legacyContent(context);
   }
 
   Widget _legacyContent(BuildContext context) {
