@@ -5,42 +5,101 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../core/services/window_service.dart';
 
-/// 桌面端自定义标题栏。移动端不会引用该文件。
+/// 桌面端顶部栏：侧栏 / 播放器开关、设置入口和窗口控制。
 class DesktopTitleBar extends ConsumerWidget {
-  const DesktopTitleBar({super.key});
+  const DesktopTitleBar({
+    super.key,
+    required this.sidebarVisible,
+    required this.playbackDockVisible,
+    required this.onToggleSidebar,
+    required this.onTogglePlaybackDock,
+    required this.onOpenSettings,
+  });
+
+  final bool sidebarVisible;
+  final bool playbackDockVisible;
+  final VoidCallback onToggleSidebar;
+  final VoidCallback onTogglePlaybackDock;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
     final window = ref.read(windowServiceProvider);
 
-    return DragToMoveArea(
-      child: Container(
-        color: theme.colorScheme.surfaceContainer,
-        padding: EdgeInsets.symmetric(horizontal: theme.spacing.xs),
-        child: Row(
-          children: [
-            const Expanded(child: SizedBox()),
-            M3EIconButton(
-              size: M3EIconButtonSize.xs,
-              icon: const Icon(M3EIcons.minimize),
-              tooltip: '最小化',
-              onPressed: window.minimize,
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      padding: EdgeInsets.symmetric(horizontal: theme.spacing.xs),
+      child: Row(
+        children: <Widget>[
+          M3EIconButton(
+            size: M3EIconButtonSize.xs,
+            icon: const Icon(M3EIcons.view_list),
+            tooltip: sidebarVisible ? '隐藏侧栏' : '显示侧栏',
+            onPressed: onToggleSidebar,
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: DragToMoveArea(
+              child: SizedBox(
+                height: 44,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: EdgeInsets.only(left: theme.spacing.sm),
+                    child: Text(
+                      'Laetibeat',
+                      style: theme.typeScale.labelMedium.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            M3EIconButton(
-              size: M3EIconButtonSize.xs,
-              icon: const Icon(M3EIcons.crop_square),
-              tooltip: '最大化',
-              onPressed: window.toggleMaximize,
+          ),
+          M3EIconButton(
+            size: M3EIconButtonSize.xs,
+            icon: const Icon(M3EIcons.settings),
+            tooltip: '设置',
+            onPressed: onOpenSettings,
+          ),
+          M3EIconButton(
+            size: M3EIconButtonSize.xs,
+            icon: Icon(
+              playbackDockVisible
+                  ? M3EIcons.play_circle_outline
+                  : M3EIcons.queue_music,
             ),
-            M3EIconButton(
-              size: M3EIconButtonSize.xs,
-              icon: const Icon(M3EIcons.close),
-              tooltip: '关闭',
-              onPressed: window.close,
-            ),
-          ],
-        ),
+            tooltip: playbackDockVisible ? '隐藏播放器' : '显示播放器',
+            onPressed: onTogglePlaybackDock,
+          ),
+          const SizedBox(width: 4),
+          M3EIconButton(
+            size: M3EIconButtonSize.xs,
+            icon: const Icon(M3EIcons.minimize),
+            tooltip: '最小化',
+            onPressed: window.minimize,
+          ),
+          M3EIconButton(
+            size: M3EIconButtonSize.xs,
+            icon: const Icon(M3EIcons.crop_square),
+            tooltip: '最大化',
+            onPressed: window.toggleMaximize,
+          ),
+          M3EIconButton(
+            size: M3EIconButtonSize.xs,
+            icon: const Icon(M3EIcons.close),
+            tooltip: '关闭',
+            onPressed: window.close,
+          ),
+        ],
       ),
     );
   }

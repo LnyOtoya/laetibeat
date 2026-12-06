@@ -16,13 +16,21 @@ import '../../../widgets/settings/cover_shape_settings.dart';
 /// Shell 正常态和播放器表面展开态共用这一份内容，保证尺寸、封面和
 /// 控件状态一致；位置和手势由外层负责。
 class MiniPlayerShelf extends ConsumerWidget {
-  const MiniPlayerShelf({super.key, this.onTap, this.standalone = false});
+  const MiniPlayerShelf({
+    super.key,
+    this.onTap,
+    this.standalone = false,
+    this.showGrabber = true,
+  });
 
   final VoidCallback? onTap;
 
   /// When true, all four corners use the large radius because no navigation
   /// bar is attached below the shelf.
   final bool standalone;
+
+  /// 桌面底部栏不需要移动端的上拉提示。
+  final bool showGrabber;
 
   static const double height = 80;
   static const double expandedHeight = 96;
@@ -84,7 +92,10 @@ class MiniPlayerShelf extends ConsumerWidget {
                   height: shelfHeight,
                   child: Column(
                     children: <Widget>[
-                      _ShelfGrabber(color: foreground.withValues(alpha: 0.38)),
+                      if (showGrabber)
+                        _ShelfGrabber(
+                          color: foreground.withValues(alpha: 0.38),
+                        ),
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(

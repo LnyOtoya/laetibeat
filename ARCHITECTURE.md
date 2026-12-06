@@ -73,6 +73,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 皮肤可拥有自己的导航外观和页面实现；移动端目的地、路由栈与返回规则由共享导航层管理
 - 播放媒体集成位于皮肤外层，切换皮肤不会断开系统媒体会话
 - 详细规划见 `docs/ui-skins.md`
+- 桌面端采用独立三栏 Shell：顶部栏 + 可折叠侧栏 + 中间内容 + 可折叠播放器 Dock，详见 `docs/desktop-shell.md`
 
 ### 模式与运行时
 

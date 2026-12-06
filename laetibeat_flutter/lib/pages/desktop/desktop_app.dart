@@ -1,115 +1,159 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../app/app_destination.dart';
-import 'chart_page.dart';
+import '../../app/app_mode.dart';
+import 'desktop_navigation.dart';
 import 'desktop_title_bar.dart';
-import 'home/desktop_home_page.dart';
-import 'library/desktop_library_page.dart';
-import 'playlist_page.dart';
-import 'search/desktop_search_page.dart';
-import 'settings/desktop_settings_page.dart';
+import 'shell/desktop_content.dart';
+import 'shell/desktop_mini_player.dart';
+import 'shell/desktop_playback_dock.dart';
+import 'shell/desktop_resize_handle.dart';
+import 'shell/desktop_sidebar.dart';
+import 'shell/desktop_shell_controller.dart';
 
-/// 桌面端唯一入口：NavigationRail + 自定义标题栏 + 双栏页面。
-class DesktopApp extends StatefulWidget {
+/// 桌面端唯一入口：顶部栏 + 可折叠侧栏 + 内容区 + 播放器 Dock。
+class DesktopApp extends ConsumerWidget {
   const DesktopApp({super.key});
 
   @override
-  State<DesktopApp> createState() => _DesktopAppState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(appModeProvider);
+    final shell = ref.watch(desktopShellProvider);
+    final controller = ref.read(desktopShellProvider.notifier);
 
-class _DesktopAppState extends State<DesktopApp> {
-  AppDestination _current = AppDestination.home;
+    ref.listen<AppMode>(appModeProvider, (previous, next) {
+      if (previous == next) return;
+      final destination = ref.read(desktopShellProvider).destination;
+      if (desktopDestinationAvailable(next, destination)) return;
+      controller.selectDestination(desktopInitialDestinationFor(next));
+    });
 
-  static const List<AppDestination> _railOrder = [
-    AppDestination.home,
-    AppDestination.library,
-    AppDestination.settings,
-    AppDestination.playlists,
-    AppDestination.charts,
-  ];
-
-  static const Map<AppDestination, Widget> _pages = {
-    AppDestination.home: DesktopHomePage(),
-    AppDestination.library: DesktopLibraryPage(),
-    AppDestination.settings: DesktopSettingsPage(),
-    AppDestination.playlists: PlaylistPage(),
-    AppDestination.charts: ChartPage(),
-    AppDestination.search: DesktopSearchPage(),
-  };
-
-  static const List<M3ENavigationRailDestination> _destinations = [
-    M3ENavigationRailDestination(
-      icon: Icon(M3EIcons.home),
-      label: 'Home',
-    ),
-    M3ENavigationRailDestination(
-      icon: Icon(M3EIcons.music_note),
-      label: 'Library',
-    ),
-    M3ENavigationRailDestination(
-      icon: Icon(M3EIcons.settings),
-      label: 'Settings',
-    ),
-    M3ENavigationRailDestination(
-      icon: Icon(M3EIcons.queue_music),
-      label: 'Playlists',
-    ),
-    M3ENavigationRailDestination(
-      icon: Icon(M3EIcons.bar_chart),
-      label: 'Charts',
-    ),
-  ];
-
-  int get _selectedIndex => _railOrder.indexOf(_current);
-
-  void _open(AppDestination destination) {
-    if (_current == destination) return;
-    setState(() => _current = destination);
-  }
-
-  void _openSearch() => _open(AppDestination.search);
-
-  @override
-  Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
 
     return Scaffold(
-      body: Container(
-        color: theme.colorScheme.surfaceContainer,
-        child: Row(
-          children: [
-            M3ENavigationRail(
-              background: theme.colorScheme.surfaceContainer,
-              sections: const [
-                M3ENavigationRailSection(destinations: _destinations),
-              ],
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (index) {
-                if (index < 0 || index >= _railOrder.length) return;
-                _open(_railOrder[index]);
+      backgroundColor: scheme.surface,
+      body: Column(
+        children: <Widget>[
+          DesktopTitleBar(
+            sidebarVisible: shell.sidebarVisible,
+            playbackDockVisible: shell.playbackDockVisible,
+            onToggleSidebar: () => unawaited(controller.toggleSidebar()),
+            onTogglePlaybackDock: () =>
+                unawaited(controller.togglePlaybackDock()),
+            onOpenSettings: () =>
+                controller.selectDestination(DesktopDestination.settings),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return _buildThreePane(
+                  context: context,
+                  ref: ref,
+                  mode: mode,
+                  shell: shell,
+                  constraints: constraints,
+                );
               },
-              type: M3ENavigationRailType.alwaysExpand,
-              modality: M3ENavigationRailModality.standard,
-              labelBehavior: M3ENavigationRailLabelBehavior.alwaysShow,
-              fab: M3ENavigationRailFabSlot(
-                icon: const Icon(M3EIcons.search),
-                label: 'Search',
-                onPressed: _openSearch,
-              ),
-              expandedWidth: 220,
             ),
-            Expanded(
-              child: Column(
-                children: [
-                  const DesktopTitleBar(),
-                  Expanded(child: _pages[_current]!),
-                ],
-              ),
+          ),
+          if (!shell.playbackDockVisible)
+            DesktopMiniPlayer(
+              onExpand: () =>
+                  unawaited(controller.setPlaybackDockVisible(true)),
             ),
-          ],
-        ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildThreePane({
+    required BuildContext context,
+    required WidgetRef ref,
+    required AppMode mode,
+    required DesktopShellState shell,
+    required BoxConstraints constraints,
+  }) {
+    final controller = ref.read(desktopShellProvider.notifier);
+    final showSidebar = shell.sidebarVisible;
+    final showDock = shell.playbackDockVisible;
+    final handleWidth = kDesktopResizeHandleWidth;
+    final handleCount = (showSidebar ? 1 : 0) + (showDock ? 1 : 0);
+    final available = constraints.maxWidth;
+    final maxTotalSide = math.max(
+      0.0,
+      available - handleWidth * handleCount - kDesktopContentMinWidth,
+    );
+
+    var sidebarWidth = showSidebar ? shell.sidebarWidth : 0.0;
+    var dockWidth = showDock ? shell.playbackDockWidth : 0.0;
+
+    if (sidebarWidth + dockWidth > maxTotalSide) {
+      final overflow = sidebarWidth + dockWidth - maxTotalSide;
+      final dockReduction = math.min(
+        overflow,
+        math.max(0.0, dockWidth - kDesktopDockMinWidth),
+      );
+      dockWidth -= dockReduction;
+      final remaining = sidebarWidth + dockWidth - maxTotalSide;
+      if (remaining > 0) {
+        sidebarWidth = math.max(
+          kDesktopSidebarMinWidth,
+          sidebarWidth - remaining,
+        );
+      }
+    }
+
+    final maxSidebarWidth = math.max(
+      kDesktopSidebarMinWidth,
+      math.min(kDesktopSidebarMaxWidth, maxTotalSide - dockWidth),
+    );
+    final maxDockWidth = math.max(
+      kDesktopDockMinWidth,
+      math.min(kDesktopDockMaxWidth, maxTotalSide - sidebarWidth),
+    );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (showSidebar) ...<Widget>[
+          SizedBox(
+            width: sidebarWidth,
+            child: DesktopSidebar(
+              mode: mode,
+              selectedDestination: shell.destination,
+              onSelect: controller.selectDestination,
+            ),
+          ),
+          DesktopResizeHandle(
+            semanticLabel: '调整侧栏宽度',
+            onDrag: (delta) =>
+                controller.resizeSidebar(delta, maxWidth: maxSidebarWidth),
+            onDragEnd: () => unawaited(controller.commitSidebarWidth()),
+            onDoubleTap: controller.resetSidebarWidth,
+          ),
+        ],
+        Expanded(
+          child: ColoredBox(
+            color: M3ETheme.of(context).colorScheme.surface,
+            child: DesktopContent(mode: mode, destination: shell.destination),
+          ),
+        ),
+        if (showDock) ...<Widget>[
+          DesktopResizeHandle(
+            semanticLabel: '调整播放器宽度',
+            onDrag: (delta) =>
+                controller.resizePlaybackDock(-delta, maxWidth: maxDockWidth),
+            onDragEnd: () => unawaited(controller.commitPlaybackDockWidth()),
+            onDoubleTap: controller.resetPlaybackDockWidth,
+          ),
+          SizedBox(width: dockWidth, child: const DesktopPlaybackDock()),
+        ],
+      ],
     );
   }
 }

@@ -42,46 +42,48 @@ lib/app/theme/app_theme.dart
 lib/pages/desktop/desktop_app.dart
 ```
 
-`DesktopApp` 是桌面端唯一入口，负责：
+`DesktopApp` 是桌面端唯一入口，采用三栏 Shell：
 
-- `M3ENavigationRail` 导航
-- `M3ENavigationRail` 中的 Home / Library / Settings / Playlists / Charts
-- Search 通过 NavigationRail 的 FAB 进入
-- 顶部 `DesktopTitleBar`
-- 按 `AppDestination` 切换桌面页面
+```text
+顶部栏
+├─ 左侧可折叠侧栏
+├─ 中间内容区
+└─ 右侧可折叠播放器 Dock
+底部 MiniPlayer：仅播放器 Dock 隐藏且存在播放内容时显示
+```
 
 桌面端结构：
 
 ```text
 lib/pages/desktop/
-  desktop_app.dart              # 桌面入口与导航
-  desktop_title_bar.dart        # 自定义标题栏
-  playlist_page.dart            # 歌单占位页
-  chart_page.dart               # 图表占位页
-
-  home/
-    desktop_home_page.dart      # Home 双栏组合
-    home_content.dart           # 首页内容主体
-
-  library/
-    desktop_library_page.dart   # Library 双栏组合
-
-  search/
-    desktop_search_page.dart    # Search 双栏组合
-    search_view.dart            # 搜索状态与搜索结果内容
+  desktop_app.dart              # 桌面 Shell 入口
+  desktop_navigation.dart       # 桌面目的地、侧栏分组、模式映射
+  desktop_title_bar.dart        # 顶部栏与窗口控制
+  shell/
+    desktop_shell_controller.dart  # 显隐、宽度、目的地状态
+    desktop_sidebar.dart           # 自定义分组侧栏
+    desktop_resize_handle.dart     # 拖拽分隔条
+    desktop_playback_dock.dart     # 右侧播放器 Dock
+    desktop_mini_player.dart       # 底部 MiniPlayer
+    desktop_placeholder_page.dart  # 未接入内容的占位页
 
   settings/
-    desktop_settings_page.dart  # 设置双栏组合
+    desktop_settings_page.dart  # 设置页
     settings_content.dart       # 设置分类内容映射
 
-  player/
-    desktop_playback_page.dart  # 桌面全屏播放页
-    player_right_pane.dart      # 右侧播放面板/详情容器
-    device_panel.dart           # 设备/输出面板
+  home/
+    home_content.dart           # 本地/Subsonic 首页内容
+
+  search/
+    search_view.dart            # 本地/Subsonic 搜索内容
 
   layout/
-    two_pane_layout.dart        # 桌面双栏/窄屏单栏布局
+    two_pane_layout.dart        # 仅用于内容区内部双栏
 ```
+
+桌面 Shell 的详细设计、尺寸和阶段规划见 `docs/desktop-shell.md`。
+
+`playlist_page.dart`、`chart_page.dart`、`desktop_home_page.dart`、`desktop_library_page.dart`、`desktop_search_page.dart` 是旧 NavigationRail 布局的遗留文件，后续迁移完成后删除。
 
 桌面端页面组合依赖的共享组件仍在：
 
