@@ -63,6 +63,192 @@ class OnlineMembership {
   }
 }
 
+class OnlineListenDaily {
+  const OnlineListenDaily({
+    required this.period,
+    required this.duration,
+    required this.podcastDuration,
+    required this.audiobookDuration,
+    required this.reachLimit,
+  });
+
+  final String period;
+  final int duration;
+  final int podcastDuration;
+  final int audiobookDuration;
+  final bool reachLimit;
+
+  factory OnlineListenDaily.fromJson(Map<String, dynamic> json) {
+    return OnlineListenDaily(
+      period: json['period'] as String? ?? '',
+      duration: _asInt(json['duration']),
+      podcastDuration: _asInt(json['podcast_duration']),
+      audiobookDuration: _asInt(json['audiobook_duration']),
+      reachLimit: json['reach_limit'] as bool? ?? false,
+    );
+  }
+}
+
+class OnlineListenFriend {
+  const OnlineListenFriend({
+    required this.userId,
+    required this.username,
+    required this.avatarUrl,
+    required this.songName,
+    required this.songCoverUrl,
+    required this.artistName,
+  });
+
+  final String userId;
+  final String username;
+  final String? avatarUrl;
+  final String songName;
+  final String? songCoverUrl;
+  final String artistName;
+
+  factory OnlineListenFriend.fromJson(Map<String, dynamic> json) {
+    return OnlineListenFriend(
+      userId: json['user_id']?.toString() ?? '',
+      username: json['username'] as String? ?? '',
+      avatarUrl: json['avatar_url'] as String?,
+      songName: json['song_name'] as String? ?? '',
+      songCoverUrl: json['song_cover'] as String?,
+      artistName: json['artist_name'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineListenSnapshot {
+  const OnlineListenSnapshot({
+    required this.type,
+    required this.startTime,
+    required this.endTime,
+    required this.playDuration,
+    required this.listenDays,
+    required this.daily,
+    required this.songCount,
+    required this.redCount,
+    required this.coverUrls,
+    required this.friends,
+  });
+
+  final String type;
+  final int startTime;
+  final int endTime;
+  final int playDuration;
+  final int listenDays;
+  final List<OnlineListenDaily> daily;
+  final int songCount;
+  final int redCount;
+  final List<String> coverUrls;
+  final List<OnlineListenFriend> friends;
+
+  bool get isEmpty =>
+      playDuration == 0 &&
+      daily.every((item) => item.duration == 0) &&
+      songCount == 0;
+
+  factory OnlineListenSnapshot.fromJson(Map<String, dynamic> json) {
+    final daily = json['daily'];
+    final covers = json['cover_urls'];
+    final friends = json['friends'];
+    return OnlineListenSnapshot(
+      type: json['type'] as String? ?? '',
+      startTime: _asInt(json['start_time']),
+      endTime: _asInt(json['end_time']),
+      playDuration: _asInt(json['play_duration']),
+      listenDays: _asInt(json['listen_days']),
+      daily: daily is List
+          ? daily
+                .whereType<Map>()
+                .map(
+                  (value) => OnlineListenDaily.fromJson(
+                    Map<String, dynamic>.from(value),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineListenDaily>[],
+      songCount: _asInt(json['song_count']),
+      redCount: _asInt(json['red_count']),
+      coverUrls: covers is List
+          ? covers.map((value) => value.toString()).toList(growable: false)
+          : const <String>[],
+      friends: friends is List
+          ? friends
+                .whereType<Map>()
+                .map(
+                  (value) => OnlineListenFriend.fromJson(
+                    Map<String, dynamic>.from(value),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineListenFriend>[],
+    );
+  }
+}
+
+class OnlineListenYearItem {
+  const OnlineListenYearItem({
+    required this.year,
+    required this.playNum,
+    required this.playDuration,
+  });
+
+  final int year;
+  final int playNum;
+  final int playDuration;
+
+  factory OnlineListenYearItem.fromJson(Map<String, dynamic> json) {
+    return OnlineListenYearItem(
+      year: _asInt(json['year']),
+      playNum: _asInt(json['play_num']),
+      playDuration: _asInt(json['play_duration']),
+    );
+  }
+}
+
+class OnlineListenYearReport {
+  const OnlineListenYearReport({
+    required this.displayYear,
+    required this.years,
+  });
+
+  final int displayYear;
+  final List<OnlineListenYearItem> years;
+}
+
+class OnlineListenTodaySong {
+  const OnlineListenTodaySong({
+    required this.id,
+    required this.name,
+    required this.coverUrl,
+    required this.artist,
+    required this.redStar,
+  });
+
+  final String id;
+  final String name;
+  final String? coverUrl;
+  final String artist;
+  final bool redStar;
+
+  factory OnlineListenTodaySong.fromJson(Map<String, dynamic> json) {
+    final artists = json['artists'];
+    final artist = artists is List && artists.isNotEmpty
+        ? (artists.first is Map
+              ? (artists.first as Map)['name']?.toString() ?? ''
+              : '')
+        : '';
+    return OnlineListenTodaySong(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+      coverUrl: json['cover'] as String?,
+      artist: artist,
+      redStar: json['red_star'] as bool? ?? false,
+    );
+  }
+}
+
 class OnlineUserLevel {
   const OnlineUserLevel({
     required this.level,
@@ -793,6 +979,69 @@ final onlineUserProfileProvider = FutureProvider<OnlineUserProfile>((
     client.close(force: true);
   }
 });
+
+final onlineListenTotalProvider = FutureProvider<int>((ref) async {
+  final data = await _onlineGetData(ref, '/api/v1/user/listen/total');
+  return _asInt(data['total_duration']);
+});
+
+final onlineListenRealtimeProvider =
+    FutureProvider.family<OnlineListenSnapshot, String>((ref, type) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/listen/realtime', {
+        'type': type,
+      });
+      return OnlineListenSnapshot.fromJson(data);
+    });
+
+typedef OnlineListenReportKey = ({String type, int endTime});
+
+final onlineListenReportProvider =
+    FutureProvider.family<OnlineListenSnapshot, OnlineListenReportKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/listen/report', {
+        'type': key.type,
+        'endTime': '${key.endTime}',
+      });
+      return OnlineListenSnapshot.fromJson(data);
+    });
+
+final onlineListenYearProvider = FutureProvider<OnlineListenYearReport>((
+  ref,
+) async {
+  final data = await _onlineGetData(ref, '/api/v1/user/listen/year');
+  final years = data['years'];
+  return OnlineListenYearReport(
+    displayYear: _asInt(data['display_year']),
+    years: years is List
+        ? years
+              .whereType<Map>()
+              .map(
+                (value) => OnlineListenYearItem.fromJson(
+                  Map<String, dynamic>.from(value),
+                ),
+              )
+              .toList(growable: false)
+        : const <OnlineListenYearItem>[],
+  );
+});
+
+final onlineListenTodaySongsProvider =
+    FutureProvider<List<OnlineListenTodaySong>>((ref) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/listen/today/songs');
+      final songs = data['songs'];
+      return songs is List
+          ? songs
+                .whereType<Map>()
+                .map(
+                  (value) => OnlineListenTodaySong.fromJson(
+                    Map<String, dynamic>.from(value),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineListenTodaySong>[];
+    });
 
 final onlineUserLevelProvider = FutureProvider<OnlineUserLevel>((ref) async {
   final data = await _onlineGetData(ref, '/api/v1/user/level');

@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_mode.dart';
 import '../../../design/design.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/layout/app_bottom_inset.dart';
 import '../../../widgets/player/playback_stats.dart';
 import '../mobile_navigation.dart';
+import 'online_listen_footprint_page.dart';
 import 'widgets/mobile_history_section.dart';
 
 /// 移动端统计页面。
@@ -17,6 +19,9 @@ class MobileStatsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(appModeProvider) == AppMode.netease) {
+      return const OnlineListenFootprintPage();
+    }
     final theme = M3ETheme.of(context);
     final l10n = AppLocalizations.of(context);
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);

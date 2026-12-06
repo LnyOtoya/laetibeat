@@ -143,6 +143,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/user/follows", get(user_follows))
         .route("/api/v1/user/followers", get(user_followers))
         .route("/api/v1/user/level", get(user_level_info))
+        .route("/api/v1/user/listen/total", get(listen_total))
+        .route("/api/v1/user/listen/realtime", get(listen_realtime))
+        .route("/api/v1/user/listen/report", get(listen_report))
+        .route("/api/v1/user/listen/year", get(listen_year))
+        .route("/api/v1/user/listen/today/songs", get(listen_today_songs))
         .route("/api/v1/user/follow", post(set_user_follow))
         .route("/api/v1/user/detail", get(user_detail_public))
         .route("/api/v1/user/playlists", get(user_profile_playlists))
@@ -1157,6 +1162,14 @@ struct PrivateHistoryParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct ListenReportParams {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    #[serde(rename = "endTime")]
+    end_time: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct PrivateShareParams {
     user_id: String,
     #[serde(rename = "type")]
@@ -1268,6 +1281,133 @@ async fn user_profile_playlists(
         "code": 200,
         "msg": "ok",
         "data": { "playlists": playlists, "has_more": has_more }
+    })))
+}
+
+async fn listen_total(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .listen_data_total(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "total_duration": first_i64(data, &["totalDuration"]).unwrap_or(0),
+        }
+    })))
+}
+
+async fn listen_realtime(
+    State(state): State<SharedState>,
+    Query(params): Query<ListenReportParams>,
+) -> ApiResult {
+    let kind = params.kind.as_deref().unwrap_or("week");
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .listen_data_realtime_report(&NcmQuery::new().param("type", kind))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取听歌足迹失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": map_listen_snapshot(data),
+    })))
+}
+
+async fn listen_report(
+    State(state): State<SharedState>,
+    Query(params): Query<ListenReportParams>,
+) -> ApiResult {
+    let kind = params.kind.as_deref().unwrap_or("week");
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let mut query = NcmQuery::new().param("type", kind);
+    if let Some(end_time) = params.end_time.as_deref() {
+        query = query.param("endTime", end_time);
+    }
+    let response = client.listen_data_report(&query).await.map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取听歌足迹失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": map_listen_snapshot(data),
+    })))
+}
+
+async fn listen_year(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .listen_data_year_report(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let years = array_at(data, "/yearItems")
+        .into_iter()
+        .map(|item| {
+            json!({
+                "year": first_i64(&item, &["year"]).unwrap_or(0),
+                "play_num": first_i64(&item, &["playNum"]).unwrap_or(0),
+                "play_duration": first_i64(&item, &["playDuration"]).unwrap_or(0),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "display_year": first_i64(data, &["displayYear"]).unwrap_or(0),
+            "years": years,
+        }
+    })))
+}
+
+async fn listen_today_songs(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .listen_data_today_song(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let songs = array_at(data, "/songDTOs")
+        .into_iter()
+        .map(|item| {
+            let artists = array_at(&item, "/artists")
+                .into_iter()
+                .map(|artist| {
+                    json!({
+                        "id": first_string(&artist, &["artistId", "id"]),
+                        "name": first_string(&artist, &["artistName", "name"]),
+                    })
+                })
+                .collect::<Vec<_>>();
+            json!({
+                "id": first_string(&item, &["songId", "id"]),
+                "name": first_string(&item, &["songName", "name"]),
+                "cover": normalize_https(&first_string(&item, &["picUrl", "cover"])),
+                "artists": artists,
+                "red_star": item.get("redStar").and_then(Value::as_bool).unwrap_or(false),
+                "last_play_time": first_i64(&item, &["lastPlayTime"]).unwrap_or(0),
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "songs": songs }
     })))
 }
 
@@ -3280,6 +3420,57 @@ fn array_at(value: &Value, path: &str) -> Vec<Value> {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default()
+}
+
+fn map_listen_snapshot(data: &Value) -> Value {
+    let distribution = data
+        .get("listenTimeDistributionBlock")
+        .unwrap_or(&Value::Null);
+    let daily = array_at(distribution, "/durationDetails")
+        .into_iter()
+        .map(|item| {
+            json!({
+                "period": first_string(&item, &["period"]),
+                "duration": first_i64(&item, &["duration"]).unwrap_or(0),
+                "podcast_duration": first_i64(&item, &["podcastDuration"]).unwrap_or(0),
+                "audiobook_duration": first_i64(&item, &["audiobookDuration"]).unwrap_or(0),
+                "reach_limit": item.get("reachLimit").and_then(Value::as_bool).unwrap_or(false),
+            })
+        })
+        .collect::<Vec<_>>();
+    let today = data.get("weekTodayListenBlock").unwrap_or(&Value::Null);
+    let cover_urls = array_at(today, "/coverUrls")
+        .into_iter()
+        .filter_map(|item| item.as_str().map(normalize_https))
+        .collect::<Vec<_>>();
+    let friends = array_at(data, "/weekFriendsListenBlock/friendListenRecords")
+        .into_iter()
+        .map(|item| {
+            json!({
+                "user_id": first_string(&item, &["userId"]),
+                "username": first_string(&item, &["username"]),
+                "avatar_url": normalize_https(&first_string(&item, &["userAvatar"])),
+                "song_id": first_string(&item, &["songId"]),
+                "song_name": first_string(&item, &["songName"]),
+                "song_cover": normalize_https(&first_string(&item, &["songPicUrl"])),
+                "artist_name": first_string(&item, &["artistName"]),
+                "artist_cover": normalize_https(&first_string(&item, &["artistPicUrl"])),
+                "latest_listen_time": first_i64(&item, &["latestListenTime"]).unwrap_or(0),
+            })
+        })
+        .collect::<Vec<_>>();
+    json!({
+        "type": first_string(data, &["type"]),
+        "start_time": first_i64(data, &["startTime"]).unwrap_or(0),
+        "end_time": first_i64(data, &["endTime"]).unwrap_or(0),
+        "play_duration": first_i64(distribution, &["playDuration"]).unwrap_or(0),
+        "listen_days": first_i64(distribution, &["listenDays"]).unwrap_or(0),
+        "daily": daily,
+        "song_count": first_i64(today, &["songCount"]).unwrap_or(0),
+        "red_count": first_i64(today, &["redCount"]).unwrap_or(0),
+        "cover_urls": cover_urls,
+        "friends": friends,
+    })
 }
 
 fn map_search_body(body: &Value) -> Value {
