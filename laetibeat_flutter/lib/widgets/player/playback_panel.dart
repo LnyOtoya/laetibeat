@@ -298,7 +298,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     final l10n = AppLocalizations.of(context);
     final lib = ref.watch(musicLibraryProvider).value;
     final empty = lib == null || lib.tracks.isEmpty;
-    final icon = empty ? Icons.music_off : Icons.play_circle_outline;
+    final icon = empty ? M3EIcons.music_off : M3EIcons.play_circle_outline;
     final title = empty ? l10n.musicLibraryEmpty : l10n.nothingPlaying;
     final subtitle = empty ? l10n.goToSettingsScan : l10n.chooseSongToPlay;
 
@@ -444,9 +444,16 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                   children: [
                     Text(
                       track?.title ?? l10n.nothingPlaying,
-                      style: theme.typeScale.headlineSmall.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
+                      style:
+                          (_showLyrics
+                                  ? theme.typeScale.headlineSmall
+                                  : theme.typeScale.headlineMedium)
+                              .copyWith(
+                                color: _showLyrics
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -511,10 +518,12 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                         track != null &&
                         (track.source == 'netease' ||
                             track.source == 'opensubsonic')
-                    ? (isFavorite ? Icons.favorite : Icons.favorite_border)
+                    ? (isFavorite
+                          ? M3EIcons.favorite
+                          : M3EIcons.favorite_border)
                     : widget.fullscreen && !_showLyrics
-                    ? Icons.fullscreen_exit
-                    : Icons.fullscreen,
+                    ? M3EIcons.fullscreen_exit
+                    : M3EIcons.fullscreen,
                 color:
                     !_showLyrics &&
                         track != null &&
@@ -549,7 +558,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                   : l10n.fullScreen,
             ),
             M3EButtonGroupAction(
-              icon: const Icon(Icons.lyrics),
+              icon: const Icon(M3EIcons.lyrics),
               semanticLabel: l10n.lyrics,
               tooltip: l10n.lyrics,
             ),
@@ -693,6 +702,8 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                     onPrevious: notifier.prev,
                     onToggle: notifier.toggle,
                     onNext: notifier.next,
+                    roundBase: _showLyrics ? 80 : 86,
+                    buttonHeight: _showLyrics ? 80 : 88,
                   ),
                 ),
               ),
@@ -742,8 +753,8 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                       },
                       actions: [
                         M3EButtonGroupAction(
-                          icon: const Icon(Icons.shuffle),
-                          selectedIcon: const Icon(Icons.shuffle),
+                          icon: const Icon(M3EIcons.shuffle),
+                          selectedIcon: const Icon(M3EIcons.shuffle),
                           // label 缺省即纯 icon
                           semanticLabel: l10n.shufflePlayback,
                           tooltip: l10n.shufflePlayback,
@@ -751,24 +762,25 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                         M3EButtonGroupAction(
                           icon: Icon(
                             player.repeatMode == PlaybackRepeatMode.single
-                                ? Icons.repeat_one
-                                : Icons.repeat,
+                                ? M3EIcons.repeat_one
+                                : M3EIcons.repeat,
                           ),
                           selectedIcon: Icon(
                             player.repeatMode == PlaybackRepeatMode.single
-                                ? Icons.repeat_one
-                                : Icons.repeat,
+                                ? M3EIcons.repeat_one
+                                : M3EIcons.repeat,
                           ),
                           // label 缺省即纯 icon
                           semanticLabel: l10n.repeatPlayback,
                           tooltip: l10n.repeatPlayback,
                         ),
-                        M3EButtonGroupAction(
-                          icon: const Icon(Icons.playlist_add),
-                          // label 缺省即纯 icon
-                          semanticLabel: l10n.addToPlaylist,
-                          tooltip: l10n.addToPlaylist,
-                        ),
+                        if (_showLyrics)
+                          M3EButtonGroupAction(
+                            icon: const Icon(M3EIcons.playlist_add),
+                            // label 缺省即纯 icon
+                            semanticLabel: l10n.addToPlaylist,
+                            tooltip: l10n.addToPlaylist,
+                          ),
                       ],
                     ),
                   ),
@@ -788,7 +800,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                         size: M3EButtonSize.sm,
                         isSelected: false,
                         icon: Icon(
-                          Icons.playlist_play,
+                          M3EIcons.playlist_play,
                           color: scheme.onSurfaceVariant,
                         ),
                         label: Text(
@@ -822,7 +834,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
   /// ClipRect 剪裁溢出,因此既能下滑又真正释放空间
   /// (不是仅用 Transform 把控件绘到屏幕外、仍占着原来的空白)。
   Widget _collapsibleControls(Widget child) {
-    return TweenAnimationBuilder<double>(
+    final content = TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 1, end: _lyricsImmersive ? 0 : 1),
       duration: kSectionAnimDuration,
       curve: kSectionAnimCurve,
@@ -837,6 +849,18 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
         );
       },
       child: child,
+    );
+    if (_showLyrics) return content;
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      margin: EdgeInsets.only(top: theme.spacing.sm),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow.withValues(alpha: 0.82),
+        borderRadius: BorderRadius.circular(32),
+      ),
+      child: content,
     );
   }
 
@@ -914,7 +938,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
       anchorBuilder: (context, open) => M3EButton(
         size: M3EButtonSize.sm,
         isSelected: false,
-        icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
+        icon: Icon(M3EIcons.more_vert, color: scheme.onSurfaceVariant),
         label: Text(
           l10n.more,
           style: TextStyle(color: scheme.onSurfaceVariant),

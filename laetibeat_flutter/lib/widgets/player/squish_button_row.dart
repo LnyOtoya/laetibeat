@@ -28,6 +28,8 @@ class SquishButtonRow extends StatefulWidget {
     this.onNext,
     this.expandedRatio = 0.35,
     this.haptic = M3EHapticFeedback.none,
+    this.roundBase = 80,
+    this.buttonHeight = 80,
   });
 
   /// 播放中(true)时中间按钮显示"暂停"
@@ -48,6 +50,12 @@ class SquishButtonRow extends StatefulWidget {
   /// 按压震动反馈强度
   final M3EHapticFeedback haptic;
 
+  /// 两侧圆形按钮的基础宽度。
+  final double roundBase;
+
+  /// 整行按钮高度。
+  final double buttonHeight;
+
   @override
   State<SquishButtonRow> createState() => _SquishButtonRowState();
 }
@@ -67,12 +75,7 @@ class _SquishButtonRowState extends State<SquishButtonRow>
   /// 当前被按住的按钮索引, null 表示没有
   int? _pressed;
 
-  /// 纯圆形(前后)按钮的基本宽度
-  static const double _roundBase = 80.0;
   static const double _iconSize = 32.0;
-
-  /// 按钮高度,行内三键等高(加大以整体放大该行)
-  static const double _buttonHeight = 80.0;
 
   @override
   void dispose() {
@@ -105,7 +108,7 @@ class _SquishButtonRowState extends State<SquishButtonRow>
     switch (i) {
       case 0:
       case 2:
-        return _roundBase;
+        return widget.roundBase;
       case 1:
         // 胶囊: 圆形部分 + 文本 + 图标 + 间距 + 呼吸余量
         // 呼吸余量刻意放大,让中间按钮更长,以填掉两侧留白
@@ -114,9 +117,9 @@ class _SquishButtonRowState extends State<SquishButtonRow>
           maxLines: 1,
           textDirection: TextDirection.ltr,
         )..layout();
-        return _roundBase + tp.width + _iconSize + theme.spacing.lg * 4;
+        return widget.roundBase + tp.width + _iconSize + theme.spacing.lg * 4;
     }
-    return _roundBase;
+    return widget.roundBase;
   }
 
   List<double> _squishSizes(
@@ -206,7 +209,7 @@ class _SquishButtonRowState extends State<SquishButtonRow>
                 _button(
                   0,
                   sizes[0],
-                  icon: Icons.skip_previous,
+                  icon: M3EIcons.skip_previous,
                   label: null,
                   tooltip: l10n.previousTrack,
                   scheme: scheme,
@@ -215,7 +218,7 @@ class _SquishButtonRowState extends State<SquishButtonRow>
                 _button(
                   1,
                   sizes[1],
-                  icon: widget.isPlaying ? Icons.pause : Icons.play_arrow,
+                  icon: widget.isPlaying ? M3EIcons.pause : M3EIcons.play_arrow,
                   label: playLabel,
                   tooltip: playLabel,
                   scheme: scheme,
@@ -224,7 +227,7 @@ class _SquishButtonRowState extends State<SquishButtonRow>
                 _button(
                   2,
                   sizes[2],
-                  icon: Icons.skip_next,
+                  icon: M3EIcons.skip_next,
                   label: null,
                   tooltip: l10n.nextTrack,
                   scheme: scheme,
@@ -282,7 +285,7 @@ class _SquishButtonRowState extends State<SquishButtonRow>
             icon: Icon(icon),
             label: Text(label),
             decoration: M3EButtonDecoration(
-              fixedSize: Size(width, _buttonHeight),
+              fixedSize: Size(width, widget.buttonHeight),
               backgroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.disabled)) {
                   return scheme.onSurface.withValues(alpha: 0.12);
@@ -314,7 +317,11 @@ class _SquishButtonRowState extends State<SquishButtonRow>
         }
       },
       child: IgnorePointer(
-        child: SizedBox(width: width, height: _buttonHeight, child: visual),
+        child: SizedBox(
+          width: width,
+          height: widget.buttonHeight,
+          child: visual,
+        ),
       ),
     );
   }

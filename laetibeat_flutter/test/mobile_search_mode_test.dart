@@ -25,18 +25,20 @@ void main() {
         MobileSearchCategory.songs,
         MobileSearchCategory.playlists,
         MobileSearchCategory.albums,
+        MobileSearchCategory.artists,
+        MobileSearchCategory.users,
+      ];
+      const localCategories = <MobileSearchCategory>[
+        MobileSearchCategory.songs,
+        MobileSearchCategory.playlists,
+        MobileSearchCategory.albums,
+        MobileSearchCategory.artists,
       ];
 
       expect(searchCategoriesForMode(AppMode.netease), onlineCategories);
       expect(searchCategoriesForMode(AppMode.qq), onlineCategories);
-      expect(
-        searchCategoriesForMode(AppMode.local),
-        MobileSearchCategory.values,
-      );
-      expect(
-        searchCategoriesForMode(AppMode.subsonic),
-        MobileSearchCategory.values,
-      );
+      expect(searchCategoriesForMode(AppMode.local), localCategories);
+      expect(searchCategoriesForMode(AppMode.subsonic), localCategories);
     });
 
     test('search history is partitioned by mode', () {
