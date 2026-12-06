@@ -7,9 +7,8 @@ enum SettingsCategory {
   appearance, //外观
   playerAudio, //播放器与音频
   content, //内容
+  sources, //音源与账号
   storage, //储存
-  backup, //备份与还原
-  changelog, //更新日志
   about, //关于
 }
 
@@ -24,9 +23,10 @@ class SettingsCategoryNotifier extends Notifier<SettingsCategory> {
 }
 
 //当前选中的设置分类
-final settingsCategoryProvider = NotifierProvider<SettingsCategoryNotifier, SettingsCategory>(
-  SettingsCategoryNotifier.new,
-);
+final settingsCategoryProvider =
+    NotifierProvider<SettingsCategoryNotifier, SettingsCategory>(
+      SettingsCategoryNotifier.new,
+    );
 
 //应用主题模式
 enum AppThemeMode {
@@ -57,4 +57,6 @@ class AppThemeModeNotifier extends Notifier<AppThemeMode> {
 
 //当前应用主题模式
 final appThemeModeProvider =
-    NotifierProvider<AppThemeModeNotifier, AppThemeMode>(AppThemeModeNotifier.new);
+    NotifierProvider<AppThemeModeNotifier, AppThemeMode>(
+      AppThemeModeNotifier.new,
+    );

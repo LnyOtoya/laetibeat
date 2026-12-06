@@ -79,6 +79,9 @@ lib/pages/desktop/
   settings/
     desktop_settings_page.dart  # 设置页
     settings_content.dart       # 设置分类内容映射
+    audio/desktop_audio_settings_page.dart     # 播放器与音频
+    sources/desktop_source_settings_page.dart  # 音源与账号
+    storage/desktop_storage_settings_page.dart # 储存
 
   home/
     home_content.dart           # 本地/Subsonic 首页内容

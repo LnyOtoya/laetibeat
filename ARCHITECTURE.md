@@ -140,6 +140,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 移动端设置分为外观、播放与音效、音乐库与歌词、音源与账号、存储与缓存、关于六类。
 - 音源与账号设置合并模式切换、在线服务状态、账号登录/退出、音质和 LX 后备；Subsonic 与 LX 的详细配置保留在来源管理。
 - 设置页面使用 `AppPageBar.settings`：紧凑二级页标题栏，仅显示返回键和标题。
+- 桌面端设置与移动端分类对齐：外观、播放器与音频、内容、音源与账号、储存、关于；QQ 音乐暂缓接入。
 - 搜索：在线源跟随当前 `AppMode`
 - 在线歌单 / 专辑 / 榜单详情：`lib/pages/mobile/library/online/`
 - 网易云首页（已合并到 `main`）：`online_home_content.dart` 固定为今日推荐 → 推荐歌单 → 私人 FM → 雷达歌单 → 为你推荐 → 个性化推荐 → 排行榜。
