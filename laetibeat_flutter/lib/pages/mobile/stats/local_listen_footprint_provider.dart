@@ -10,6 +10,11 @@ class LocalListenTrack {
     required this.trackId,
     required this.title,
     required this.artist,
+    required this.album,
+    required this.albumId,
+    required this.artistId,
+    required this.coverUrl,
+    required this.durationMs,
     required this.playCount,
     required this.listenedMs,
   });
@@ -17,6 +22,11 @@ class LocalListenTrack {
   final String trackId;
   final String title;
   final String artist;
+  final String album;
+  final String albumId;
+  final String artistId;
+  final String coverUrl;
+  final int durationMs;
   final int playCount;
   final int listenedMs;
 }
@@ -82,6 +92,11 @@ final localListenFootprintProvider =
               trackId: track.trackId,
               title: track.title.trim().isEmpty ? track.trackId : track.title,
               artist: track.artist,
+              album: track.album,
+              albumId: track.albumId,
+              artistId: track.artistId,
+              coverUrl: track.coverUrl,
+              durationMs: track.durationMs.toInt(),
               playCount: track.playCount.toInt(),
               listenedMs: track.listenedMs.toInt(),
             ),

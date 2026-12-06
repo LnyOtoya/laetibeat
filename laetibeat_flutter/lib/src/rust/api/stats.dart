@@ -196,6 +196,11 @@ class UiListenFootprintTrack {
   final String trackId;
   final String title;
   final String artist;
+  final String album;
+  final String albumId;
+  final String artistId;
+  final String coverUrl;
+  final PlatformInt64 durationMs;
   final PlatformInt64 playCount;
   final PlatformInt64 listenedMs;
   final PlatformInt64 lastPlayedAt;
@@ -204,6 +209,11 @@ class UiListenFootprintTrack {
     required this.trackId,
     required this.title,
     required this.artist,
+    required this.album,
+    required this.albumId,
+    required this.artistId,
+    required this.coverUrl,
+    required this.durationMs,
     required this.playCount,
     required this.listenedMs,
     required this.lastPlayedAt,
@@ -214,6 +224,11 @@ class UiListenFootprintTrack {
       trackId.hashCode ^
       title.hashCode ^
       artist.hashCode ^
+      album.hashCode ^
+      albumId.hashCode ^
+      artistId.hashCode ^
+      coverUrl.hashCode ^
+      durationMs.hashCode ^
       playCount.hashCode ^
       listenedMs.hashCode ^
       lastPlayedAt.hashCode;
@@ -226,6 +241,11 @@ class UiListenFootprintTrack {
           trackId == other.trackId &&
           title == other.title &&
           artist == other.artist &&
+          album == other.album &&
+          albumId == other.albumId &&
+          artistId == other.artistId &&
+          coverUrl == other.coverUrl &&
+          durationMs == other.durationMs &&
           playCount == other.playCount &&
           listenedMs == other.listenedMs &&
           lastPlayedAt == other.lastPlayedAt;

@@ -5322,6 +5322,11 @@ impl SseDecode for crate::api::stats::UiListenFootprintTrack {
         let mut var_trackId = <String>::sse_decode(deserializer);
         let mut var_title = <String>::sse_decode(deserializer);
         let mut var_artist = <String>::sse_decode(deserializer);
+        let mut var_album = <String>::sse_decode(deserializer);
+        let mut var_albumId = <String>::sse_decode(deserializer);
+        let mut var_artistId = <String>::sse_decode(deserializer);
+        let mut var_coverUrl = <String>::sse_decode(deserializer);
+        let mut var_durationMs = <i64>::sse_decode(deserializer);
         let mut var_playCount = <i64>::sse_decode(deserializer);
         let mut var_listenedMs = <i64>::sse_decode(deserializer);
         let mut var_lastPlayedAt = <i64>::sse_decode(deserializer);
@@ -5329,6 +5334,11 @@ impl SseDecode for crate::api::stats::UiListenFootprintTrack {
             track_id: var_trackId,
             title: var_title,
             artist: var_artist,
+            album: var_album,
+            album_id: var_albumId,
+            artist_id: var_artistId,
+            cover_url: var_coverUrl,
+            duration_ms: var_durationMs,
             play_count: var_playCount,
             listened_ms: var_listenedMs,
             last_played_at: var_lastPlayedAt,
@@ -6861,6 +6871,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::stats::UiListenFootprintTrack
             self.track_id.into_into_dart().into_dart(),
             self.title.into_into_dart().into_dart(),
             self.artist.into_into_dart().into_dart(),
+            self.album.into_into_dart().into_dart(),
+            self.album_id.into_into_dart().into_dart(),
+            self.artist_id.into_into_dart().into_dart(),
+            self.cover_url.into_into_dart().into_dart(),
+            self.duration_ms.into_into_dart().into_dart(),
             self.play_count.into_into_dart().into_dart(),
             self.listened_ms.into_into_dart().into_dart(),
             self.last_played_at.into_into_dart().into_dart(),
@@ -8561,6 +8576,11 @@ impl SseEncode for crate::api::stats::UiListenFootprintTrack {
         <String>::sse_encode(self.track_id, serializer);
         <String>::sse_encode(self.title, serializer);
         <String>::sse_encode(self.artist, serializer);
+        <String>::sse_encode(self.album, serializer);
+        <String>::sse_encode(self.album_id, serializer);
+        <String>::sse_encode(self.artist_id, serializer);
+        <String>::sse_encode(self.cover_url, serializer);
+        <i64>::sse_encode(self.duration_ms, serializer);
         <i64>::sse_encode(self.play_count, serializer);
         <i64>::sse_encode(self.listened_ms, serializer);
         <i64>::sse_encode(self.last_played_at, serializer);

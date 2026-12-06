@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
@@ -29,11 +32,46 @@ class _OnlineListenFootprintPageState
   _ListenPeriod _period = _ListenPeriod.week;
   late DateTime _anchor;
   int? _selectedYear;
+  Timer? _rolloverTimer;
+
+  /// 用户是否停留在最新周期；跨天时只有最新周期会跟随日期更新。
+  bool _followingLatest = true;
 
   @override
   void initState() {
     super.initState();
     _anchor = DateTime.now();
+    _scheduleRollover();
+  }
+
+  @override
+  void dispose() {
+    _rolloverTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleRollover() {
+    _rolloverTimer?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1);
+    final delay = nextMidnight.difference(now);
+    _rolloverTimer = Timer(
+      delay.isNegative ? const Duration(seconds: 1) : delay,
+      _handleRollover,
+    );
+  }
+
+  void _handleRollover() {
+    if (!mounted) return;
+    if (_followingLatest) {
+      setState(() {
+        _anchor = DateTime.now();
+      });
+      if (_period != _ListenPeriod.year) {
+        ref.invalidate(localListenFootprintProvider(_range));
+      }
+    }
+    _scheduleRollover();
   }
 
   DateTime get _latestAnchor => DateTime.now();
@@ -98,6 +136,7 @@ class _OnlineListenFootprintPageState
       }
       final now = DateTime.now();
       if (_anchor.isAfter(now)) _anchor = now;
+      _followingLatest = _isLatest;
     });
   }
 
@@ -125,6 +164,7 @@ class _OnlineListenFootprintPageState
                 setState(() {
                   _period = next;
                   _anchor = DateTime.now();
+                  _followingLatest = true;
                 });
               },
               actions: const <M3EButtonGroupAction>[
@@ -271,6 +311,8 @@ class _OnlineListenFootprintPageState
                   tracks: footprint.topTracks,
                   scheme: scheme,
                   theme: theme,
+                  onTrackTap: (index) =>
+                      _playLocalTracks(footprint.topTracks, index),
                 ),
               ],
             ],
@@ -301,6 +343,51 @@ class _OnlineListenFootprintPageState
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
     return '${date.year}-$month-$day';
+  }
+
+  void _playLocalTracks(List<LocalListenTrack> tracks, int startIndex) {
+    final playable = tracks.where((track) => track.trackId.isNotEmpty).toList();
+    if (playable.isEmpty) return;
+    final queue = <rust.UiTrack>[
+      for (final track in playable) _localTrackToUiTrack(track),
+    ];
+    final selectedId = tracks[startIndex].trackId;
+    final index = queue.indexWhere(
+      (track) => track.id == 'netease:$selectedId',
+    );
+    ref
+        .read(playerProvider.notifier)
+        .load(
+          queue,
+          index < 0 ? 0 : index,
+          source: _period == _ListenPeriod.week ? '本周常听' : '本月常听',
+        );
+  }
+
+  rust.UiTrack _localTrackToUiTrack(LocalListenTrack track) {
+    final seconds = (track.durationMs / 1000).round();
+    final duration =
+        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+    final platformId = track.trackId;
+    return rust.UiTrack(
+      id: 'netease:$platformId',
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      albumArtist: track.artist,
+      albumId: track.albumId,
+      artistId: track.artistId,
+      duration: duration,
+      durationSeconds: BigInt.from(seconds),
+      path: '',
+      source: 'netease',
+      sourceId: 'netease',
+      coverId: track.coverUrl.isEmpty ? null : track.coverUrl,
+      sourceExtraJson: jsonEncode(<String, String>{
+        'platformId': platformId,
+        'songId': platformId,
+      }),
+    );
   }
 
   Widget _buildYear(
@@ -416,9 +503,6 @@ class _OnlineListenFootprintPageState
   }
 
   String _formatRange(DateTime start, DateTime end) {
-    if (start.month == end.month) {
-      return '${start.month}月${start.day}日 - ${end.day}日';
-    }
     return '${start.month}月${start.day}日 - ${end.month}月${end.day}日';
   }
 }
@@ -1449,12 +1533,14 @@ class _LocalListenTracksCard extends StatelessWidget {
     required this.tracks,
     required this.scheme,
     required this.theme,
+    required this.onTrackTap,
   });
 
   final String title;
   final List<LocalListenTrack> tracks;
   final M3EColorScheme scheme;
   final M3EThemeData theme;
+  final ValueChanged<int> onTrackTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1477,58 +1563,60 @@ class _LocalListenTracksCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           for (var index = 0; index < tracks.length; index++) ...<Widget>[
-            if (index > 0) const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      M3EIcons.music_note,
-                      size: 19,
-                      color: scheme.onSecondaryContainer,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            Semantics(
+              button: true,
+              label: '${tracks[index].title} ${tracks[index].artist}',
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => onTrackTap(index),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
                       children: <Widget>[
-                        Text(
-                          tracks[index].title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typeScale.bodyMedium.copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w600,
+                        OnlineCover(
+                          url: tracks[index].coverUrl,
+                          size: 40,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                tracks[index].title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typeScale.bodyMedium.copyWith(
+                                  color: scheme.onSurface,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (tracks[index].artist.isNotEmpty)
+                                Text(
+                                  tracks[index].artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typeScale.bodySmall.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        if (tracks[index].artist.isNotEmpty)
-                          Text(
-                            tracks[index].artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typeScale.bodySmall.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          '${tracks[index].playCount} 次',
+                          style: theme.typeScale.labelMedium.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    '${tracks[index].playCount} 次',
-                    style: theme.typeScale.labelMedium.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -1806,7 +1894,7 @@ class _ListenChartCardState extends State<_ListenChartCard> {
                 ),
                 const SizedBox(width: AppSpacing.md),
                 _LegendDot(
-                  color: widget.scheme.secondary,
+                  color: widget.scheme.tertiary,
                   label: '30分钟以内',
                   theme: widget.theme,
                   scheme: widget.scheme,
@@ -1921,12 +2009,13 @@ class _ListenChartCardState extends State<_ListenChartCard> {
     int durationSeconds, {
     required bool selected,
   }) {
-    final base = durationSeconds > 30 * 60 ? scheme.primary : scheme.secondary;
-    return selected ? base : base.withValues(alpha: 0.55);
+    // 使用更鲜艳的 primary / tertiary 角色，未选中也保持较高不透明度。
+    final base = durationSeconds > 30 * 60 ? scheme.primary : scheme.tertiary;
+    return selected ? base : base.withValues(alpha: 0.88);
   }
 
   Color _barShapeColor(M3EColorScheme scheme, int durationSeconds) {
-    return durationSeconds > 30 * 60 ? scheme.onPrimary : scheme.onSecondary;
+    return durationSeconds > 30 * 60 ? scheme.onPrimary : scheme.onTertiary;
   }
 
   String _axisLabel(int minutes) {

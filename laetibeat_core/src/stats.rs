@@ -108,6 +108,11 @@ pub struct ListenFootprintTrack {
     pub track_id: String,
     pub title: String,
     pub artist: String,
+    pub album: String,
+    pub album_id: String,
+    pub artist_id: String,
+    pub cover_url: String,
+    pub duration_ms: i64,
     pub play_count: i64,
     pub listened_ms: i64,
     pub last_played_at: i64,
@@ -599,24 +604,53 @@ fn query_listen_footprint_on(
             "SELECT track_id,
                     COALESCE(
                         MAX(
-                            CAST(
-                                CASE WHEN json_valid(metadata_json)
-                                     THEN json_extract(metadata_json, '$.title')
-                                END AS TEXT
-                            )
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.title') AS TEXT)
+                            END
                         ),
                         ''
                     ) AS title,
                     COALESCE(
                         MAX(
-                            CAST(
-                                CASE WHEN json_valid(metadata_json)
-                                     THEN json_extract(metadata_json, '$.artist')
-                                END AS TEXT
-                            )
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.artist') AS TEXT)
+                            END
                         ),
                         ''
                     ) AS artist,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.album') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS album,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.albumId') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS album_id,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.artistId') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS artist_id,
+                    COALESCE(
+                        MAX(
+                            CASE WHEN json_valid(metadata_json)
+                                 THEN CAST(json_extract(metadata_json, '$.coverId') AS TEXT)
+                            END
+                        ),
+                        ''
+                    ) AS cover_url,
+                    COALESCE(MAX(track_duration_ms), 0) AS duration_ms,
                     COUNT(*) AS play_count,
                     COALESCE(SUM(listened_ms), 0) AS listened_ms,
                     MAX(started_at) AS last_played_at
@@ -637,9 +671,14 @@ fn query_listen_footprint_on(
                     track_id: row.get(0)?,
                     title: row.get(1)?,
                     artist: row.get(2)?,
-                    play_count: row.get(3)?,
-                    listened_ms: row.get(4)?,
-                    last_played_at: row.get(5)?,
+                    album: row.get(3)?,
+                    album_id: row.get(4)?,
+                    artist_id: row.get(5)?,
+                    cover_url: row.get(6)?,
+                    duration_ms: row.get(7)?,
+                    play_count: row.get(8)?,
+                    listened_ms: row.get(9)?,
+                    last_played_at: row.get(10)?,
                 })
             },
         )
