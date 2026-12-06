@@ -48,7 +48,7 @@ final localListenFootprintProvider =
       ref.watch(statsRevisionProvider);
       final data = await rust_stats.queryListenFootprint(
         source: 'netease',
-        sourceId: 'netease',
+        sourceId: '',
         startMs: range.start.millisecondsSinceEpoch,
         endMs: range.end.millisecondsSinceEpoch,
         includePreview: false,

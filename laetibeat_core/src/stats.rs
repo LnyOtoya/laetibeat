@@ -517,8 +517,9 @@ fn query_history_summary_all_on(
 
 /// 查询某时间段内的本地听歌足迹。
 ///
-/// `include_preview` 为 false 时排除 `netease_preview` 事件；历史数据没有
-/// `playback_origin` 时按未知来源纳入。
+/// `source_id` 为空时统计该 source 下的全部实例（在线音源每次启动的
+/// instance id 会变化）。`include_preview` 为 false 时排除
+/// `netease_preview` 事件；历史数据没有 `playback_origin` 时按未知来源纳入。
 pub fn query_listen_footprint(
     source: &str,
     source_id: &str,
@@ -546,7 +547,7 @@ fn query_listen_footprint_on(
                     COALESCE(SUM(listened_ms), 0),
                     COUNT(DISTINCT date(started_at / 1000, 'unixepoch', 'localtime'))
              FROM play_events
-             WHERE source = ?1 AND source_id = ?2
+             WHERE source = ?1 AND (?2 = '' OR source_id = ?2)
                AND started_at >= ?3 AND started_at < ?4
                AND (?5 = 1 OR playback_origin IS NULL OR playback_origin <> 'netease_preview')",
             params![source, source_id, start_ms, end_ms, include_preview],
@@ -569,7 +570,7 @@ fn query_listen_footprint_on(
                     COUNT(*) AS play_count,
                     COUNT(DISTINCT track_id) AS track_count
              FROM play_events
-             WHERE source = ?1 AND source_id = ?2
+             WHERE source = ?1 AND (?2 = '' OR source_id = ?2)
                AND started_at >= ?3 AND started_at < ?4
                AND (?5 = 1 OR playback_origin IS NULL OR playback_origin <> 'netease_preview')
              GROUP BY day
@@ -620,7 +621,7 @@ fn query_listen_footprint_on(
                     COALESCE(SUM(listened_ms), 0) AS listened_ms,
                     MAX(started_at) AS last_played_at
              FROM play_events
-             WHERE source = ?1 AND source_id = ?2
+             WHERE source = ?1 AND (?2 = '' OR source_id = ?2)
                AND started_at >= ?3 AND started_at < ?4
                AND (?5 = 1 OR playback_origin IS NULL OR playback_origin <> 'netease_preview')
              GROUP BY track_id
@@ -842,5 +843,34 @@ mod tests {
             query_listen_footprint_on(&conn, "netease", "netease", 0, 10_000, false).unwrap();
         assert_eq!(footprint.play_count, 1);
         assert_eq!(footprint.listened_ms, 30_000);
+    }
+
+    #[test]
+    fn listen_footprint_can_ignore_rotating_instance_id() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+
+        let event = PlayEvent {
+            source: "netease".to_string(),
+            source_id: "musicapi:http://127.0.0.1:37519".to_string(),
+            track_id: "406232".to_string(),
+            started_at: 1_000,
+            listened_ms: 268_000,
+            track_duration_ms: Some(300_000),
+            completed: true,
+            skipped: false,
+            queue_source: None,
+            metadata_json: Some(r#"{"title":"Luv Letter","artist":"DJ Okawari"}"#.to_string()),
+            playback_origin: Some("netease_native".to_string()),
+        };
+        record_event_on(&conn, &event).unwrap();
+
+        let exact =
+            query_listen_footprint_on(&conn, "netease", "netease", 0, 10_000, false).unwrap();
+        assert_eq!(exact.play_count, 0);
+
+        let wildcard = query_listen_footprint_on(&conn, "netease", "", 0, 10_000, false).unwrap();
+        assert_eq!(wildcard.play_count, 1);
+        assert_eq!(wildcard.top_tracks[0].title, "Luv Letter");
     }
 }
