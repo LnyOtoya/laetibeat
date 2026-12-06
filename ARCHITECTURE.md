@@ -242,6 +242,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - cargo 构建两个 host
 - 安装到 `bundle/lib/laetibeat_qq_host` / `laetibeat_netease_host`
 - `ModeHostController` 从 `Platform.resolvedExecutable` 推导路径
+- `linux/runner/CMakeLists.txt` 将 `gcc_s` 放在 `flutter` 之前，并启用 `--no-as-needed`，避免 LuaJIT 把 `_Unwind_RaiseException` 绑定到 Flutter 的 unwinder，导致 media_kit / libmpv 的 Lua 脚本异常处理时 SIGSEGV
 
 ### Host 生命周期
 
