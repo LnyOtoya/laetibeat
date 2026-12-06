@@ -364,6 +364,7 @@ async fn search(State(state): State<SharedState>, Query(params): Query<SearchPar
         "playlist" => "1000",
         "album" => "10",
         "artist" => "100",
+        "user" => "1002",
         other => {
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
@@ -3025,6 +3026,22 @@ fn map_search_body(body: &Value) -> Value {
         data.insert(
             "albums".to_string(),
             Value::Array(albums.iter().map(map_ne_album).collect()),
+        );
+    }
+    if let Some(artists) = result.get("artists").and_then(Value::as_array) {
+        data.insert(
+            "artists".to_string(),
+            Value::Array(artists.iter().map(map_ne_artist).collect()),
+        );
+    }
+    if let Some(users) = result
+        .get("userprofiles")
+        .or_else(|| result.get("users"))
+        .and_then(Value::as_array)
+    {
+        data.insert(
+            "users".to_string(),
+            Value::Array(users.iter().map(map_ne_user).collect()),
         );
     }
     Value::Object(data)

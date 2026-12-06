@@ -58,6 +58,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
   String? _uid;
   int? _artistTotal;
   int? _userTotal;
+  bool _searching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -77,10 +80,76 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _artists.dispose();
     _users.dispose();
     _allController.dispose();
     super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _searchQuery = '';
+        _searchController.clear();
+      }
+    });
+    if (_searching) unawaited(_loadAllForSearch());
+  }
+
+  Future<void> _loadAllForSearch() async {
+    await Future.wait<void>(<Future<void>>[_loadAllArtists(), _loadAllUsers()]);
+  }
+
+  Future<void> _loadAllArtists() async {
+    while (mounted && _artists.hasMore) {
+      if (_artists.loading) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        continue;
+      }
+      final before = _artists.items.length;
+      await _loadArtists();
+      if (_artists.error != null || _artists.items.length == before) break;
+    }
+  }
+
+  Future<void> _loadAllUsers() async {
+    while (mounted && _users.hasMore) {
+      if (_users.loading) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        continue;
+      }
+      final before = _users.items.length;
+      await _loadUsers();
+      if (_users.error != null || _users.items.length == before) break;
+    }
+  }
+
+  List<OnlineArtist> get _visibleArtists {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return _artists.items;
+    return _artists.items
+        .where(
+          (artist) =>
+              artist.name.toLowerCase().contains(query) ||
+              artist.aliases.any(
+                (alias) => alias.toLowerCase().contains(query),
+              ),
+        )
+        .toList(growable: false);
+  }
+
+  List<OnlineFollowUser> get _visibleUsers {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return _users.items;
+    return _users.items
+        .where(
+          (user) =>
+              user.nickname.toLowerCase().contains(query) ||
+              user.signature.toLowerCase().contains(query),
+        )
+        .toList(growable: false);
   }
 
   void _onAllScroll() {
@@ -294,7 +363,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
       backgroundColor: scheme.surface,
       appBar: AppPageBar.subpage(
         title: '关注',
-        onSearch: () => openMobileSearch(context),
+        onSearch: _toggleSearch,
         showLayout: false,
         actions: <Widget>[
           M3EIconButton(
@@ -302,61 +371,82 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
             size: M3EIconButtonSize.sm,
             icon: const Icon(M3EIcons.search),
             tooltip: '搜索',
-            onPressed: () => openMobileSearch(context),
+            onPressed: _toggleSearch,
           ),
         ],
       ),
       body: Column(
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppLayout.pageGutter,
-              AppSpacing.sm,
-              AppLayout.pageGutter,
-              AppSpacing.sm,
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppLayout.pageGutter,
+                AppSpacing.sm,
+                AppLayout.pageGutter,
+                0,
+              ),
+              child: OnlineLocalSearchBar(
+                controller: _searchController,
+                hintText: '搜索关注的歌手或用户',
+                onChanged: (value) => setState(() => _searchQuery = value),
+                onClose: _toggleSearch,
+              ),
             ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    '${_artistTotal ?? '—'} 歌手 · ${_userTotal ?? '—'} 用户',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typeScale.bodyMedium.copyWith(
-                      color: scheme.onSurfaceVariant,
+          if (!_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppLayout.pageGutter,
+                AppSpacing.sm,
+                AppLayout.pageGutter,
+                AppSpacing.sm,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      '${_artistTotal ?? '—'} 歌手 · ${_userTotal ?? '—'} 用户',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typeScale.bodyMedium.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: 210,
-                  child: M3EButtonGroup(
-                    type: M3EButtonGroupType.connected,
-                    direction: Axis.horizontal,
-                    shape: M3EButtonShape.round,
-                    size: M3EButtonSize.sm,
-                    style: M3EButtonStyle.tonal,
-                    neighborSquish: true,
-                    selectedIndex: _tab.index,
-                    onSelectedIndexChanged: (int? index) {
-                      if (index != null) _switchTab(index);
-                    },
-                    actions: const <M3EButtonGroupAction>[
-                      M3EButtonGroupAction(label: Text('全部')),
-                      M3EButtonGroupAction(label: Text('歌手')),
-                      M3EButtonGroupAction(label: Text('用户')),
-                    ],
+                  const SizedBox(width: AppSpacing.sm),
+                  SizedBox(
+                    width: 210,
+                    child: M3EButtonGroup(
+                      type: M3EButtonGroupType.connected,
+                      direction: Axis.horizontal,
+                      shape: M3EButtonShape.round,
+                      size: M3EButtonSize.sm,
+                      style: M3EButtonStyle.tonal,
+                      neighborSquish: true,
+                      selectedIndex: _tab.index,
+                      onSelectedIndexChanged: (int? index) {
+                        if (index != null) _switchTab(index);
+                      },
+                      actions: const <M3EButtonGroupAction>[
+                        M3EButtonGroupAction(label: Text('全部')),
+                        M3EButtonGroupAction(label: Text('歌手')),
+                        M3EButtonGroupAction(label: Text('用户')),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Expanded(
-            child: switch (_tab) {
-              _FollowTab.all => _buildAllContent(scheme, bottomInset),
-              _FollowTab.artists => _buildArtistContent(scheme, bottomInset),
-              _FollowTab.users => _buildUserContent(scheme, bottomInset),
-            },
+            child: _searching
+                ? _buildAllContent(scheme, bottomInset)
+                : switch (_tab) {
+                    _FollowTab.all => _buildAllContent(scheme, bottomInset),
+                    _FollowTab.artists => _buildArtistContent(
+                      scheme,
+                      bottomInset,
+                    ),
+                    _FollowTab.users => _buildUserContent(scheme, bottomInset),
+                  },
           ),
         ],
       ),
@@ -366,7 +456,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
   Widget _buildAllContent(M3EColorScheme scheme, double bottomInset) {
     final artists = _artists;
     final users = _users;
-    final bothEmpty = artists.items.isEmpty && users.items.isEmpty;
+    final visibleArtists = _searching ? _visibleArtists : artists.items;
+    final visibleUsers = _searching ? _visibleUsers : users.items;
+    final bothEmpty = visibleArtists.isEmpty && visibleUsers.isEmpty;
     if (bothEmpty) {
       if (artists.error != null || users.error != null) {
         return AppEmptyState(
@@ -396,6 +488,20 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
           ),
         );
       }
+      if (_searching) {
+        if (_artists.loading || _users.loading) {
+          return const Center(
+            child: m3e_core.M3EContainedLoadingIndicator(width: 48, height: 48),
+          );
+        }
+        if (_searchQuery.trim().isNotEmpty) {
+          return const AppEmptyState(
+            title: '没有匹配结果',
+            message: '换个关键词试试',
+            icon: M3EIcons.search,
+          );
+        }
+      }
       return const AppEmptyState(
         title: '还没有关注内容',
         message: '收藏歌手或关注用户后会显示在这里',
@@ -419,32 +525,35 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
           24 + bottomInset,
         ),
         children: <Widget>[
-          if (artists.items.isNotEmpty) ...<Widget>[
+          if (visibleArtists.isNotEmpty) ...<Widget>[
             _sectionTitle('歌手', scheme),
             _dismissibleList(
               scheme: scheme,
-              itemCount: artists.items.length,
-              onDismiss: _unfollowArtist,
+              itemCount: visibleArtists.length,
+              onDismiss: (int index) =>
+                  _unfollowArtist(artists.items.indexOf(visibleArtists[index])),
+              onTap: (int index) => _openArtist(visibleArtists[index]),
               itemBuilder: (BuildContext context, int index) {
-                final artist = artists.items[index];
+                final artist = visibleArtists[index];
                 return _artistItem(context, scheme, artist);
               },
             ),
-            if (artists.hasMore) _loadingFooter(),
+            if (!_searching && artists.hasMore) _loadingFooter(),
           ],
-          if (users.items.isNotEmpty) ...<Widget>[
+          if (visibleUsers.isNotEmpty) ...<Widget>[
             _sectionTitle('用户', scheme),
             _dismissibleList(
               scheme: scheme,
-              itemCount: users.items.length,
-              onDismiss: _unfollowUser,
-              onTap: (int index) => _openUser(users.items[index]),
+              itemCount: visibleUsers.length,
+              onDismiss: (int index) =>
+                  _unfollowUser(users.items.indexOf(visibleUsers[index])),
+              onTap: (int index) => _openUser(visibleUsers[index]),
               itemBuilder: (BuildContext context, int index) {
-                final user = users.items[index];
+                final user = visibleUsers[index];
                 return _userItem(context, scheme, user);
               },
             ),
-            if (users.hasMore) _loadingFooter(),
+            if (!_searching && users.hasMore) _loadingFooter(),
           ],
         ],
       ),

@@ -1393,6 +1393,47 @@ final onlineAlbumSearchProvider = FutureProvider.autoDispose
       );
     });
 
+final onlineArtistSearchProvider = FutureProvider.autoDispose
+    .family<List<OnlineArtist>, OnlineSearchKey>((ref, key) async {
+      final data = await _onlineGetData(ref, '/api/v1/music/search', {
+        'q': key.query,
+        'type': 'artist',
+        'limit': '${key.limit}',
+        'offset': '${key.offset}',
+      });
+      final artists = data['artists'];
+      return artists is List
+          ? artists
+                .whereType<Map>()
+                .map(
+                  (value) =>
+                      OnlineArtist.fromJson(Map<String, dynamic>.from(value)),
+                )
+                .toList(growable: false)
+          : const <OnlineArtist>[];
+    });
+
+final onlineUserSearchProvider = FutureProvider.autoDispose
+    .family<List<OnlineFollowUser>, OnlineSearchKey>((ref, key) async {
+      final data = await _onlineGetData(ref, '/api/v1/music/search', {
+        'q': key.query,
+        'type': 'user',
+        'limit': '${key.limit}',
+        'offset': '${key.offset}',
+      });
+      final users = data['users'];
+      return users is List
+          ? users
+                .whereType<Map>()
+                .map(
+                  (value) => OnlineFollowUser.fromJson(
+                    Map<String, dynamic>.from(value),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineFollowUser>[];
+    });
+
 typedef OnlineTrackPageKey = ({
   String source,
   String id,

@@ -85,12 +85,14 @@ abstract final class AppPageBar {
   /// 48dp 点击目标；[onMenu] 为空时菜单按钮仍保持 tonal 外观但暂时没有动作。
   static PreferredSizeWidget detail({
     VoidCallback? onMenu,
+    VoidCallback? onSearch,
     Color? backgroundColor,
     String? title,
     bool titleVisible = true,
   }) {
     return _AppDetailBar(
       onMenu: onMenu,
+      onSearch: onSearch,
       backgroundColor: backgroundColor,
       title: title,
       titleVisible: titleVisible,
@@ -280,12 +282,14 @@ class _AppSubpageBar extends StatelessWidget implements PreferredSizeWidget {
 class _AppDetailBar extends StatelessWidget implements PreferredSizeWidget {
   const _AppDetailBar({
     this.onMenu,
+    this.onSearch,
     this.backgroundColor,
     this.title,
     this.titleVisible = true,
   });
 
   final VoidCallback? onMenu;
+  final VoidCallback? onSearch;
   final Color? backgroundColor;
   final String? title;
   final bool titleVisible;
@@ -338,6 +342,21 @@ class _AppDetailBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
       actions: <Widget>[
+        if (onSearch != null)
+          m3e_core.M3EButton(
+            style: m3e_core.M3EButtonStyle.tonal,
+            shape: m3e_core.M3EButtonShape.round,
+            onPressed: onSearch,
+            tooltip: l10n.searchHint,
+            semanticLabel: l10n.searchHint,
+            decoration: const m3e_core.M3EButtonDecoration(
+              minimumSize: Size(40, 40),
+              fixedSize: Size(40, 40),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            child: const Icon(M3EIcons.search, size: 20),
+          ),
         m3e_core.M3EButton(
           style: m3e_core.M3EButtonStyle.tonal,
           shape: m3e_core.M3EButtonShape.round,

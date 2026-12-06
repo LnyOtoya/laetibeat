@@ -366,6 +366,9 @@ class _OnlinePlaylistCollectionPageState
   bool _hasMore = true;
   bool _initialized = false;
   Object? _error;
+  bool _searching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -376,6 +379,7 @@ class _OnlinePlaylistCollectionPageState
 
   @override
   void dispose() {
+    _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -416,6 +420,29 @@ class _OnlinePlaylistCollectionPageState
     }
   }
 
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _searchQuery = '';
+        _searchController.clear();
+      }
+    });
+    if (_searching) unawaited(_loadAllForSearch());
+  }
+
+  Future<void> _loadAllForSearch() async {
+    while (mounted && _hasMore) {
+      if (_loading) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        continue;
+      }
+      final before = _items.length;
+      await _loadMore();
+      if (_error != null || _items.length == before) break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
@@ -425,12 +452,26 @@ class _OnlinePlaylistCollectionPageState
       backgroundColor: scheme.surface,
       appBar: AppPageBar.subpage(
         title: widget.title,
-        onSearch: () => openMobileSearch(context),
+        onSearch: _toggleSearch,
         showLayout: true,
         isGrid: _isGrid,
         onToggleLayout: () => setState(() => _isGrid = !_isGrid),
       ),
-      body: _buildBody(theme, scheme),
+      body: Column(
+        children: <Widget>[
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: OnlineLocalSearchBar(
+                controller: _searchController,
+                hintText: '搜索${widget.title}',
+                onChanged: (value) => setState(() => _searchQuery = value),
+                onClose: _toggleSearch,
+              ),
+            ),
+          Expanded(child: _buildBody(theme, scheme)),
+        ],
+      ),
     );
   }
 
@@ -474,8 +515,18 @@ class _OnlinePlaylistCollectionPageState
         icon: M3EIcons.queue_music,
       );
     }
+    final query = _searchQuery.trim().toLowerCase();
+    final visibleItems = query.isEmpty
+        ? _items
+        : _items
+              .where(
+                (item) =>
+                    item.name.toLowerCase().contains(query) ||
+                    _playlistMeta(item).toLowerCase().contains(query),
+              )
+              .toList(growable: false);
     final entries = <OnlineCollectionEntry>[
-      for (final item in _items)
+      for (final item in visibleItems)
         OnlineCollectionEntry(
           title: item.name,
           subtitle: _playlistMeta(item),
@@ -495,11 +546,17 @@ class _OnlinePlaylistCollectionPageState
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
-          if (_isGrid)
+          if (entries.isEmpty)
+            const OnlineCollectionEmpty(
+              title: '没有匹配结果',
+              message: '换个关键词试试',
+              icon: M3EIcons.search,
+            )
+          else if (_isGrid)
             OnlineCollectionGrid(entries: entries)
           else
             OnlineCollectionList(entries: entries),
-          _buildFooter(theme, scheme),
+          if (entries.isNotEmpty) _buildFooter(theme, scheme),
         ],
       ),
     );
@@ -578,6 +635,9 @@ class _OnlineAlbumCollectionPageState
   bool _hasMore = true;
   bool _initialized = false;
   Object? _error;
+  bool _searching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -588,6 +648,7 @@ class _OnlineAlbumCollectionPageState
 
   @override
   void dispose() {
+    _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -628,6 +689,29 @@ class _OnlineAlbumCollectionPageState
     }
   }
 
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _searchQuery = '';
+        _searchController.clear();
+      }
+    });
+    if (_searching) unawaited(_loadAllForSearch());
+  }
+
+  Future<void> _loadAllForSearch() async {
+    while (mounted && _hasMore) {
+      if (_loading) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        continue;
+      }
+      final before = _items.length;
+      await _loadMore();
+      if (_error != null || _items.length == before) break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
@@ -637,12 +721,26 @@ class _OnlineAlbumCollectionPageState
       backgroundColor: scheme.surface,
       appBar: AppPageBar.subpage(
         title: '收藏的专辑',
-        onSearch: () => openMobileSearch(context),
+        onSearch: _toggleSearch,
         showLayout: true,
         isGrid: _isGrid,
         onToggleLayout: () => setState(() => _isGrid = !_isGrid),
       ),
-      body: _buildBody(theme, scheme),
+      body: Column(
+        children: <Widget>[
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: OnlineLocalSearchBar(
+                controller: _searchController,
+                hintText: '搜索收藏的专辑',
+                onChanged: (value) => setState(() => _searchQuery = value),
+                onClose: _toggleSearch,
+              ),
+            ),
+          Expanded(child: _buildBody(theme, scheme)),
+        ],
+      ),
     );
   }
 
@@ -685,8 +783,18 @@ class _OnlineAlbumCollectionPageState
         icon: M3EIcons.album,
       );
     }
+    final query = _searchQuery.trim().toLowerCase();
+    final visibleItems = query.isEmpty
+        ? _items
+        : _items
+              .where(
+                (item) =>
+                    item.name.toLowerCase().contains(query) ||
+                    _albumMeta(item).toLowerCase().contains(query),
+              )
+              .toList(growable: false);
     final entries = <OnlineCollectionEntry>[
-      for (final item in _items)
+      for (final item in visibleItems)
         OnlineCollectionEntry(
           title: item.name,
           subtitle: _albumMeta(item),
@@ -706,11 +814,17 @@ class _OnlineAlbumCollectionPageState
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
-          if (_isGrid)
+          if (entries.isEmpty)
+            const OnlineCollectionEmpty(
+              title: '没有匹配结果',
+              message: '换个关键词试试',
+              icon: M3EIcons.search,
+            )
+          else if (_isGrid)
             OnlineCollectionGrid(entries: entries)
           else
             OnlineCollectionList(entries: entries),
-          _buildFooter(theme, scheme),
+          if (entries.isNotEmpty) _buildFooter(theme, scheme),
         ],
       ),
     );
@@ -1142,6 +1256,12 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   bool _selectionMode = false;
   final Set<String> _selectedTrackIds = <String>{};
   bool _savingSelection = false;
+  bool _searching = false;
+  String _trackSearchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  bool get _canSearch =>
+      widget.likedStyle || widget.playlistStyle || widget.albumStyle;
 
   @override
   void initState() {
@@ -1152,8 +1272,45 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _trackSearchQuery = '';
+        _searchController.clear();
+      }
+    });
+    if (_searching) unawaited(_loadAllForSearch());
+  }
+
+  Future<void> _loadAllForSearch() async {
+    while (mounted && _hasMore) {
+      if (_loading) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        continue;
+      }
+      final before = _items.length;
+      await _loadMore();
+      if (_error != null || _items.length == before) break;
+    }
+  }
+
+  List<rust.UiTrack> get _visibleTracks {
+    final query = _trackSearchQuery.trim().toLowerCase();
+    if (query.isEmpty) return _items;
+    return _items
+        .where(
+          (track) =>
+              track.title.toLowerCase().contains(query) ||
+              track.artist.toLowerCase().contains(query) ||
+              track.album.toLowerCase().contains(query),
+        )
+        .toList(growable: false);
   }
 
   void _onScroll() {
@@ -1253,8 +1410,10 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
         },
         child: Scaffold(
           backgroundColor: pageBackground,
-          extendBodyBehindAppBar: !(widget.playlistStyle || widget.albumStyle),
+          extendBodyBehindAppBar:
+              !(widget.playlistStyle || widget.albumStyle) && !_searching,
           appBar: AppPageBar.detail(
+            onSearch: _canSearch ? _toggleSearch : null,
             backgroundColor:
                 widget.likedStyle || widget.playlistStyle || widget.albumStyle
                 ? headerColor
@@ -1265,7 +1424,26 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                 : null,
             titleVisible: _showLikedTitle,
           ),
-          body: _buildBody(context, baseTheme, scheme),
+          body: _searching
+              ? Column(
+                  children: <Widget>[
+                    ColoredBox(
+                      color: pageBackground,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        child: OnlineLocalSearchBar(
+                          controller: _searchController,
+                          hintText: '搜索当前歌曲',
+                          onChanged: (value) =>
+                              setState(() => _trackSearchQuery = value),
+                          onClose: _toggleSearch,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: _buildBody(context, baseTheme, scheme)),
+                  ],
+                )
+              : _buildBody(context, baseTheme, scheme),
         ),
       ),
     );
@@ -1498,9 +1676,15 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     M3EThemeData baseTheme,
     M3EColorScheme scheme,
   ) {
-    final items = _items;
+    final allItems = _items;
+    final items = _searching ? _visibleTracks : allItems;
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
     if (items.isEmpty) {
+      if (_searching &&
+          _trackSearchQuery.trim().isNotEmpty &&
+          allItems.isNotEmpty) {
+        return const Center(child: Text('没有匹配结果'));
+      }
       if (_loading) {
         return const Center(child: CircularProgressIndicator());
       }
@@ -1748,6 +1932,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                     if (widget.albumStyle)
                       ..._buildAlbumTrackRows(
                         items: items,
+                        allItems: allItems,
                         baseTheme: baseTheme,
                         scheme: scheme,
                         listColor: listColor,
@@ -1773,7 +1958,10 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
                                 .read(playerProvider.notifier)
                                 .load(items, index, source: trackSource),
                             onDismiss: (_, DismissDirection direction) =>
-                                _handleTrackDismiss(index, direction),
+                                _handleTrackDismiss(
+                                  allItems.indexOf(items[index]),
+                                  direction,
+                                ),
                             style: _trackSwipeStyle(
                               scheme,
                               listColor,
@@ -2354,6 +2542,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
 
   List<Widget> _buildAlbumTrackRows({
     required List<rust.UiTrack> items,
+    required List<rust.UiTrack> allItems,
     required M3EThemeData baseTheme,
     required M3EColorScheme scheme,
     required Color listColor,

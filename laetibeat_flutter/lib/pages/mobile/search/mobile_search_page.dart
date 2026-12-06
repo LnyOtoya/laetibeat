@@ -28,7 +28,9 @@ import '../library/artists/artist_detail_page.dart';
 import '../library/playlists/local_playlist_detail_page.dart';
 import '../library/playlists/lx_playlist_preview_page.dart';
 import '../library/playlists/playlist_actions.dart';
+import '../library/online/online_artist_page.dart';
 import '../library/online/online_detail_pages.dart';
+import '../library/online/online_user_page.dart';
 import '../library/online/online_widgets.dart';
 import '../library/playlists/remote_playlist_detail_page.dart';
 import '../mobile_navigation.dart';
@@ -463,11 +465,14 @@ class _MobileSearchResultsPageState
                 children: <Widget>[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: _CategoryTabs(
-                      categories: categories,
-                      selected: selectedCategory,
-                      onSelected: (category) =>
-                          setState(() => _category = category),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: _CategoryTabs(
+                        categories: categories,
+                        selected: selectedCategory,
+                        onSelected: (category) =>
+                            setState(() => _category = category),
+                      ),
                     ),
                   ),
                   Expanded(
@@ -504,12 +509,14 @@ class _CategoryTabs extends StatelessWidget {
       MobileSearchCategory.playlists => l10n.libraryPlaylists,
       MobileSearchCategory.albums => l10n.libraryAlbums,
       MobileSearchCategory.artists => l10n.libraryArtists,
+      MobileSearchCategory.users => '用户',
     };
     IconData icon(MobileSearchCategory category) => switch (category) {
       MobileSearchCategory.songs => M3EIcons.music_note,
       MobileSearchCategory.playlists => M3EIcons.queue_music,
       MobileSearchCategory.albums => M3EIcons.album,
       MobileSearchCategory.artists => M3EIcons.person,
+      MobileSearchCategory.users => M3EIcons.people,
     };
 
     return M3ESegmentedButton<MobileSearchCategory>(
@@ -599,15 +606,30 @@ class _SearchResults extends ConsumerWidget {
           query: query,
           source: onlineSource,
         ),
-        MobileSearchCategory.artists => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              '${onlineSourceLabel(onlineSource)}暂不支持艺人搜索',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
+        MobileSearchCategory.artists =>
+          onlineSource == 'netease'
+              ? _OnlineArtistResults(query: query, source: onlineSource)
+              : Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      '${onlineSourceLabel(onlineSource)}暂不支持艺人搜索',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+        MobileSearchCategory.users =>
+          onlineSource == 'netease'
+              ? _OnlineUserResults(query: query, source: onlineSource)
+              : Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      '${onlineSourceLabel(onlineSource)}暂不支持用户搜索',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
       };
     }
     if (category == MobileSearchCategory.songs &&
@@ -710,6 +732,7 @@ class _SearchResults extends ConsumerWidget {
         lxPage?.value,
         lxPlatform,
       ),
+      MobileSearchCategory.users => const <Widget>[],
     });
 
     return ListView(
@@ -1645,6 +1668,122 @@ Widget _loading() {
 
 typedef _OnlineSearchPageProvider<T> =
     FutureProvider<List<T>> Function(int offset);
+
+class _OnlineArtistResults extends ConsumerWidget {
+  const _OnlineArtistResults({required this.query, required this.source});
+
+  final String query;
+  final String source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = (source: source, query: query);
+    return _PagedOnlineSearchResults<OnlineArtist>(
+      key: ValueKey<String>('artists:$source:$query'),
+      pageProvider: (offset) => onlineArtistSearchProvider((
+        source: key.source,
+        query: key.query,
+        limit: onlineSearchPageSize,
+        offset: offset,
+      )),
+      retryPage: (offset) => ref.invalidate(
+        onlineArtistSearchProvider((
+          source: key.source,
+          query: key.query,
+          limit: onlineSearchPageSize,
+          offset: offset,
+        )),
+      ),
+      emptyMessage: AppLocalizations.of(context).searchNoResults,
+      onItemTap: (artists, index) => pushMobileRootPage(
+        context,
+        OnlineArtistDetailPage(
+          artistId: artists[index].id,
+          fallbackName: artists[index].name,
+          fallbackCover: artists[index].coverUrl,
+        ),
+        name: MobileRoutes.libraryArtists,
+      ),
+      itemBuilder: (BuildContext context, OnlineArtist artist) {
+        final supporting = <String>[
+          if (artist.aliases.isNotEmpty) artist.aliases.join(' / '),
+          if (artist.albumCount > 0) '${artist.albumCount} 专辑',
+          if (artist.trackCount > 0) '${artist.trackCount} 歌曲',
+        ];
+        return M3EListItem(
+          leading: _searchRoundAvatar(artist.coverUrl),
+          headline: artist.name,
+          supportingText: supporting.isEmpty ? '歌手' : supporting.join(' · '),
+        );
+      },
+    );
+  }
+}
+
+class _OnlineUserResults extends ConsumerWidget {
+  const _OnlineUserResults({required this.query, required this.source});
+
+  final String query;
+  final String source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = (source: source, query: query);
+    return _PagedOnlineSearchResults<OnlineFollowUser>(
+      key: ValueKey<String>('users:$source:$query'),
+      pageProvider: (offset) => onlineUserSearchProvider((
+        source: key.source,
+        query: key.query,
+        limit: onlineSearchPageSize,
+        offset: offset,
+      )),
+      retryPage: (offset) => ref.invalidate(
+        onlineUserSearchProvider((
+          source: key.source,
+          query: key.query,
+          limit: onlineSearchPageSize,
+          offset: offset,
+        )),
+      ),
+      emptyMessage: AppLocalizations.of(context).searchNoResults,
+      onItemTap: (users, index) => pushMobileRootPage(
+        context,
+        OnlineUserDetailPage(
+          uid: users[index].id,
+          fallbackName: users[index].nickname,
+          fallbackAvatar: users[index].avatarUrl,
+        ),
+        name: MobileRoutes.libraryArtists,
+      ),
+      itemBuilder: (BuildContext context, OnlineFollowUser user) {
+        final supporting = user.signature.trim().isNotEmpty
+            ? user.signature.trim()
+            : '${user.follows} 关注 · ${user.followeds} 粉丝';
+        return M3EListItem(
+          leading: _searchRoundAvatar(user.avatarUrl),
+          headline: user.nickname,
+          supportingText: supporting,
+          trailing: user.userType != 0
+              ? Text(
+                  '艺人',
+                  style: M3ETheme.of(context).typeScale.labelSmall.copyWith(
+                    color: M3ETheme.of(context).colorScheme.primary,
+                  ),
+                )
+              : null,
+        );
+      },
+    );
+  }
+}
+
+Widget _searchRoundAvatar(String? url) {
+  return M3EShapeContainer.circle(
+    width: 44,
+    height: 44,
+    child: OnlineCover(url: url, size: 44, borderRadius: BorderRadius.zero),
+  );
+}
 
 class _PagedOnlineSearchResults<T> extends ConsumerStatefulWidget {
   const _PagedOnlineSearchResults({

@@ -1,7 +1,7 @@
 import '../../../app/app_mode.dart';
 
 /// Search result categories available for each app mode.
-enum MobileSearchCategory { songs, playlists, albums, artists }
+enum MobileSearchCategory { songs, playlists, albums, artists, users }
 
 /// Search source selected from the active app mode.
 enum MobileSearchSourceFilter { all, local, subsonic, lx, netease, qq }
@@ -17,11 +17,18 @@ MobileSearchSourceFilter searchSourceForMode(AppMode mode) => switch (mode) {
 
 List<MobileSearchCategory> searchCategoriesForMode(AppMode mode) =>
     switch (mode) {
-      AppMode.local || AppMode.subsonic => MobileSearchCategory.values,
+      AppMode.local || AppMode.subsonic => const <MobileSearchCategory>[
+        MobileSearchCategory.songs,
+        MobileSearchCategory.playlists,
+        MobileSearchCategory.albums,
+        MobileSearchCategory.artists,
+      ],
       AppMode.qq || AppMode.netease => const <MobileSearchCategory>[
         MobileSearchCategory.songs,
         MobileSearchCategory.playlists,
         MobileSearchCategory.albums,
+        MobileSearchCategory.artists,
+        MobileSearchCategory.users,
       ],
     };
 
