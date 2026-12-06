@@ -172,6 +172,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   bool _mediaLoaded = false;
 
   bool _currentNeteaseScrobbleEligible = false;
+  String? _currentPlaybackOrigin;
 
   /// 尚未交给引擎的恢复进度
   Duration _pendingPosition = Duration.zero;
@@ -510,6 +511,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final playbackTrack = await _resolveTrack(track);
       if (generation != _openGeneration) return;
       _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
+      _currentPlaybackOrigin = playbackTrack.playbackOrigin;
       await _backend.open(playbackTrack, play: false);
       if (generation != _openGeneration) return;
       _mediaLoaded = true;
@@ -537,6 +539,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _sessionTracker.setNeteaseScrobbleEligible(
         _currentNeteaseScrobbleEligible,
       );
+      _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
       _sessionTracker.onSeek(resumeAt);
       await _playImmediately();
       _reportNowPlaying(track);
@@ -601,6 +604,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _mediaLoaded = true;
     _pendingPosition = Duration.zero;
     _currentNeteaseScrobbleEligible = false;
+    _currentPlaybackOrigin = null;
     _engineRetryTrackKey = null;
     _sessionTracker.onTrackChanged(tracks[idx]);
     unawaited(_openResolved(tracks[idx]));
@@ -761,6 +765,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _mediaLoaded = true;
     _pendingPosition = Duration.zero;
     _currentNeteaseScrobbleEligible = false;
+    _currentPlaybackOrigin = null;
     _engineRetryTrackKey = null;
     _sessionTracker.onTrackChanged(track);
     unawaited(_openResolved(track));
@@ -799,9 +804,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
         return;
       }
       _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
+      _currentPlaybackOrigin = playbackTrack.playbackOrigin;
       _sessionTracker.setNeteaseScrobbleEligible(
         _currentNeteaseScrobbleEligible,
       );
+      _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
       await _prepareVolumeForOpen();
       if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
         _mediaLoaded = false;
@@ -1069,6 +1076,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
         fallbackDuration: _durationOf(t),
         isPreview: resolved.isPreview,
         isNeteaseScrobbleEligible: t.source == 'netease' && !resolved.isPreview,
+        playbackOrigin: t.source == 'netease'
+            ? (resolved.isPreview ? 'netease_preview' : 'netease_native')
+            : null,
         enforceHttps: true,
       );
     }
@@ -1221,6 +1231,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
         return PlaybackTrack(
           uri: url,
           fallbackDuration: _durationOf(track),
+          playbackOrigin: track.source == 'netease'
+              ? 'netease_lx_fallback'
+              : null,
           enforceHttps: true,
         );
       } catch (error) {
@@ -1374,6 +1387,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void _replayCurrent() {
     _sessionTracker.onTrackChanged(state.current);
     _sessionTracker.setNeteaseScrobbleEligible(_currentNeteaseScrobbleEligible);
+    _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
     state = state.copyWith(position: Duration.zero, isPlaying: true);
     _fadeOutTrackGeneration = null;
     _backend.seek(Duration.zero);

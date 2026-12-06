@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
@@ -14,6 +12,7 @@ import '../mobile_navigation.dart';
 import '../library/online/online_artist_page.dart';
 import '../library/online/online_widgets.dart';
 import '../routes.dart';
+import 'local_listen_footprint_provider.dart';
 
 enum _ListenPeriod { week, month, year }
 
@@ -30,52 +29,14 @@ class _OnlineListenFootprintPageState
   _ListenPeriod _period = _ListenPeriod.week;
   late DateTime _anchor;
   int? _selectedYear;
-  Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
-    _anchor = _initialWeekAnchor();
-    _pollTimer = Timer.periodic(const Duration(minutes: 5), (_) {
-      if (!mounted || _period == _ListenPeriod.year || !_isLatest) return;
-      ref.invalidate(onlineListenRealtimeProvider(_type));
-    });
+    _anchor = DateTime.now();
   }
 
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    super.dispose();
-  }
-
-  DateTime _initialWeekAnchor() {
-    final now = DateTime.now();
-    // Sunday is report day: keep the just-finished week visible.
-    if (now.weekday == DateTime.sunday) {
-      return now.subtract(const Duration(days: 1));
-    }
-    return now;
-  }
-
-  DateTime _initialMonthAnchor() {
-    final now = DateTime.now();
-    // On the 1st, the just-finished month is the latest complete month.
-    if (now.day == 1) return now.subtract(const Duration(days: 1));
-    return now;
-  }
-
-  DateTime get _latestAnchor {
-    final now = DateTime.now();
-    if (_period == _ListenPeriod.week) {
-      return now.weekday == DateTime.sunday
-          ? now.subtract(const Duration(days: 1))
-          : now;
-    }
-    if (_period == _ListenPeriod.month) {
-      return now.day == 1 ? now.subtract(const Duration(days: 1)) : now;
-    }
-    return now;
-  }
+  DateTime get _latestAnchor => DateTime.now();
 
   DateTime _weekStart(DateTime value) {
     final day = DateTime(value.year, value.month, value.day);
@@ -116,50 +77,17 @@ class _OnlineListenFootprintPageState
     return true;
   }
 
-  bool get _isCollecting {
-    if (!_isLatest) return false;
-    final now = DateTime.now();
+  DateTime get _queryEnd {
     if (_period == _ListenPeriod.week) {
-      // The completed week is published at Sunday 15:00.
-      final completeAt = _end.add(const Duration(hours: 15));
-      return now.isBefore(completeAt);
+      return _start.add(const Duration(days: 7));
     }
     if (_period == _ListenPeriod.month) {
-      final nextMonth = DateTime(_anchor.year, _anchor.month + 1, 1);
-      return now.isBefore(nextMonth);
+      return DateTime(_anchor.year, _anchor.month + 1, 1);
     }
-    return false;
+    return DateTime(_anchor.year + 1, 1, 1);
   }
 
-  AsyncValue<OnlineListenSnapshot> _snapshot(WidgetRef ref) {
-    if (_period == _ListenPeriod.week || _period == _ListenPeriod.month) {
-      final type = _period == _ListenPeriod.week ? 'week' : 'month';
-      return _isLatest
-          ? ref.watch(onlineListenRealtimeProvider(type))
-          : ref.watch(
-              onlineListenReportProvider((
-                type: type,
-                endTime: _end.millisecondsSinceEpoch,
-              )),
-            );
-    }
-    return const AsyncValue<OnlineListenSnapshot>.data(
-      OnlineListenSnapshot(
-        type: 'year',
-        startTime: 0,
-        endTime: 0,
-        playDuration: 0,
-        listenDays: 0,
-        daily: <OnlineListenDaily>[],
-        songCount: 0,
-        redCount: 0,
-        coverUrls: <String>[],
-        friends: <OnlineListenFriend>[],
-      ),
-    );
-  }
-
-  String get _type => _period == _ListenPeriod.week ? 'week' : 'month';
+  LocalListenRange get _range => (start: _start, end: _queryEnd);
 
   void _move(int direction) {
     setState(() {
@@ -178,9 +106,6 @@ class _OnlineListenFootprintPageState
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
-    final rangeSnapshot = _period == _ListenPeriod.year
-        ? null
-        : _snapshot(ref).value;
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppPageBar.settings(title: '听歌足迹'),
@@ -199,11 +124,7 @@ class _OnlineListenFootprintPageState
                 final next = _ListenPeriod.values[index];
                 setState(() {
                   _period = next;
-                  _anchor = switch (next) {
-                    _ListenPeriod.week => _initialWeekAnchor(),
-                    _ListenPeriod.month => _initialMonthAnchor(),
-                    _ListenPeriod.year => DateTime.now(),
-                  };
+                  _anchor = DateTime.now();
                 });
               },
               actions: const <M3EButtonGroupAction>[
@@ -234,7 +155,7 @@ class _OnlineListenFootprintPageState
                     Expanded(
                       child: Center(
                         child: Text(
-                          _rangeLabel(rangeSnapshot),
+                          _rangeLabel(),
                           style: theme.typeScale.titleSmall.copyWith(
                             color: scheme.onSurface,
                             fontWeight: FontWeight.w600,
@@ -268,8 +189,8 @@ class _OnlineListenFootprintPageState
     M3EColorScheme scheme,
     double bottomInset,
   ) {
-    final isLatest = _isLatest;
-    final async = _snapshot(ref);
+    final range = _range;
+    final async = ref.watch(localListenFootprintProvider(range));
     return async.when(
       loading: () => const Center(
         child: m3e_core.M3EContainedLoadingIndicator(
@@ -288,49 +209,23 @@ class _OnlineListenFootprintPageState
         icon: M3EIcons.error,
         action: M3EButton(
           style: M3EButtonStyle.tonal,
-          onPressed: () {
-            if (isLatest) {
-              ref.invalidate(onlineListenRealtimeProvider(_type));
-            } else {
-              ref.invalidate(
-                onlineListenReportProvider((
-                  type: _type,
-                  endTime: _end.millisecondsSinceEpoch,
-                )),
-              );
-            }
-          },
+          onPressed: () => ref.invalidate(localListenFootprintProvider(range)),
           child: const Text('重试'),
         ),
       ),
-      data: (OnlineListenSnapshot data) {
-        final collecting = _isCollecting;
-        if (data.isEmpty && !collecting) {
+      data: (LocalListenFootprint footprint) {
+        final data = footprint.snapshot;
+        if (footprint.isEmpty) {
           return AppEmptyState(
-            title: '这段时间还没有网易云听歌记录',
-            message: '换个周期看看，或稍后再来',
+            title: '这段时间还没有本机听歌记录',
+            message: '播放网易云歌曲后会出现在这里',
             icon: M3EIcons.bar_chart,
           );
         }
         return m3e_core.M3EPullToRefreshIndicator(
           onRefresh: () async {
-            if (isLatest) {
-              ref.invalidate(onlineListenRealtimeProvider(_type));
-              await ref.read(onlineListenRealtimeProvider(_type).future);
-            } else {
-              ref.invalidate(
-                onlineListenReportProvider((
-                  type: _type,
-                  endTime: _end.millisecondsSinceEpoch,
-                )),
-              );
-              await ref.read(
-                onlineListenReportProvider((
-                  type: _type,
-                  endTime: _end.millisecondsSinceEpoch,
-                )).future,
-              );
-            }
+            ref.invalidate(localListenFootprintProvider(range));
+            await ref.read(localListenFootprintProvider(range).future);
           },
           style: m3e_core.M3EPullToRefreshStyle(
             containerColor: scheme.surfaceContainerHigh,
@@ -349,18 +244,13 @@ class _OnlineListenFootprintPageState
                 redCount: data.redCount,
                 scheme: scheme,
                 theme: theme,
-                collecting: collecting,
-                statusText: collecting
-                    ? (_period == _ListenPeriod.week
-                          ? '数据收集中，周报每周日 15:00 更新'
-                          : '数据收集中，月报每月 1 日更新')
-                    : '完整汇总',
+                collecting: false,
+                statusText: '本机统计 · 含洛雪后备',
               ),
-              if (_period == _ListenPeriod.week &&
-                  data.daily.isNotEmpty) ...<Widget>[
+              if (_period == _ListenPeriod.week) ...<Widget>[
                 const SizedBox(height: AppSpacing.md),
                 _ListenChartCard(
-                  data: data.daily,
+                  data: _weekDaily(data.daily),
                   scheme: scheme,
                   theme: theme,
                 ),
@@ -374,11 +264,43 @@ class _OnlineListenFootprintPageState
                   theme: theme,
                 ),
               ],
+              if (footprint.topTracks.isNotEmpty) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                _LocalListenTracksCard(
+                  title: _period == _ListenPeriod.week ? '本周常听' : '本月常听',
+                  tracks: footprint.topTracks,
+                  scheme: scheme,
+                  theme: theme,
+                ),
+              ],
             ],
           ),
         );
       },
     );
+  }
+
+  List<OnlineListenDaily> _weekDaily(List<OnlineListenDaily> daily) {
+    final durations = <String, int>{
+      for (final item in daily) item.period: item.duration,
+    };
+    return <OnlineListenDaily>[
+      for (var index = 0; index < 7; index++)
+        OnlineListenDaily(
+          period: _formatDateKey(_start.add(Duration(days: index))),
+          duration:
+              durations[_formatDateKey(_start.add(Duration(days: index)))] ?? 0,
+          podcastDuration: 0,
+          audiobookDuration: 0,
+          reachLimit: false,
+        ),
+    ];
+  }
+
+  String _formatDateKey(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
   }
 
   Widget _buildYear(
@@ -486,24 +408,9 @@ class _OnlineListenFootprintPageState
     );
   }
 
-  String _rangeLabel(OnlineListenSnapshot? snapshot) {
+  String _rangeLabel() {
     if (_period == _ListenPeriod.month) {
-      final date = snapshot != null && snapshot.startTime > 0
-          ? DateTime.fromMillisecondsSinceEpoch(snapshot.startTime)
-          : _anchor;
-      return '${date.year}年${date.month}月';
-    }
-    if (snapshot != null && snapshot.daily.isNotEmpty) {
-      final first = DateTime.tryParse(snapshot.daily.first.period);
-      final last = DateTime.tryParse(snapshot.daily.last.period);
-      if (first != null && last != null) {
-        return _formatRange(first, last);
-      }
-    }
-    if (snapshot != null && snapshot.startTime > 0 && snapshot.endTime > 0) {
-      final first = DateTime.fromMillisecondsSinceEpoch(snapshot.startTime);
-      final last = DateTime.fromMillisecondsSinceEpoch(snapshot.endTime);
-      return _formatRange(first, last);
+      return '${_anchor.year}年${_anchor.month}月';
     }
     return _formatRange(_start, _end);
   }
@@ -1534,6 +1441,101 @@ String? _annualKeyword(Map<String, dynamic> data) {
   return _annualText(
     first?['keyword'] ?? keyWord?['keyword'] ?? data['keyword'],
   );
+}
+
+class _LocalListenTracksCard extends StatelessWidget {
+  const _LocalListenTracksCard({
+    required this.title,
+    required this.tracks,
+    required this.scheme,
+    required this.theme,
+  });
+
+  final String title;
+  final List<LocalListenTrack> tracks;
+  final M3EColorScheme scheme;
+  final M3EThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            title,
+            style: theme.typeScale.titleLarge.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          for (var index = 0; index < tracks.length; index++) ...<Widget>[
+            if (index > 0) const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      M3EIcons.music_note,
+                      size: 19,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          tracks[index].title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typeScale.bodyMedium.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (tracks[index].artist.isNotEmpty)
+                          Text(
+                            tracks[index].artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typeScale.bodySmall.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    '${tracks[index].playCount} 次',
+                    style: theme.typeScale.labelMedium.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _ListenHero extends StatelessWidget {
