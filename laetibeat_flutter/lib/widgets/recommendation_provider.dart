@@ -7,6 +7,8 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/src/rust/api/stats.dart' as rust_stats;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 
+import '../app/app_mode.dart';
+
 import 'player/playback_stats.dart';
 import 'remote_browser_provider.dart';
 import 'settings/music_library_provider.dart';
@@ -64,13 +66,19 @@ final albumRecommendationsProvider =
       ref,
       mode,
     ) async {
-      final library = ref.watch(musicLibraryProvider).value;
+      final appMode = ref.watch(appModeProvider);
+      final includeLocal = appMode != AppMode.subsonic;
+      final includeRemote = appMode == AppMode.subsonic;
+      final library = includeLocal
+          ? ref.watch(musicLibraryProvider).value
+          : null;
       final stats =
           ref.watch(allTrackStatsProvider).value ??
           const <String, rust_stats.UiTrackStat>{};
-      final servers =
-          ref.watch(subsonicServersProvider).value ??
-          const <SubsonicServerConfig>[];
+      final servers = includeRemote
+          ? ref.watch(subsonicServersProvider).value ??
+                const <SubsonicServerConfig>[]
+          : const <SubsonicServerConfig>[];
       final config = servers.isEmpty ? null : servers.first;
 
       final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -78,7 +86,7 @@ final albumRecommendationsProvider =
       final scored = <_AlbumScore>[];
 
       // 本地专辑
-      if (library != null) {
+      if (includeLocal && library != null) {
         final byId = {for (final track in library.tracks) track.id: track};
         final localSourceId = library.directory ?? '';
         for (final album in library.albums) {
@@ -122,7 +130,7 @@ final albumRecommendationsProvider =
       }
 
       // 远端专辑:读已同步的 SQLite 快照
-      if (config != null) {
+      if (includeRemote && config != null) {
         try {
           final remoteAlbums = await ref.watch(
             remoteAllAlbumsProvider(config.id).future,

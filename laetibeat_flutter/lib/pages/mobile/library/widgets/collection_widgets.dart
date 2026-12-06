@@ -3,28 +3,32 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../design/design.dart';
-import 'online_widgets.dart';
+import '../online/online_widgets.dart';
 
 /// A single playlist/album entry used by the shared collection browser.
-class OnlineCollectionEntry {
-  const OnlineCollectionEntry({
+class CollectionEntry {
+  const CollectionEntry({
     required this.title,
     required this.subtitle,
-    required this.coverUrl,
+    this.coverUrl,
+    this.cover,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
   final String? coverUrl;
+
+  /// 本地封面组件；为空时按 [coverUrl] 加载网络封面。
+  final Widget? cover;
   final VoidCallback onTap;
 }
 
 /// Shared M3 Expressive grid for created/collected playlists and albums.
-class OnlineCollectionGrid extends StatelessWidget {
-  const OnlineCollectionGrid({super.key, required this.entries});
+class CollectionGrid extends StatelessWidget {
+  const CollectionGrid({super.key, required this.entries});
 
-  final List<OnlineCollectionEntry> entries;
+  final List<CollectionEntry> entries;
 
   @override
   Widget build(BuildContext context) {
@@ -40,16 +44,16 @@ class OnlineCollectionGrid extends StatelessWidget {
       ),
       itemCount: entries.length,
       itemBuilder: (BuildContext context, int index) {
-        return _OnlineCollectionCard(entry: entries[index]);
+        return _CollectionCard(entry: entries[index]);
       },
     );
   }
 }
 
-class _OnlineCollectionCard extends StatelessWidget {
-  const _OnlineCollectionCard({required this.entry});
+class _CollectionCard extends StatelessWidget {
+  const _CollectionCard({required this.entry});
 
-  final OnlineCollectionEntry entry;
+  final CollectionEntry entry;
 
   @override
   Widget build(BuildContext context) {
@@ -73,11 +77,12 @@ class _OnlineCollectionCard extends StatelessWidget {
             aspectRatio: 1,
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
-                return OnlineCover(
-                  url: entry.coverUrl,
-                  size: constraints.maxWidth,
-                  borderRadius: BorderRadius.zero,
-                );
+                return entry.cover ??
+                    OnlineCover(
+                      url: entry.coverUrl,
+                      size: constraints.maxWidth,
+                      borderRadius: BorderRadius.zero,
+                    );
               },
             ),
           ),
@@ -122,10 +127,10 @@ class _OnlineCollectionCard extends StatelessWidget {
 }
 
 /// Shared segmented-list presentation for the same collection entries.
-class OnlineCollectionList extends StatelessWidget {
-  const OnlineCollectionList({super.key, required this.entries});
+class CollectionList extends StatelessWidget {
+  const CollectionList({super.key, required this.entries});
 
-  final List<OnlineCollectionEntry> entries;
+  final List<CollectionEntry> entries;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +165,10 @@ class OnlineCollectionList extends StatelessWidget {
         return m3e_core.M3EListItem(
           minHeight: 64,
           contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-          leading: OnlineCover(url: entry.coverUrl, size: 52),
+          leading: SizedBox.square(
+            dimension: 52,
+            child: entry.cover ?? OnlineCover(url: entry.coverUrl, size: 52),
+          ),
           headline: Text(
             entry.title,
             maxLines: 1,
@@ -187,8 +195,8 @@ class OnlineCollectionList extends StatelessWidget {
 }
 
 /// Skeleton grid shown before the first collection page is loaded.
-class OnlineCollectionSkeleton extends StatelessWidget {
-  const OnlineCollectionSkeleton({super.key});
+class CollectionSkeleton extends StatelessWidget {
+  const CollectionSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -262,8 +270,8 @@ class _SkeletonBar extends StatelessWidget {
 }
 
 /// Shared empty state for a collection page.
-class OnlineCollectionEmpty extends StatelessWidget {
-  const OnlineCollectionEmpty({
+class CollectionEmpty extends StatelessWidget {
+  const CollectionEmpty({
     super.key,
     required this.title,
     required this.message,
@@ -281,8 +289,8 @@ class OnlineCollectionEmpty extends StatelessWidget {
 }
 
 /// Shared error state for a collection page.
-class OnlineCollectionError extends StatelessWidget {
-  const OnlineCollectionError({
+class CollectionError extends StatelessWidget {
+  const CollectionError({
     super.key,
     required this.error,
     required this.onRetry,

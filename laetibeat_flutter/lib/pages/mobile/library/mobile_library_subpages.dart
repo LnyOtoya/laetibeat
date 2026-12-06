@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design/design.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../mobile_navigation.dart';
+import 'library_refresh.dart';
 import 'library_source_filter.dart';
 import 'views/albums_library_view.dart';
 import 'views/artists_library_view.dart';
@@ -29,6 +31,7 @@ class _MobileLibrarySubpage extends ConsumerStatefulWidget {
     required this.childBuilder,
     this.showLayout = false,
     this.onSort,
+    this.onRefresh,
   });
 
   final String title;
@@ -39,6 +42,7 @@ class _MobileLibrarySubpage extends ConsumerStatefulWidget {
 
   /// 为空时排序按钮显示但禁用。
   final _SubpageSortHandler? onSort;
+  final Future<void> Function()? onRefresh;
 
   @override
   ConsumerState<_MobileLibrarySubpage> createState() =>
@@ -65,12 +69,28 @@ class _MobileLibrarySubpageState extends ConsumerState<_MobileLibrarySubpage> {
             ? () => setState(() => _isGrid = !_isGrid)
             : null,
       ),
-      body: widget.childBuilder(_isGrid),
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    final content = widget.childBuilder(_isGrid);
+    if (widget.onRefresh == null) return content;
+    return m3e_core.M3EPullToRefreshIndicator(
+      onRefresh: widget.onRefresh!,
+      onError: (Object error, StackTrace stack) {
+        M3ESnackbar.show(context, message: '刷新失败：$error');
+      },
+      style: m3e_core.M3EPullToRefreshStyle(
+        containerColor: M3ETheme.of(context).colorScheme.surfaceContainerHigh,
+        indicatorColor: M3ETheme.of(context).colorScheme.primary,
+      ),
+      child: content,
     );
   }
 }
 
-class MobileLibrarySongsPage extends StatelessWidget {
+class MobileLibrarySongsPage extends ConsumerWidget {
   const MobileLibrarySongsPage({super.key, this.sourceFilter, this.title});
 
   /// 当入口需要固定来源时注入；为空则使用全局来源设置。
@@ -78,7 +98,7 @@ class MobileLibrarySongsPage extends StatelessWidget {
   final String? title;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final Widget content = sourceFilter == null
         ? const SongsLibraryView()
         : ProviderScope(
@@ -91,6 +111,7 @@ class MobileLibrarySongsPage extends StatelessWidget {
     return _MobileLibrarySubpage(
       title: title ?? AppLocalizations.of(context).libraryAllSongs,
       onSort: showSongSortSheet,
+      onRefresh: () => refreshLibrarySources(ref),
       childBuilder: (_) => content,
     );
   }
@@ -105,51 +126,54 @@ Widget _withSourceFilter(LibrarySourceFilter? filter, Widget child) {
   );
 }
 
-class MobileLibraryAlbumsPage extends StatelessWidget {
+class MobileLibraryAlbumsPage extends ConsumerWidget {
   const MobileLibraryAlbumsPage({super.key, this.sourceFilter});
 
   /// 为空时跟随全局歌曲来源设置。
   final LibrarySourceFilter? sourceFilter;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return _MobileLibrarySubpage(
       title: AppLocalizations.of(context).libraryAlbums,
       showLayout: true,
+      onRefresh: () => refreshLibrarySources(ref),
       childBuilder: (bool isGrid) =>
           _withSourceFilter(sourceFilter, AlbumsLibraryView(isGrid: isGrid)),
     );
   }
 }
 
-class MobileLibraryArtistsPage extends StatelessWidget {
+class MobileLibraryArtistsPage extends ConsumerWidget {
   const MobileLibraryArtistsPage({super.key, this.sourceFilter});
 
   /// 为空时跟随全局歌曲来源设置。
   final LibrarySourceFilter? sourceFilter;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return _MobileLibrarySubpage(
       title: AppLocalizations.of(context).libraryArtists,
       showLayout: true,
+      onRefresh: () => refreshLibrarySources(ref),
       childBuilder: (bool isGrid) =>
           _withSourceFilter(sourceFilter, ArtistsLibraryView(isGrid: isGrid)),
     );
   }
 }
 
-class MobileLibraryPlaylistsPage extends StatelessWidget {
+class MobileLibraryPlaylistsPage extends ConsumerWidget {
   const MobileLibraryPlaylistsPage({super.key, this.sourceFilter});
 
   /// 为空时跟随全局歌曲来源设置。
   final LibrarySourceFilter? sourceFilter;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return _MobileLibrarySubpage(
       title: AppLocalizations.of(context).libraryPlaylists,
       showLayout: true,
+      onRefresh: () => refreshLibrarySources(ref),
       childBuilder: (bool isGrid) =>
           _withSourceFilter(sourceFilter, PlaylistsLibraryView(isGrid: isGrid)),
     );

@@ -15,7 +15,7 @@ import '../../routes.dart';
 import '../albums/album_detail_page.dart';
 import '../albums/local_album_detail_page.dart';
 import '../library_source_filter.dart';
-import '../widgets/library_source_badge.dart';
+import '../widgets/collection_widgets.dart';
 
 /// 专辑分类内容。统一本地 + OpenSubsonic，按来源筛选。
 ///
@@ -176,57 +176,7 @@ class _AlbumsLibraryViewState extends ConsumerState<AlbumsLibraryView> {
     List<_AlbumEntry> entries,
     double bottomInset,
   ) {
-    return GridView.builder(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.68,
-      ),
-      itemCount: entries.length,
-      itemBuilder: (BuildContext context, int index) {
-        final entry = entries[index];
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _openEntry(entry),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: Stack(
-                  children: [
-                    Positioned.fill(child: _AlbumCoverForEntry(entry: entry)),
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: _EntryBadge(entry: entry),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                entry.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typeScale.titleSmall,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                entry.artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typeScale.bodySmall.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    return _buildCollection(entries, bottomInset, isGrid: true);
   }
 
   Widget _buildList(
@@ -235,36 +185,36 @@ class _AlbumsLibraryViewState extends ConsumerState<AlbumsLibraryView> {
     List<_AlbumEntry> entries,
     double bottomInset,
   ) {
-    return M3EList.scrollable(
-      color: theme.colorScheme.surface,
-      variant: M3ECardVariant.filled,
-      itemCount: entries.length,
-      onTap: (int index) => _openEntry(entries[index]),
-      listPadding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
-      itemBuilder: (BuildContext context, int index) {
-        final entry = entries[index];
-        return M3EListItem(
-          leading: SizedBox.square(
-            dimension: 40,
-            child: _AlbumCoverForEntry(entry: entry),
-          ),
-          headline: entry.title,
-          supportingText: entry.artist,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _EntryBadge(entry: entry),
-              const SizedBox(width: 8),
-              Text(
-                _formatSongCount(l10n, entry.trackCount),
-                style: theme.typeScale.labelMedium.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    return _buildCollection(entries, bottomInset, isGrid: false);
+  }
+
+  Widget _buildCollection(
+    List<_AlbumEntry> entries,
+    double bottomInset, {
+    required bool isGrid,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final items = <CollectionEntry>[
+      for (final entry in entries)
+        CollectionEntry(
+          title: entry.title,
+          subtitle: <String>[
+            entry.artist,
+            _formatSongCount(l10n, entry.trackCount),
+            entry.isRemote ? 'Subsonic' : l10n.librarySourceLocal,
+          ].where((value) => value.isNotEmpty).join(' · '),
+          cover: _AlbumCoverForEntry(entry: entry),
+          onTap: () => _openEntry(entry),
+        ),
+    ];
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+      children: <Widget>[
+        if (isGrid)
+          CollectionGrid(entries: items)
+        else
+          CollectionList(entries: items),
+      ],
     );
   }
 
@@ -292,21 +242,6 @@ class _AlbumEntry {
   String get artist => local?.artist ?? remote?.artist ?? '';
   int? get trackCount =>
       local?.trackCount.toInt() ?? remote?.songCount?.toInt();
-}
-
-class _EntryBadge extends StatelessWidget {
-  const _EntryBadge({required this.entry});
-
-  final _AlbumEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return LibrarySourceBadge(
-      label: entry.isRemote ? 'Subsonic' : l10n.librarySourceLocal,
-      remote: entry.isRemote,
-    );
-  }
 }
 
 class _AlbumCoverForEntry extends StatelessWidget {

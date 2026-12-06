@@ -18,7 +18,7 @@ import '../playlists/playlist_dialogs.dart';
 import 'package:laetibeat/widgets/player/lx_search_provider.dart';
 import '../playlists/remote_playlist_detail_page.dart';
 import '../library_source_filter.dart';
-import '../widgets/library_source_badge.dart';
+import '../widgets/collection_widgets.dart';
 
 /// 歌单分类内容。统一本地歌单 + OpenSubsonic 歌单。
 ///
@@ -279,59 +279,7 @@ class _PlaylistsLibraryViewState extends ConsumerState<PlaylistsLibraryView> {
     List<_PlaylistEntry> entries,
     double bottomInset,
   ) {
-    return GridView.builder(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.68,
-      ),
-      itemCount: entries.length,
-      itemBuilder: (BuildContext context, int index) {
-        final entry = entries[index];
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _openEntry(entry),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: _PlaylistCoverForEntry(entry: entry),
-                    ),
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: _EntryBadge(entry: entry),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                entry.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typeScale.titleSmall,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _formatSongCount(l10n, entry.itemCount),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typeScale.bodySmall.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    return _buildCollection(entries, l10n, bottomInset, isGrid: true);
   }
 
   Widget _buildList(
@@ -340,36 +288,46 @@ class _PlaylistsLibraryViewState extends ConsumerState<PlaylistsLibraryView> {
     List<_PlaylistEntry> entries,
     double bottomInset,
   ) {
-    return M3EList.scrollable(
-      color: theme.colorScheme.surface,
-      variant: M3ECardVariant.filled,
-      itemCount: entries.length,
-      onTap: (int index) => _openEntry(entries[index]),
-      listPadding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
-      itemBuilder: (BuildContext context, int index) {
-        final entry = entries[index];
-        return M3EListItem(
-          leading: SizedBox.square(
-            dimension: 40,
-            child: _PlaylistCoverForEntry(entry: entry),
-          ),
-          headline: entry.name,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _EntryBadge(entry: entry),
-              const SizedBox(width: 8),
-              Text(
-                _formatSongCount(l10n, entry.itemCount),
-                style: theme.typeScale.labelMedium.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    return _buildCollection(entries, l10n, bottomInset, isGrid: false);
+  }
+
+  Widget _buildCollection(
+    List<_PlaylistEntry> entries,
+    AppLocalizations l10n,
+    double bottomInset, {
+    required bool isGrid,
+  }) {
+    final items = <CollectionEntry>[
+      for (final entry in entries)
+        CollectionEntry(
+          title: entry.name,
+          subtitle: <String>[
+            _formatSongCount(l10n, entry.itemCount),
+            _sourceLabelForEntry(l10n, entry),
+          ].where((value) => value.isNotEmpty).join(' · '),
+          cover: _PlaylistCoverForEntry(entry: entry),
+          onTap: () => _openEntry(entry),
+        ),
+    ];
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+      children: <Widget>[
+        if (isGrid)
+          CollectionGrid(entries: items)
+        else
+          CollectionList(entries: items),
+      ],
     );
+  }
+
+  String _sourceLabelForEntry(AppLocalizations l10n, _PlaylistEntry entry) {
+    final local = entry.local;
+    if (local?.source != null ||
+        (local?.source == null && local?.coverSource == 'lx')) {
+      final platform = local!.source ?? local.coverSourceId ?? 'kw';
+      return 'LX · ${lxPlatformLabel(l10n, platform)}';
+    }
+    return entry.isRemote ? 'Subsonic' : l10n.librarySourceLocal;
   }
 
   String _formatSongCount(AppLocalizations l10n, int? count) {
@@ -388,30 +346,6 @@ class _PlaylistEntry {
   bool get isRemote => remote != null;
   String get name => local?.name ?? remote?.name ?? '';
   int? get itemCount => local?.itemCount.toInt() ?? remote?.songCount?.toInt();
-}
-
-class _EntryBadge extends StatelessWidget {
-  const _EntryBadge({required this.entry});
-
-  final _PlaylistEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final local = entry.local;
-    if (local?.source != null ||
-        (local?.source == null && local?.coverSource == 'lx')) {
-      final platform = local!.source ?? local.coverSourceId ?? 'kw';
-      return LibrarySourceBadge(
-        label: 'LX · ${lxPlatformLabel(l10n, platform)}',
-        remote: true,
-      );
-    }
-    return LibrarySourceBadge(
-      label: entry.isRemote ? 'Subsonic' : l10n.librarySourceLocal,
-      remote: entry.isRemote,
-    );
-  }
 }
 
 class _PlaylistCoverForEntry extends StatelessWidget {

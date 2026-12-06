@@ -183,7 +183,8 @@ class _MobileSourceSettingsPageState
               selectionMode: m3e_core.M3ESelectionMode.single,
               selectedIndices: <int>{AppMode.values.indexOf(mode)},
               showSelectionCheckmark: true,
-              isEnabled: (_) => !_busy,
+              isEnabled: (int index) =>
+                  !_busy && AppMode.values[index] != AppMode.qq,
               onSelectionChanged: (indices) {
                 if (indices.isNotEmpty) {
                   unawaited(_switchMode(AppMode.values[indices.first]));
@@ -196,7 +197,7 @@ class _MobileSourceSettingsPageState
                     supportingText: switch (option) {
                       AppMode.local => '播放设备上的本地音乐',
                       AppMode.subsonic => '连接 Subsonic 或 Navidrome 服务',
-                      AppMode.qq => '使用 QQ 音乐账号与在线曲库',
+                      AppMode.qq => '敬请期待',
                       AppMode.netease => '使用网易云音乐账号与在线曲库',
                     },
                     leading: Icon(switch (option) {
@@ -205,7 +206,7 @@ class _MobileSourceSettingsPageState
                       AppMode.qq => M3EIcons.audiotrack,
                       AppMode.netease => M3EIcons.album,
                     }),
-                    enabled: !_busy,
+                    enabled: !_busy && option != AppMode.qq,
                   ),
               ],
             ),

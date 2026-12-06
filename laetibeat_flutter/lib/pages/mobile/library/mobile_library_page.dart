@@ -10,12 +10,14 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../widgets/settings/online_provider.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
+import 'library_refresh.dart';
 import 'library_source_filter.dart';
 import 'mobile_library_subpages.dart';
 import 'online/online_detail_pages.dart';
 import 'online/online_fans_page.dart';
 import 'online/online_follows_page.dart';
 import 'online/online_level_page.dart';
+import 'subsonic_songs_page.dart';
 import 'online/online_widgets.dart';
 import '../stats/online_listen_footprint_page.dart';
 
@@ -51,15 +53,6 @@ class MobileLibraryPage extends ConsumerWidget {
     final appMode = ref.watch(appModeProvider);
     final localSegments = <_LibrarySegment>[
       _LibrarySegment(
-        icon: M3EIcons.cloud,
-        title: '私服歌曲',
-        routeName: MobileRoutes.librarySongs,
-        page: const MobileLibrarySongsPage(
-          sourceFilter: LibrarySourceFilter.navidrome,
-          title: '私服歌曲',
-        ),
-      ),
-      _LibrarySegment(
         icon: M3EIcons.library_music,
         title: '歌曲',
         routeName: MobileRoutes.librarySongs,
@@ -67,6 +60,39 @@ class MobileLibraryPage extends ConsumerWidget {
           sourceFilter: LibrarySourceFilter.local,
           title: '歌曲',
         ),
+      ),
+      _LibrarySegment(
+        icon: M3EIcons.person,
+        title: '艺人',
+        routeName: MobileRoutes.libraryArtists,
+        page: const MobileLibraryArtistsPage(
+          sourceFilter: LibrarySourceFilter.local,
+        ),
+      ),
+      _LibrarySegment(
+        icon: M3EIcons.queue_music,
+        title: '歌单',
+        routeName: MobileRoutes.libraryPlaylists,
+        page: const MobileLibraryPlaylistsPage(
+          sourceFilter: LibrarySourceFilter.local,
+        ),
+      ),
+      _LibrarySegment(
+        icon: M3EIcons.album,
+        title: '专辑',
+        routeName: MobileRoutes.libraryAlbums,
+        page: const MobileLibraryAlbumsPage(
+          sourceFilter: LibrarySourceFilter.local,
+        ),
+      ),
+    ];
+
+    final subsonicSegments = <_LibrarySegment>[
+      _LibrarySegment(
+        icon: M3EIcons.favorite,
+        title: '私服歌曲',
+        routeName: MobileRoutes.librarySongs,
+        page: const SubsonicSongsPage(),
       ),
       _LibrarySegment(
         icon: M3EIcons.person,
@@ -141,11 +167,17 @@ class MobileLibraryPage extends ConsumerWidget {
       page: OnlineAlbumCollectionPage(),
     );
 
-    final segments = localSegments;
-    final sectionTitle = appMode == AppMode.netease ? '我的音乐' : '本地音乐';
-    final sectionKey = appMode == AppMode.netease
-        ? const ValueKey<String>('library_group_my_music')
-        : const ValueKey<String>('library_group_local');
+    final segments = switch (appMode) {
+      AppMode.subsonic => subsonicSegments,
+      AppMode.netease => const <_LibrarySegment>[],
+      AppMode.local || AppMode.qq => localSegments,
+    };
+    final sectionTitle = switch (appMode) {
+      AppMode.subsonic => '私服音乐',
+      AppMode.local || AppMode.qq => '本地音乐',
+      AppMode.netease => '我的音乐',
+    };
+    final sectionKey = ValueKey<String>('library_group_${appMode.id}');
 
     void openSegment(_LibrarySegment segment) {
       final page = segment.page;
@@ -211,11 +243,7 @@ class MobileLibraryPage extends ConsumerWidget {
             const <_LibrarySegment>[onlineAlbums],
             titleRole: AppTextRole.titleLarge,
           ),
-        ] else ...<Widget>[
-          buildSection(sectionTitle, sectionKey, segments),
-          const SizedBox(height: AppSpacing.lg),
-          const _LibrarySettingsEntry(),
-        ],
+        ] else ...<Widget>[buildSection(sectionTitle, sectionKey, segments)],
       ],
     );
 
@@ -241,7 +269,19 @@ class MobileLibraryPage extends ConsumerWidget {
               ),
               child: libraryList,
             )
-          : libraryList,
+          : m3e_core.M3EPullToRefreshIndicator(
+              onRefresh: () => refreshLibrarySources(ref),
+              onError: (Object error, StackTrace stack) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('刷新失败：$error')));
+              },
+              style: m3e_core.M3EPullToRefreshStyle(
+                containerColor: scheme.surfaceContainerHigh,
+                indicatorColor: scheme.primary,
+              ),
+              child: libraryList,
+            ),
     );
   }
 }
@@ -370,49 +410,6 @@ class _OnlineQuickEntry extends StatelessWidget {
   }
 }
 
-class _LibrarySettingsEntry extends StatelessWidget {
-  const _LibrarySettingsEntry();
-
-  @override
-  Widget build(BuildContext context) {
-    return m3e_core.M3ESegmentedList.builder(
-      itemCount: 1,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      listPadding: EdgeInsets.zero,
-      onTap: (_) => Navigator.of(context).pushNamed(MobileRoutes.settings),
-      decoration: const m3e_core.M3ESegmentedListDecoration(
-        outerRadius: 24.0,
-        innerRadius: 12.0,
-        pressedRadius: 8.0,
-        pressedScale: 0.98,
-        hoveredRadius: 16.0,
-        gap: 2.0,
-        padding: EdgeInsets.all(4.0),
-        margin: EdgeInsets.symmetric(
-          horizontal: AppSpacing.none,
-          vertical: 5.0,
-        ),
-      ),
-      itemBuilder: (BuildContext context, int index) {
-        return m3e_core.M3EListItem(
-          minHeight: 48,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          leading: const Icon(M3EIcons.settings, size: 20),
-          headline: const Text(
-            '设置',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          trailing: const Icon(M3EIcons.chevron_right, size: 20),
-        );
-      },
-    );
-  }
-}
-
 class _OnlineUserProfileCard extends ConsumerWidget {
   const _OnlineUserProfileCard();
 
@@ -423,7 +420,11 @@ class _OnlineUserProfileCard extends ConsumerWidget {
       loading: () => const _ProfileSurface(
         child: SizedBox(
           height: 160,
-          child: Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
+          child: Center(
+            child: M3ELoadingIndicator(
+              variant: M3ELoadingIndicatorVariant.contained,
+            ),
+          ),
         ),
       ),
       error: (Object error, StackTrace? stack) => _ProfileSurface(

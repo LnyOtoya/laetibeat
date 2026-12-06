@@ -6,8 +6,17 @@
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
 ## 2026-12-04 移动端导航与 MiniPlayer Phase 1（feature/m3e-shell-miniplayer）
+- [x] 共享专辑详情骨架并迁移本地/OpenSubsonic 专辑页
+- [x] 共享歌单详情骨架并迁移本地/OpenSubsonic 歌单页
+- [x] 共享艺人详情骨架并迁移本地/OpenSubsonic 艺人页
+- [x] 专辑/艺人/歌单/歌曲列表页统一视觉
+- [x] 通用 Collection Grid/List 组件
+- [x] 详情页统一使用 LibraryDetailScaffold
+- [x] 详情页头部与曲目行对齐网易云样式
 - [x] 缓存管理与关于页 M3E expressive 重构
 - [x] 关于页作者与贡献者信息
+- [x] QQ 音源禁用与本地/Navidrome 媒体库入口拆分
+- [x] 本地首页与 Subsonic 首页数据隔离
 - [x] 设置首页 M3E expressive 重构（分组、形状图标）
 - [x] Subsonic 配置移至 Subsonic 音源下
 - [x] 启动时检查 GitHub Release 并提示更新；关于页可手动检查

@@ -23,7 +23,7 @@ import '../../mobile_navigation.dart';
 import '../playlists/playlist_dialogs.dart';
 import '../../routes.dart';
 import 'online_artist_page.dart';
-import 'online_collection_widgets.dart';
+import '../widgets/collection_widgets.dart';
 import 'online_user_page.dart';
 import 'online_widgets.dart';
 
@@ -509,16 +509,16 @@ class _OnlinePlaylistCollectionPageState
 
   Widget _buildBody(M3EThemeData theme, M3EColorScheme scheme) {
     if (!_initialized && _loading) {
-      return const OnlineCollectionSkeleton();
+      return const CollectionSkeleton();
     }
     if (!_initialized && _error != null) {
-      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
+      return CollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty && _initialized && _error != null) {
-      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
+      return CollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty) {
-      return const OnlineCollectionEmpty(
+      return const CollectionEmpty(
         title: '暂无歌单',
         message: '创建或收藏歌单后会显示在这里',
         icon: M3EIcons.queue_music,
@@ -534,9 +534,9 @@ class _OnlinePlaylistCollectionPageState
                     _playlistMeta(item).toLowerCase().contains(query),
               )
               .toList(growable: false);
-    final entries = <OnlineCollectionEntry>[
+    final entries = <CollectionEntry>[
       for (final item in visibleItems)
-        OnlineCollectionEntry(
+        CollectionEntry(
           title: item.name,
           subtitle: _playlistMeta(item),
           coverUrl: item.coverUrl,
@@ -556,15 +556,15 @@ class _OnlinePlaylistCollectionPageState
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
           if (entries.isEmpty)
-            const OnlineCollectionEmpty(
+            const CollectionEmpty(
               title: '没有匹配结果',
               message: '换个关键词试试',
               icon: M3EIcons.search,
             )
           else if (_isGrid)
-            OnlineCollectionGrid(entries: entries)
+            CollectionGrid(entries: entries)
           else
-            OnlineCollectionList(entries: entries),
+            CollectionList(entries: entries),
           if (entries.isNotEmpty) _buildFooter(theme, scheme),
         ],
       ),
@@ -578,7 +578,10 @@ class _OnlinePlaylistCollectionPageState
         child: Center(
           child: SizedBox.square(
             dimension: 24,
-            child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 24),
+            child: M3ELoadingIndicator(
+              variant: M3ELoadingIndicatorVariant.contained,
+              size: 24,
+            ),
           ),
         ),
       );
@@ -777,16 +780,16 @@ class _OnlineAlbumCollectionPageState
 
   Widget _buildBody(M3EThemeData theme, M3EColorScheme scheme) {
     if (!_initialized && _loading) {
-      return const OnlineCollectionSkeleton();
+      return const CollectionSkeleton();
     }
     if (!_initialized && _error != null) {
-      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
+      return CollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty && _initialized && _error != null) {
-      return OnlineCollectionError(error: _error!, onRetry: _loadMore);
+      return CollectionError(error: _error!, onRetry: _loadMore);
     }
     if (_items.isEmpty) {
-      return const OnlineCollectionEmpty(
+      return const CollectionEmpty(
         title: '暂无收藏专辑',
         message: '收藏专辑后会显示在这里',
         icon: M3EIcons.album,
@@ -802,9 +805,9 @@ class _OnlineAlbumCollectionPageState
                     _albumMeta(item).toLowerCase().contains(query),
               )
               .toList(growable: false);
-    final entries = <OnlineCollectionEntry>[
+    final entries = <CollectionEntry>[
       for (final item in visibleItems)
-        OnlineCollectionEntry(
+        CollectionEntry(
           title: item.name,
           subtitle: _albumMeta(item),
           coverUrl: item.coverUrl,
@@ -824,15 +827,15 @@ class _OnlineAlbumCollectionPageState
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
           if (entries.isEmpty)
-            const OnlineCollectionEmpty(
+            const CollectionEmpty(
               title: '没有匹配结果',
               message: '换个关键词试试',
               icon: M3EIcons.search,
             )
           else if (_isGrid)
-            OnlineCollectionGrid(entries: entries)
+            CollectionGrid(entries: entries)
           else
-            OnlineCollectionList(entries: entries),
+            CollectionList(entries: entries),
           if (entries.isNotEmpty) _buildFooter(theme, scheme),
         ],
       ),
@@ -846,7 +849,10 @@ class _OnlineAlbumCollectionPageState
         child: Center(
           child: SizedBox.square(
             dimension: 24,
-            child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 24),
+            child: M3ELoadingIndicator(
+              variant: M3ELoadingIndicatorVariant.contained,
+              size: 24,
+            ),
           ),
         ),
       );
@@ -897,7 +903,11 @@ class OnlineLikedSongsPage extends ConsumerWidget {
       loading: () => Scaffold(
         backgroundColor: scheme.surface,
         appBar: AppPageBar.detail(),
-        body: const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
+        body: const Center(
+          child: M3ELoadingIndicator(
+            variant: M3ELoadingIndicatorVariant.contained,
+          ),
+        ),
       ),
       error: (Object error, StackTrace? stack) => Scaffold(
         backgroundColor: scheme.surface,
@@ -1133,7 +1143,10 @@ class _SaveToPlaylistDialogState extends ConsumerState<_SaveToPlaylistDialog> {
                 child: Center(
                   child: SizedBox.square(
                     dimension: 20,
-                    child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 20),
+                    child: M3ELoadingIndicator(
+                      variant: M3ELoadingIndicatorVariant.contained,
+                      size: 20,
+                    ),
                   ),
                 ),
               );
@@ -2066,7 +2079,11 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
         return const Center(child: Text('没有匹配结果'));
       }
       if (_loading) {
-        return const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained));
+        return const Center(
+          child: M3ELoadingIndicator(
+            variant: M3ELoadingIndicatorVariant.contained,
+          ),
+        );
       }
       if (_error != null) {
         return Center(
@@ -3087,7 +3104,10 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
           padding: EdgeInsets.all(AppSpacing.md),
           child: SizedBox.square(
             dimension: 24,
-            child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained, size: 24),
+            child: M3ELoadingIndicator(
+              variant: M3ELoadingIndicatorVariant.contained,
+              size: 24,
+            ),
           ),
         ),
       );

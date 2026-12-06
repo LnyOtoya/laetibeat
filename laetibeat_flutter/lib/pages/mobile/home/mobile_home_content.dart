@@ -5,6 +5,8 @@ import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_mode.dart';
+import '../library/library_refresh.dart';
 import '../../../design/design.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/layout/app_bottom_inset.dart';
@@ -37,13 +39,17 @@ class MobileHomeContent extends ConsumerWidget {
     final double pageGutter = AppLayout.gutterFor(
       MediaQuery.sizeOf(context).width,
     );
-    final library = ref.watch(musicLibraryProvider).value;
-    final servers =
-        ref.watch(subsonicServersProvider).value ??
-        const <SubsonicServerConfig>[];
+    final mode = ref.watch(appModeProvider);
+    final isSubsonic = mode == AppMode.subsonic;
+    final library = isSubsonic ? null : ref.watch(musicLibraryProvider).value;
+    final servers = isSubsonic
+        ? ref.watch(subsonicServersProvider).value ??
+              const <SubsonicServerConfig>[]
+        : const <SubsonicServerConfig>[];
     final albumEntries = _collectAlbums(ref, library, servers);
     final newReleases = _newReleases(albumEntries);
     final recentSongs = _recentSongs(ref, library, servers);
+    final emptyHint = isSubsonic ? '同步 Subsonic 后会出现在这里' : '扫描本地音乐库后会出现在这里';
     final longLostAlbums =
         ref
             .watch(albumRecommendationsProvider(RecommendMode.longTimeNoSee))
@@ -52,7 +58,7 @@ class MobileHomeContent extends ConsumerWidget {
     final longLostArtists = _artistsFromRecommendations(longLostAlbums);
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
 
-    return ListView(
+    final list = ListView(
       controller: ref.watch(mobileHomeScrollControllerProvider),
       padding: EdgeInsets.only(
         top: AppSpacing.lg,
@@ -65,9 +71,9 @@ class MobileHomeContent extends ConsumerWidget {
               horizontal: pageGutter,
               vertical: AppSpacing.xl,
             ),
-            child: const AppEmptyState(
+            child: AppEmptyState(
               title: '暂无最新发行',
-              message: '扫描本地音乐库或同步 Subsonic 后会出现在这里',
+              message: emptyHint,
               icon: M3EIcons.album,
             ),
           )
@@ -80,8 +86,10 @@ class MobileHomeContent extends ConsumerWidget {
               onAlbumSelected: (album) => _openAlbum(context, album),
             ),
           ),
-        const SizedBox(height: AppSpacing.xl),
-        const _DiscoverySection(),
+        if (isSubsonic) ...<Widget>[
+          const SizedBox(height: AppSpacing.xl),
+          const _DiscoverySection(),
+        ],
         const SizedBox(height: AppSpacing.xl),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: pageGutter),
@@ -98,9 +106,9 @@ class MobileHomeContent extends ConsumerWidget {
               horizontal: pageGutter,
               vertical: AppSpacing.xl,
             ),
-            child: const AppEmptyState(
+            child: AppEmptyState(
               title: '暂无最近加入的歌曲',
-              message: '扫描本地音乐库或同步 Subsonic 后会出现在这里',
+              message: emptyHint,
               icon: M3EIcons.music_note,
             ),
           )
@@ -146,6 +154,19 @@ class MobileHomeContent extends ConsumerWidget {
             ),
           ),
       ],
+    );
+    return m3e_core.M3EPullToRefreshIndicator(
+      onRefresh: () => refreshLibrarySources(ref),
+      onError: (Object error, StackTrace stack) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('刷新失败：$error')));
+      },
+      style: m3e_core.M3EPullToRefreshStyle(
+        containerColor: M3ETheme.of(context).colorScheme.surfaceContainerHigh,
+        indicatorColor: M3ETheme.of(context).colorScheme.primary,
+      ),
+      child: list,
     );
   }
 
