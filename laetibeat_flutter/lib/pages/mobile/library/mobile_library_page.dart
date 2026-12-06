@@ -13,6 +13,7 @@ import '../routes.dart';
 import 'library_source_filter.dart';
 import 'mobile_library_subpages.dart';
 import 'online/online_detail_pages.dart';
+import 'online/online_fans_page.dart';
 import 'online/online_follows_page.dart';
 import 'online/online_widgets.dart';
 
@@ -592,11 +593,13 @@ class _OnlineUserProfileContent extends StatelessWidget {
                     name: MobileRoutes.libraryArtists,
                   );
                 case 1:
-                  _openPlaceholder(
+                  pushMobileRootPage(
                     context,
-                    title: '粉丝',
-                    message: '${_compactCount(profile.followeds)} 位粉丝将在后续接入',
-                    icon: M3EIcons.favorite,
+                    OnlineFansPage(
+                      uid: profile.uid.toString(),
+                      total: profile.followeds,
+                    ),
+                    name: MobileRoutes.libraryArtists,
                   );
                 case 2:
                   _openPlaceholder(

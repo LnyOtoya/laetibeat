@@ -1019,6 +1019,32 @@ final onlineArtistDetailProvider =
       return OnlineArtistDetail.fromJson(merged);
     });
 
+final onlineUserFollowersPageProvider =
+    FutureProvider.family<OnlineFollowUserPage, OnlineUserFollowKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/followers', {
+        'uid': key.uid,
+        'limit': '${key.limit}',
+        'offset': '${(key.page - 1) * key.limit}',
+      });
+      final users = data['users'];
+      return OnlineFollowUserPage(
+        users: users is List
+            ? users
+                  .whereType<Map>()
+                  .map(
+                    (value) => OnlineFollowUser.fromJson(
+                      Map<String, dynamic>.from(value),
+                    ),
+                  )
+                  .toList(growable: false)
+            : const <OnlineFollowUser>[],
+        hasMore: data['has_more'] as bool? ?? false,
+      );
+    });
+
 final onlineArtistFollowInfoProvider =
     FutureProvider.family<OnlineArtistFollowInfo, String>((ref, id) async {
       final data = await _onlineGetData(ref, '/api/v1/artist/follow/count', {

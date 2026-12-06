@@ -141,6 +141,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/artist/desc", get(artist_desc))
         .route("/api/v1/artist/similar", get(similar_artists))
         .route("/api/v1/user/follows", get(user_follows))
+        .route("/api/v1/user/followers", get(user_followers))
         .route("/api/v1/user/follow", post(set_user_follow))
         .route("/api/v1/user/detail", get(user_detail_public))
         .route("/api/v1/user/playlists", get(user_profile_playlists))
@@ -1266,6 +1267,45 @@ async fn user_profile_playlists(
         "code": 200,
         "msg": "ok",
         "data": { "playlists": playlists, "has_more": has_more }
+    })))
+}
+
+async fn user_followers(
+    State(state): State<SharedState>,
+    Query(params): Query<FollowListParams>,
+) -> ApiResult {
+    let uid = params.uid.as_deref().unwrap_or("").trim();
+    if uid.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "用户 ID 不能为空"));
+    }
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .user_followeds(
+            &NcmQuery::new()
+                .param("uid", uid)
+                .param("limit", &limit.to_string())
+                .param("offset", &offset.to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "读取粉丝列表失败") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    let users = array_at(&response.body, "/followeds")
+        .into_iter()
+        .map(|item| map_ne_user(&item))
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": {
+            "users": users,
+            "has_more": response.body.get("more").and_then(Value::as_bool).unwrap_or(false),
+            "total": first_i64(&response.body, &["size"]).unwrap_or(users.len() as i64),
+        }
     })))
 }
 
