@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:window_manager/window_manager.dart';
 
-/// 窗口管理能力。移动端使用无操作实现，桌面端使用 window_manager。
+/// 窗口管理能力。
+///
+/// Linux 端由 `linux/runner/my_application.cc` 注册 `laetibeat/window`
+/// MethodChannel；Flutter 只负责绘制标题栏，原生侧负责真正的窗口操作。
 abstract interface class WindowService {
   Future<void> initialize();
 
@@ -11,42 +13,30 @@ abstract interface class WindowService {
   Future<void> toggleMaximize();
 
   Future<void> close();
+
+  Future<void> startDragging();
 }
 
 class DesktopWindowService implements WindowService {
   const DesktopWindowService();
 
-  @override
-  Future<void> initialize() async {
-    await windowManager.ensureInitialized();
-    const options = WindowOptions(
-      size: Size(1200, 800),
-      minimumSize: Size(1200, 800),
-      center: true,
-      backgroundColor: Colors.transparent,
-      skipTaskbar: false,
-      titleBarStyle: TitleBarStyle.hidden,
-    );
-    await windowManager.waitUntilReadyToShow(options, () async {
-      await windowManager.show();
-      await windowManager.focus();
-    });
-  }
+  static const MethodChannel _channel = MethodChannel('laetibeat/window');
 
   @override
-  Future<void> minimize() => windowManager.minimize();
+  Future<void> initialize() async {}
 
   @override
-  Future<void> toggleMaximize() async {
-    if (await windowManager.isMaximized()) {
-      await windowManager.unmaximize();
-    } else {
-      await windowManager.maximize();
-    }
-  }
+  Future<void> minimize() => _channel.invokeMethod<void>('minimize');
 
   @override
-  Future<void> close() => windowManager.close();
+  Future<void> toggleMaximize() =>
+      _channel.invokeMethod<void>('toggleMaximize');
+
+  @override
+  Future<void> close() => _channel.invokeMethod<void>('close');
+
+  @override
+  Future<void> startDragging() => _channel.invokeMethod<void>('startDragging');
 }
 
 /// 移动端没有桌面窗口概念，保持空实现。
@@ -64,10 +54,11 @@ class NoopWindowService implements WindowService {
 
   @override
   Future<void> close() async {}
+
+  @override
+  Future<void> startDragging() async {}
 }
 
 final windowServiceProvider = Provider<WindowService>((ref) {
-  throw UnimplementedError(
-    'windowServiceProvider 必须在 bootstrap 中注入',
-  );
+  throw UnimplementedError('windowServiceProvider 必须在 bootstrap 中注入');
 });

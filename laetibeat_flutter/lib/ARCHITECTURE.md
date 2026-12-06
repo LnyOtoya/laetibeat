@@ -70,6 +70,7 @@ lib/pages/desktop/
 
   online/
     desktop_netease_home_page.dart   # 网易云桌面首页
+    desktop_netease_search_page.dart # 网易云桌面搜索
     desktop_online_tracks_page.dart  # 在线歌单 / 专辑详情
 
   settings/
@@ -221,7 +222,7 @@ lib/core/services/window_service.dart
 | 服务 | 桌面端实现 | 移动端现状 |
 |---|---|---|
 | DirectoryPicker | Rust `rfd` 目录选择 | Android 使用 SAF tree URI；其他移动平台回退 `file_picker` |
-| WindowService | `window_manager` | `NoopWindowService` |
+| WindowService | 自定义 Linux `laetibeat/window` MethodChannel | `NoopWindowService` |
 | MediaSessionService | 当前 Noop（MPRIS 暂停用） | 当前仍为 Noop；Android 系统媒体会话由下方的 `audio_service` 独立承接 |
 | PlaybackBackend | `MediaKitBackend` | `JustAudioBackend`（Android / iOS） |
 | Android 系统媒体 | 不适用 | Android 使用 `AudioService.init` + `LaetibeatAudioHandler` 发布通知、队列、播放状态和媒体控制 |

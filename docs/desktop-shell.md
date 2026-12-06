@@ -177,6 +177,7 @@ lib/pages/desktop/
 - 右侧播放器 Dock；
 - 底部 MiniPlayer；
 - 可拖拽调宽；
+- Linux 使用 Flutter 自绘顶部栏，GTK 原生装饰关闭；
 - 网易云模式占位页；
 - 本地 / Subsonic 保持现有桌面页面能力。
 
@@ -194,6 +195,7 @@ lib/pages/desktop/
 当前进度：
 
 - 首页已接入今日推荐、首页推荐区块、歌单 / 专辑详情和播放；
+- 搜索已接入单曲 / 歌单 / 专辑 / 艺术家分类、最近搜索与直接播放；
 - 内容区已使用嵌套 `Navigator`，详情页不会覆盖左侧栏和右侧播放器 Dock；
 - 在线封面加载已抽到共享 `lib/widgets/online_cover.dart`。
 

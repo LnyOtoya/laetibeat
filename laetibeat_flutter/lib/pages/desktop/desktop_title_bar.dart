@@ -1,11 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../core/services/window_service.dart';
 
-/// 桌面端顶部栏：侧栏 / 播放器开关、设置入口和窗口控制。
+/// 桌面端页面内顶部栏。
+///
+/// GTK 原生装饰由 runner 关闭，这里负责拖拽和窗口控制按钮。
 class DesktopTitleBar extends ConsumerWidget {
   const DesktopTitleBar({
     super.key,
@@ -45,19 +46,19 @@ class DesktopTitleBar extends ConsumerWidget {
           ),
           const SizedBox(width: 2),
           Expanded(
-            child: DragToMoveArea(
-              child: SizedBox(
-                height: 44,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: EdgeInsets.only(left: theme.spacing.sm),
-                    child: Text(
-                      'Laetibeat',
-                      style: theme.typeScale.labelMedium.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onPanStart: (_) => window.startDragging(),
+              onDoubleTap: window.toggleMaximize,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(left: theme.spacing.sm),
+                  child: Text(
+                    'Laetibeat',
+                    style: theme.typeScale.labelMedium.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),

@@ -243,6 +243,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 安装到 `bundle/lib/laetibeat_qq_host` / `laetibeat_netease_host`
 - `ModeHostController` 从 `Platform.resolvedExecutable` 推导路径
 - `linux/runner/CMakeLists.txt` 将 `gcc_s` 放在 `flutter` 之前，并启用 `--no-as-needed`，避免 LuaJIT 把 `_Unwind_RaiseException` 绑定到 Flutter 的 unwinder，导致 media_kit / libmpv 的 Lua 脚本异常处理时 SIGSEGV
+- `linux/runner/my_application.cc` 关闭 GTK 窗口装饰，注册 `laetibeat/window` MethodChannel，处理最小化 / 最大化 / 关闭 / 标题栏拖拽
 
 ### Host 生命周期
 
