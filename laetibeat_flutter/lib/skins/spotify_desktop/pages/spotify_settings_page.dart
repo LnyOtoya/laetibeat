@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_mode.dart';
 import '../../../src/rust/api/online.dart' as rust_online;
+import '../../../widgets/settings/fade_settings.dart';
 import '../../../widgets/settings/mode_host.dart';
 import '../../../widgets/settings/online_provider.dart';
 import '../../../widgets/settings/online_settings.dart';
@@ -147,6 +148,7 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
       'netease',
     );
     final quality = ref.watch(onlineSettingsProvider).defaultQuality;
+    final fade = ref.watch(fadeSettingsProvider);
 
     return ColoredBox(
       color: SpotifyTokens.backgroundBase,
@@ -193,6 +195,20 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
           ),
           const SizedBox(height: 24),
           _SettingsSection(
+            title: '播放',
+            children: <Widget>[
+              _SettingsRow(
+                title: '淡入淡出',
+                subtitle: '切歌和暂停时平滑调整音量',
+                trailing: _SpotifySwitch(
+                  value: fade.enabled,
+                  onChanged: ref.read(fadeSettingsProvider.notifier).setEnabled,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SettingsSection(
             title: '关于',
             children: <Widget>[
               const _SettingsRow(
@@ -220,15 +236,14 @@ class _SettingsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(title, style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: SpotifyTokens.backgroundHighlight,
-            borderRadius: SpotifyTokens.radiusLarger2All,
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
           ),
-          child: Column(children: children),
         ),
+        const SizedBox(height: 8),
+        Column(children: children),
       ],
     );
   }
@@ -253,15 +268,15 @@ class _SettingsRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: <Widget>[
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(title, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 2),
+                  Text(title, style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: 4),
                   Text(subtitle, style: theme.textTheme.bodySmall),
                 ],
               ),
@@ -348,4 +363,41 @@ String _qualityLabel(String value) {
     'master' => '母带',
     _ => value,
   };
+}
+
+class _SpotifySwitch extends StatelessWidget {
+  const _SpotifySwitch({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => onChanged(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: 42,
+        height: 24,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: value ? SpotifyTokens.green : SpotifyTokens.essentialSubdued,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: 20,
+            height: 20,
+            decoration: const BoxDecoration(
+              color: SpotifyTokens.textBase,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
