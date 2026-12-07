@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/services/window_service.dart';
 import '../../../widgets/player/player_provider.dart';
+import '../pages/spotify_home_view.dart';
+import '../widgets/spotify_cover.dart';
 import '../spotify_tokens.dart';
 
 /// Spotify 桌面壳：TopBar + 左侧 Library + 主内容 + Now Playing + PlayerBar。
@@ -435,197 +437,36 @@ class _MainPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
+    return const DecoratedBox(
+      decoration: BoxDecoration(
         color: SpotifyTokens.backgroundBase,
         borderRadius: SpotifyTokens.radiusLarger2All,
       ),
       child: ClipRRect(
         borderRadius: SpotifyTokens.radiusLarger2All,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-          children: const <Widget>[
-            _QuickPicks(),
-            SizedBox(height: 24),
-            _Shelf(title: '为你推荐', cardCount: 6),
-            _Shelf(title: '推荐歌单', cardCount: 6),
-            _Shelf(title: '排行榜', cardCount: 6),
-          ],
-        ),
+        child: SpotifyHomeView(),
       ),
     );
   }
 }
 
-class _QuickPicks extends StatelessWidget {
-  const _QuickPicks();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text('晚上好', style: theme.textTheme.headlineLarge),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final columns = constraints.maxWidth >= 900 ? 3 : 2;
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                mainAxisExtent: 64,
-              ),
-              itemCount: 6,
-              itemBuilder: (BuildContext context, int index) {
-                return Container(
-                  decoration: const BoxDecoration(
-                    color: SpotifyTokens.tintedBase,
-                    borderRadius: SpotifyTokens.radiusLargerAll,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: const BoxDecoration(
-                          color: SpotifyTokens.backgroundHighlight,
-                          borderRadius: SpotifyTokens.radiusBaseAll,
-                        ),
-                        child: const Icon(
-                          Icons.music_note,
-                          color: SpotifyTokens.textSubdued,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          '快捷播放 ${index + 1}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _Shelf extends StatelessWidget {
-  const _Shelf({required this.title, required this.cardCount});
-
-  final String title;
-  final int cardCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(title, style: theme.textTheme.headlineMedium),
-          const SizedBox(height: 8),
-          LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final columns = (constraints.maxWidth / 190).floor().clamp(2, 8);
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.74,
-                ),
-                itemCount: cardCount,
-                itemBuilder: (BuildContext context, int index) {
-                  return _MediaCard(index: index);
-                },
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MediaCard extends StatelessWidget {
-  const _MediaCard({required this.index});
-
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: SpotifyTokens.backgroundBase,
-        borderRadius: SpotifyTokens.radiusLargerAll,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: SpotifyTokens.backgroundHighlight,
-                    borderRadius: SpotifyTokens.radiusLargerAll,
-                  ),
-                  child: const Icon(
-                    Icons.album,
-                    color: SpotifyTokens.essentialSubdued,
-                    size: 40,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '推荐内容 ${index + 1}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '艺术家 · 专辑',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NowPlayingPanel extends StatelessWidget {
+class _NowPlayingPanel extends ConsumerWidget {
   const _NowPlayingPanel();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final player = ref.watch(playerProvider);
+    final track = player.current;
+    final queue = player.queue;
+    final next = <dynamic>[];
+    for (
+      var i = player.currentIndex + 1;
+      i < queue.length && next.length < 3;
+      i++
+    ) {
+      next.add(queue[i]);
+    }
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: SpotifyTokens.backgroundBase,
@@ -647,22 +488,68 @@ class _NowPlayingPanel extends StatelessWidget {
           const SizedBox(height: 8),
           AspectRatio(
             aspectRatio: 1,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: SpotifyTokens.backgroundHighlight,
-                borderRadius: SpotifyTokens.radiusLarger2All,
-              ),
-              child: const Icon(
-                Icons.music_note,
-                size: 72,
-                color: SpotifyTokens.essentialSubdued,
-              ),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                return SpotifyCover(
+                  url: track?.coverId,
+                  size: constraints.maxWidth,
+                  borderRadius: SpotifyTokens.radiusLarger2All,
+                );
+              },
             ),
           ),
           const SizedBox(height: 16),
-          Text('当前播放歌曲', style: theme.textTheme.headlineSmall),
+          Text(
+            track?.title ?? '当前播放歌曲',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineSmall,
+          ),
           const SizedBox(height: 4),
-          Text('艺术家', style: theme.textTheme.bodyMedium),
+          Text(
+            track?.artist ?? '艺术家',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium,
+          ),
+          if (next.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 20),
+            Text('接下来', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            for (final item in next)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: <Widget>[
+                    SpotifyCover(
+                      url: item.coverId,
+                      size: 40,
+                      borderRadius: SpotifyTokens.radiusBaseAll,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          Text(
+                            item.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(16),
@@ -714,17 +601,10 @@ class _PlayerBar extends ConsumerWidget {
               width: 240,
               child: Row(
                 children: <Widget>[
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: const BoxDecoration(
-                      color: SpotifyTokens.backgroundHighlight,
-                      borderRadius: SpotifyTokens.radiusBaseAll,
-                    ),
-                    child: const Icon(
-                      Icons.music_note,
-                      color: SpotifyTokens.textSubdued,
-                    ),
+                  SpotifyCover(
+                    url: track?.coverId,
+                    size: 56,
+                    borderRadius: SpotifyTokens.radiusBaseAll,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

@@ -60,6 +60,9 @@ lib/skins/spotify_desktop/
   spotify_tokens.dart         # Spotify 桌面颜色 / 尺寸 / 圆角 token
   spotify_theme.dart          # 桌面 ThemeData
   shell/spotify_shell.dart    # TopBar + Library + 主内容 + Now Playing + PlayerBar
+  pages/spotify_home_view.dart # 桌面首页真实数据
+  widgets/spotify_cover.dart  # Spotify 封面 / 占位
+  widgets/spotify_media.dart  # shelf / card / quick pick
 ```
 
 桌面端使用 Spotify 皮肤，移动端继续使用 Expressive 皮肤；皮肤按
