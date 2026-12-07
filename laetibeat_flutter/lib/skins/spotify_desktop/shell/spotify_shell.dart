@@ -2,8 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/services/window_service.dart';
+import '../../../app/app_mode.dart';
 import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../widgets/player/player_provider.dart';
+import '../../../widgets/remote_browser_provider.dart';
+import '../../../widgets/settings/music_library_provider.dart';
+import '../../../widgets/settings/subsonic_provider.dart';
 import '../../../widgets/settings/online_provider.dart';
 import '../pages/spotify_collection_page.dart';
 import '../pages/spotify_home_view.dart';
@@ -353,6 +357,17 @@ class _LibraryPanel extends ConsumerWidget {
       );
     }
 
+    final mode = ref.watch(appModeProvider);
+    if (mode == AppMode.local) return const _LocalLibraryPanel();
+    if (mode == AppMode.subsonic) return const _SubsonicLibraryPanel();
+    if (mode == AppMode.qq) {
+      return const _ModeLibraryFrame(
+        title: 'QQ 音乐',
+        subtitle: '桌面端暂缓接入',
+        rows: <Widget>[],
+      );
+    }
+
     final liked = ref.watch(onlineLikedPlaylistProvider).value;
     final created =
         ref
@@ -515,6 +530,7 @@ class _LibraryRow extends StatelessWidget {
     required this.subtitle,
     this.coverUrl,
     this.liked = false,
+    this.icon,
     this.onTap,
   });
 
@@ -522,6 +538,7 @@ class _LibraryRow extends StatelessWidget {
   final String subtitle;
   final String? coverUrl;
   final bool liked;
+  final IconData? icon;
   final VoidCallback? onTap;
 
   @override
@@ -548,7 +565,7 @@ class _LibraryRow extends StatelessWidget {
                   borderRadius: SpotifyTokens.radiusBaseAll,
                 ),
                 child: Icon(
-                  liked ? Icons.favorite : Icons.queue_music,
+                  icon ?? (liked ? Icons.favorite : Icons.queue_music),
                   color: liked
                       ? SpotifyTokens.green
                       : SpotifyTokens.textSubdued,
@@ -583,6 +600,144 @@ class _LibraryRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LocalLibraryPanel extends ConsumerWidget {
+  const _LocalLibraryPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final library = ref.watch(musicLibraryProvider).value;
+    final tracks = library?.tracks.length ?? 0;
+    final albums = library?.albums.length ?? 0;
+    final artists = library?.artists.length ?? 0;
+    return _ModeLibraryFrame(
+      title: '本地音乐',
+      subtitle: library?.directoryName ?? '尚未选择音乐目录',
+      rows: <Widget>[
+        _LibraryRow(
+          title: '全部歌曲',
+          subtitle: '$tracks 首',
+          icon: Icons.music_note,
+        ),
+        _LibraryRow(
+          title: '专辑',
+          subtitle: '$albums 张',
+          icon: Icons.album_outlined,
+        ),
+        _LibraryRow(
+          title: '艺术家',
+          subtitle: '$artists 位',
+          icon: Icons.person_outline,
+        ),
+      ],
+    );
+  }
+}
+
+class _SubsonicLibraryPanel extends ConsumerWidget {
+  const _SubsonicLibraryPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final servers = ref.watch(subsonicServersProvider).value ?? const [];
+    if (servers.isEmpty) {
+      return const _ModeLibraryFrame(
+        title: 'Subsonic',
+        subtitle: '尚未配置服务器',
+        rows: <Widget>[],
+      );
+    }
+    final server = servers.first;
+    final tracks =
+        ref.watch(remoteAllTracksProvider(server.id)).value?.length ?? 0;
+    final albums =
+        ref.watch(remoteAllAlbumsProvider(server.id)).value?.length ?? 0;
+    final artists =
+        ref.watch(remoteArtistsProvider(server.id)).value?.length ?? 0;
+    return _ModeLibraryFrame(
+      title: server.name,
+      subtitle: server.baseUrl,
+      rows: <Widget>[
+        _LibraryRow(
+          title: '全部歌曲',
+          subtitle: '$tracks 首',
+          icon: Icons.music_note,
+        ),
+        _LibraryRow(
+          title: '专辑',
+          subtitle: '$albums 张',
+          icon: Icons.album_outlined,
+        ),
+        _LibraryRow(
+          title: '艺术家',
+          subtitle: '$artists 位',
+          icon: Icons.person_outline,
+        ),
+      ],
+    );
+  }
+}
+
+class _ModeLibraryFrame extends StatelessWidget {
+  const _ModeLibraryFrame({
+    required this.title,
+    required this.subtitle,
+    required this.rows,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: SpotifyTokens.backgroundBase,
+        borderRadius: SpotifyTokens.radiusLarger2All,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
+            child: Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.library_music_outlined,
+                  color: SpotifyTokens.textSubdued,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(title, style: theme.textTheme.titleMedium),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              children: rows,
+            ),
+          ),
+        ],
       ),
     );
   }

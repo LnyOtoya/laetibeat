@@ -1,12 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_mode.dart';
 import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../src/rust/api/simple.dart' as rust;
 import '../../../widgets/player/player_provider.dart';
 import '../../../widgets/settings/online_provider.dart';
 import 'spotify_collection_page.dart';
+import 'spotify_local_home_view.dart';
+import 'spotify_subsonic_home_view.dart';
 import 'spotify_top_list_page.dart';
+import '../spotify_tokens.dart';
 import '../widgets/spotify_media.dart';
 
 /// Spotify 桌面首页：真实 provider 数据接入。
@@ -17,6 +21,18 @@ class SpotifyHomeView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(appModeProvider);
+    if (mode == AppMode.local) return const SpotifyLocalHomeView();
+    if (mode == AppMode.subsonic) return const SpotifySubsonicHomeView();
+    if (mode != AppMode.netease) {
+      return const Center(
+        child: Text(
+          'QQ 音乐桌面端暂缓接入',
+          style: TextStyle(color: SpotifyTokens.textSubdued, fontSize: 16),
+        ),
+      );
+    }
+
     final daily = ref.watch(onlineDailySongsProvider);
     final fm = ref.watch(onlinePersonalFmPreviewProvider);
     final radar = ref.watch(onlineRadarPlaylistsProvider);

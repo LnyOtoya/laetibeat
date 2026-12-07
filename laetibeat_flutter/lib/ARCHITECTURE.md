@@ -60,7 +60,9 @@ lib/skins/spotify_desktop/
   spotify_tokens.dart         # Spotify 桌面颜色 / 尺寸 / 圆角 token
   spotify_theme.dart          # 桌面 ThemeData
   shell/spotify_shell.dart    # TopBar + Library + 主内容 + Now Playing + PlayerBar
-  pages/spotify_home_view.dart # 桌面首页真实数据
+  pages/spotify_home_view.dart # 桌面首页真实数据（按 AppMode 分流）
+  pages/spotify_local_home_view.dart # 本地模式首页
+  pages/spotify_subsonic_home_view.dart # Subsonic 模式首页
   pages/spotify_search_page.dart # 桌面搜索
   pages/spotify_settings_page.dart # 桌面设置
   pages/spotify_login_page.dart # 桌面扫码登录

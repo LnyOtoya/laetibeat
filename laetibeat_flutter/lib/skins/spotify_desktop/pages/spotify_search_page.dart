@@ -5,7 +5,10 @@ import '../../../app/app_mode.dart';
 import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../src/rust/api/simple.dart' as rust;
 import '../../../widgets/player/player_provider.dart';
+import '../../../widgets/remote_browser_provider.dart';
+import '../../../widgets/settings/music_library_provider.dart';
 import '../../../widgets/settings/online_provider.dart';
+import '../../../widgets/settings/subsonic_provider.dart';
 import '../spotify_tokens.dart';
 import '../widgets/spotify_media.dart';
 import '../widgets/spotify_track_row.dart';
@@ -103,11 +106,16 @@ class _SpotifySearchPageState extends ConsumerState<SpotifySearchPage> {
           Expanded(
             child: _query.isEmpty
                 ? const _EmptySearch()
-                : _SearchResults(
-                    source: source,
-                    query: _query,
-                    category: _category,
-                  ),
+                : switch (mode) {
+                    AppMode.local => _LocalSearchResults(query: _query),
+                    AppMode.subsonic => _SubsonicSearchResults(query: _query),
+                    AppMode.netease => _SearchResults(
+                      source: source,
+                      query: _query,
+                      category: _category,
+                    ),
+                    AppMode.qq => const _Empty(message: 'QQ 音乐桌面端暂缓接入'),
+                  },
           ),
         ],
       ),
@@ -181,6 +189,80 @@ class _SearchResults extends ConsumerWidget {
         provider: ref.watch(onlineArtistSearchProvider(key)),
       ),
     };
+  }
+}
+
+class _LocalSearchResults extends ConsumerWidget {
+  const _LocalSearchResults({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tracks =
+        ref.watch(musicLibraryProvider).value?.tracks ?? const <rust.UiTrack>[];
+    final q = query.toLowerCase();
+    final matches = tracks
+        .where(
+          (track) =>
+              track.title.toLowerCase().contains(q) ||
+              track.artist.toLowerCase().contains(q) ||
+              track.album.toLowerCase().contains(q),
+        )
+        .toList(growable: false);
+    if (matches.isEmpty) return const _Empty(message: '没有找到本地歌曲');
+    return ListView.builder(
+      itemCount: matches.length,
+      itemBuilder: (BuildContext context, int index) {
+        return SpotifyTrackRow(
+          index: index,
+          track: matches[index],
+          onTap: () => ref
+              .read(playerProvider.notifier)
+              .load(matches, index, source: '本地搜索'),
+        );
+      },
+    );
+  }
+}
+
+class _SubsonicSearchResults extends ConsumerWidget {
+  const _SubsonicSearchResults({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final servers = ref.watch(subsonicServersProvider).value ?? const [];
+    if (servers.isEmpty) {
+      return const _Empty(message: '请先在设置中连接 Subsonic 服务器');
+    }
+    final server = servers.first;
+    final result = ref.watch(
+      remoteSearchProvider((sourceId: server.id, query: query)),
+    );
+    return result.when(
+      loading: () => const _Loading(),
+      error: (Object error, StackTrace? stack) => _Error(message: '$error'),
+      data: (value) {
+        final tracks = value.tracks
+            .map((track) => remoteTrackToUiTrack(track, server.id))
+            .toList(growable: false);
+        if (tracks.isEmpty) return const _Empty(message: '没有找到歌曲');
+        return ListView.builder(
+          itemCount: tracks.length,
+          itemBuilder: (BuildContext context, int index) {
+            return SpotifyTrackRow(
+              index: index,
+              track: tracks[index],
+              onTap: () => ref
+                  .read(playerProvider.notifier)
+                  .load(tracks, index, source: server.name),
+            );
+          },
+        );
+      },
+    );
   }
 }
 
