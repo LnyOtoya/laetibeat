@@ -393,26 +393,29 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
             ),
             if (_fullscreen)
               Positioned.fill(
-                child: _MockFullscreen(
-                  track: _current,
-                  playing: _playing,
-                  position: _position,
-                  duration: _parseDuration(_current.duration),
-                  showLyrics: _fullscreenLyrics,
-                  onToggleLyrics: () =>
-                      setState(() => _fullscreenLyrics = !_fullscreenLyrics),
-                  onClose: () => setState(() => _fullscreen = false),
-                  onTogglePlay: _togglePlay,
-                  onPrevious: _previous,
-                  onNext: _next,
-                  onSeek: (value) => setState(
-                    () => _position = Duration(
-                      milliseconds:
-                          (value *
-                                  _parseDuration(
-                                    _current.duration,
-                                  ).inMilliseconds)
-                              .round(),
+                child: Material(
+                  color: SpotifyTokens.black,
+                  child: _MockFullscreen(
+                    track: _current,
+                    playing: _playing,
+                    position: _position,
+                    duration: _parseDuration(_current.duration),
+                    showLyrics: _fullscreenLyrics,
+                    onToggleLyrics: () =>
+                        setState(() => _fullscreenLyrics = !_fullscreenLyrics),
+                    onClose: () => setState(() => _fullscreen = false),
+                    onTogglePlay: _togglePlay,
+                    onPrevious: _previous,
+                    onNext: _next,
+                    onSeek: (value) => setState(
+                      () => _position = Duration(
+                        milliseconds:
+                            (value *
+                                    _parseDuration(
+                                      _current.duration,
+                                    ).inMilliseconds)
+                                .round(),
+                      ),
                     ),
                   ),
                 ),
