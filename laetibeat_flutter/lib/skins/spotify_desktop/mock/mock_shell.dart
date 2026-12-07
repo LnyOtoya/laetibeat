@@ -33,6 +33,8 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   String _searchQuery = '';
   bool _leftCollapsed = false;
   bool _rightVisible = true;
+  double _leftWidth = 280;
+  double? _rightWidth;
   _MockPanel _panel = _MockPanel.nowPlaying;
   bool _fullscreen = false;
   bool _fullscreenLyrics = false;
@@ -225,9 +227,12 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                 _leftCollapsed || constraints.maxWidth < 860;
                             final showRight =
                                 _rightVisible && constraints.maxWidth >= 980;
-                            final leftWidth = collapsed ? 72.0 : 280.0;
-                            final rightWidth = (constraints.maxWidth * .24)
-                                .clamp(280.0, 420.0);
+                            final leftWidth = collapsed
+                                ? 72.0
+                                : _leftWidth.clamp(240.0, 400.0);
+                            final rightWidth =
+                                (_rightWidth ?? (constraints.maxWidth * .24))
+                                    .clamp(280.0, 420.0);
                             return Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -245,14 +250,27 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                       onOpen: _openCollection,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  if (!collapsed)
+                                    _MockResizer(
+                                      onDrag: (delta) => setState(
+                                        () => _leftWidth = (_leftWidth + delta)
+                                            .clamp(240.0, 400.0),
+                                      ),
+                                    )
+                                  else
+                                    const SizedBox(width: 8),
                                   Expanded(
                                     child: _MockMainPanel(
                                       child: _buildMainContent(),
                                     ),
                                   ),
                                   if (showRight) ...<Widget>[
-                                    const SizedBox(width: 8),
+                                    _MockResizer(
+                                      onDrag: (delta) => setState(
+                                        () => _rightWidth = (rightWidth + delta)
+                                            .clamp(280.0, 420.0),
+                                      ),
+                                    ),
                                     SizedBox(
                                       width: rightWidth,
                                       child: _MockRightPanel(
@@ -410,6 +428,45 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 }
 
+class _MockResizer extends StatefulWidget {
+  const _MockResizer({required this.onDrag});
+
+  final ValueChanged<double> onDrag;
+
+  @override
+  State<_MockResizer> createState() => _MockResizerState();
+}
+
+class _MockResizerState extends State<_MockResizer> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragUpdate: (details) => widget.onDrag(details.delta.dx),
+        child: SizedBox(
+          width: 8,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: 1,
+              height: _hovered ? double.infinity : 32,
+              color: _hovered
+                  ? SpotifyTokens.textBase
+                  : SpotifyTokens.essentialSubdued.withValues(alpha: .4),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MockTopBar extends StatelessWidget {
   const _MockTopBar({
     required this.window,
@@ -437,6 +494,13 @@ class _MockTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: <Widget>[
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onPanStart: (_) => window.startDragging(),
+            onDoubleTap: window.toggleMaximize,
+          ),
+        ),
         Positioned(
           left: 12,
           top: 0,
