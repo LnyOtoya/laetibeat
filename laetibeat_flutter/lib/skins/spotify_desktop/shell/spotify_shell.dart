@@ -8,6 +8,7 @@ import '../../../widgets/settings/online_provider.dart';
 import '../pages/spotify_collection_page.dart';
 import '../pages/spotify_home_view.dart';
 import '../pages/spotify_search_page.dart';
+import '../pages/spotify_settings_page.dart';
 import '../widgets/spotify_cover.dart';
 import '../spotify_tokens.dart';
 
@@ -86,6 +87,13 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                 );
               },
               onHome: _goHome,
+              onSettings: () {
+                _mainNavigatorKey.currentState?.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SpotifySettingsPage(),
+                  ),
+                );
+              },
             ),
           ),
           Expanded(
@@ -145,6 +153,7 @@ class _TopBar extends ConsumerWidget {
     required this.onBack,
     required this.onSearch,
     required this.onHome,
+    required this.onSettings,
   });
 
   final VoidCallback onToggleLibrary;
@@ -152,6 +161,7 @@ class _TopBar extends ConsumerWidget {
   final VoidCallback onBack;
   final VoidCallback onSearch;
   final VoidCallback onHome;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -226,6 +236,12 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
+          IconButton(
+            tooltip: '设置',
+            icon: const Icon(Icons.settings_outlined),
+            color: SpotifyTokens.textBase,
+            onPressed: onSettings,
+          ),
           IconButton(
             tooltip: 'Now Playing',
             icon: const Icon(Icons.queue_music),

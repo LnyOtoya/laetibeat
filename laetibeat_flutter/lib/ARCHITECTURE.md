@@ -62,6 +62,7 @@ lib/skins/spotify_desktop/
   shell/spotify_shell.dart    # TopBar + Library + 主内容 + Now Playing + PlayerBar
   pages/spotify_home_view.dart # 桌面首页真实数据
   pages/spotify_search_page.dart # 桌面搜索
+  pages/spotify_settings_page.dart # 桌面设置
   pages/spotify_collection_page.dart # 歌单 / 专辑详情
   pages/spotify_top_list_page.dart   # 排行榜详情
   widgets/spotify_cover.dart  # Spotify 封面 / 占位

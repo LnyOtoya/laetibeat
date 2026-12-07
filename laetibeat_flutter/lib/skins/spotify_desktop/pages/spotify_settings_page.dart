@@ -1,0 +1,351 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/app_mode.dart';
+import '../../../src/rust/api/online.dart' as rust_online;
+import '../../../widgets/settings/mode_host.dart';
+import '../../../widgets/settings/online_provider.dart';
+import '../../../widgets/settings/online_settings.dart';
+import '../../../pages/mobile/settings/online/mobile_online_login_page.dart';
+import '../spotify_tokens.dart';
+
+class SpotifySettingsPage extends ConsumerStatefulWidget {
+  const SpotifySettingsPage({super.key});
+
+  @override
+  ConsumerState<SpotifySettingsPage> createState() =>
+      _SpotifySettingsPageState();
+}
+
+class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
+  bool _busy = false;
+
+  Future<void> _switchMode(AppMode next) async {
+    if (_busy || next == ref.read(appModeProvider)) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(modeHostProvider.notifier).switchTo(next);
+      if (!mounted) return;
+      final host = ref.read(modeHostProvider);
+      if (host.hasError) {
+        _toast(host.error ?? '音源服务启动失败');
+      }
+      ref.invalidate(onlinePlatformStatusesProvider);
+    } catch (error) {
+      if (mounted) _toast('切换音源失败：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openLogin() async {
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const MobileOnlineLoginPage(source: 'netease'),
+      ),
+    );
+    if (!mounted) return;
+    ref.invalidate(onlinePlatformStatusesProvider);
+    if (ok == true) {
+      ref.invalidate(onlineUserPlaylistsProvider);
+      ref.invalidate(onlineUserProfileProvider);
+      _toast('登录成功');
+    }
+  }
+
+  Future<void> _logout() async {
+    final baseUrl = ref.read(onlineBaseUrlProvider);
+    if (baseUrl.isEmpty) return;
+    try {
+      final token = await ref.read(onlineTokenProvider.future);
+      await rust_online.onlineLogout(
+        baseUrl: baseUrl,
+        token: token,
+        source: 'netease',
+      );
+      ref.invalidate(onlinePlatformStatusesProvider);
+      ref.invalidate(onlineUserPlaylistsProvider);
+      ref.invalidate(onlineUserProfileProvider);
+      if (mounted) _toast('已退出登录');
+    } catch (error) {
+      if (mounted) _toast('退出失败：$error');
+    }
+  }
+
+  Future<void> _pickQuality() async {
+    const labels = <String, String>{
+      '自动': 'auto',
+      '标准 128k': 'standard',
+      '高品质 320k': 'high',
+      '无损': 'lossless',
+      'Hi-Res': 'hires',
+      '母带': 'master',
+    };
+    final current = ref.read(onlineSettingsProvider).defaultQuality;
+    final currentLabel = labels.entries
+        .where((entry) => entry.value == current)
+        .map((entry) => entry.key)
+        .firstOrNull;
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) {
+        return SimpleDialog(
+          backgroundColor: SpotifyTokens.backgroundElevatedBase,
+          title: const Text(
+            '默认音质',
+            style: TextStyle(color: SpotifyTokens.textBase),
+          ),
+          children: <Widget>[
+            for (final entry in labels.entries)
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(context).pop(entry.key),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        entry.key,
+                        style: const TextStyle(color: SpotifyTokens.textBase),
+                      ),
+                    ),
+                    if (entry.key == currentLabel)
+                      const Icon(
+                        Icons.check,
+                        color: SpotifyTokens.green,
+                        size: 18,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+    if (picked == null) return;
+    final value = labels[picked];
+    if (value == null) return;
+    await ref.read(onlineSettingsProvider.notifier).setDefaultQuality(value);
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mode = ref.watch(appModeProvider);
+    final host = ref.watch(modeHostProvider);
+    final statuses = ref.watch(onlinePlatformStatusesProvider);
+    final loggedIn = onlineHasCookie(
+      statuses.value ?? const <rust_online.UiOnlinePlatformStatus>[],
+      'netease',
+    );
+    final quality = ref.watch(onlineSettingsProvider).defaultQuality;
+
+    return ColoredBox(
+      color: SpotifyTokens.backgroundBase,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(32, 28, 32, 40),
+        children: <Widget>[
+          Text('设置', style: theme.textTheme.headlineLarge),
+          const SizedBox(height: 28),
+          _SettingsSection(
+            title: '音源与账号',
+            children: <Widget>[
+              for (final option in AppMode.values)
+                _ModeRow(
+                  mode: option,
+                  selected: option == mode,
+                  enabled: !_busy && option != AppMode.qq,
+                  onTap: () => _switchMode(option),
+                ),
+              const Divider(color: Colors.white12, height: 24),
+              _SettingsRow(
+                title: '网易云音乐',
+                subtitle: loggedIn ? '已登录' : '未登录',
+                trailing: TextButton(
+                  onPressed: _busy ? null : (loggedIn ? _logout : _openLogin),
+                  child: Text(loggedIn ? '退出' : '登录'),
+                ),
+              ),
+              _SettingsRow(
+                title: '默认音质',
+                subtitle: _qualityLabel(quality),
+                onTap: _pickQuality,
+              ),
+              _SettingsRow(
+                title: '在线服务',
+                subtitle: host.isStarting
+                    ? '正在启动…'
+                    : host.isRunning
+                    ? '运行中'
+                    : host.hasError
+                    ? (host.error ?? '启动失败')
+                    : '未启动',
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SettingsSection(
+            title: '关于',
+            children: <Widget>[
+              const _SettingsRow(
+                title: 'Laetibeat',
+                subtitle: 'Spotify Desktop Skin',
+              ),
+              const _SettingsRow(title: '播放器', subtitle: 'Rust + Flutter'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(title, style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: SpotifyTokens.backgroundHighlight,
+            borderRadius: SpotifyTokens.radiusLarger2All,
+          ),
+          child: Column(children: children),
+        ),
+      ],
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(title, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeRow extends StatelessWidget {
+  const _ModeRow({
+    required this.mode,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final AppMode mode;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    mode == AppMode.qq ? '${mode.label}（暂缓接入）' : mode.label,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: enabled
+                          ? SpotifyTokens.textBase
+                          : SpotifyTokens.textSubdued,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _modeDescription(mode),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(
+                Icons.check_circle,
+                color: SpotifyTokens.green,
+                size: 20,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _modeDescription(AppMode mode) {
+  return switch (mode) {
+    AppMode.local => '播放设备上的本地音乐',
+    AppMode.subsonic => '连接 Subsonic 或 Navidrome 服务',
+    AppMode.qq => '大后期再考虑',
+    AppMode.netease => '使用网易云音乐账号与在线曲库',
+  };
+}
+
+String _qualityLabel(String value) {
+  return switch (value) {
+    'auto' => '自动',
+    'standard' => '标准 128k',
+    'high' => '高品质 320k',
+    'lossless' => '无损',
+    'hires' => 'Hi-Res',
+    'master' => '母带',
+    _ => value,
+  };
+}
