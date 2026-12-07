@@ -1379,6 +1379,7 @@ class _MockQueue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final nextCount = queue.length - index - 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -1403,15 +1404,47 @@ class _MockQueue extends StatelessWidget {
         Expanded(
           child: ReorderableListView.builder(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            itemCount: queue.length,
-            onReorder: onReorder,
+            header: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
+                  child: Text(
+                    '正在播放',
+                    style: TextStyle(
+                      color: SpotifyTokens.textSubdued,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                _MockQueueRow(
+                  track: queue[index],
+                  active: true,
+                  onTap: () => onPlayAt(index),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(8, 16, 8, 4),
+                  child: Text(
+                    '接下来',
+                    style: TextStyle(
+                      color: SpotifyTokens.textSubdued,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            itemCount: nextCount < 0 ? 0 : nextCount,
+            onReorder: (int oldIndex, int newIndex) =>
+                onReorder(oldIndex + index + 1, newIndex + index + 1),
             itemBuilder: (BuildContext context, int i) {
-              final track = queue[i];
+              final track = queue[index + 1 + i];
               return _MockQueueRow(
                 key: ValueKey<String>('$i-${track.id}'),
                 track: track,
-                active: i == index,
-                onTap: () => onPlayAt(i),
+                onTap: () => onPlayAt(index + 1 + i),
                 trailing: ReorderableDragStartListener(
                   index: i,
                   child: const Padding(
