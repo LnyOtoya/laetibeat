@@ -686,11 +686,21 @@ class _MockLibrary extends StatefulWidget {
 class _MockLibraryState extends State<_MockLibrary> {
   int _filter = 0;
   bool _searchOpen = false;
+  String _sort = '最近播放';
+  String _view = '列表';
+  String _query = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final visible = mockLibrary
+    var visible = mockLibrary
         .where((item) {
           return switch (_filter) {
             1 => item.kind == MockKind.playlist,
@@ -699,7 +709,21 @@ class _MockLibraryState extends State<_MockLibrary> {
             _ => true,
           };
         })
+        .where((item) {
+          final query = _query.trim().toLowerCase();
+          if (query.isEmpty) return true;
+          return item.title.toLowerCase().contains(query) ||
+              item.subtitle.toLowerCase().contains(query);
+        })
         .toList(growable: false);
+    if (_sort == '字母顺序') {
+      visible = List<MockCollection>.of(visible)
+        ..sort((a, b) => a.title.compareTo(b.title));
+    } else if (_sort == '创建者') {
+      visible = List<MockCollection>.of(visible)
+        ..sort((a, b) => a.subtitle.compareTo(b.subtitle));
+    }
+
     if (widget.collapsed) {
       return DecoratedBox(
         decoration: const BoxDecoration(
@@ -841,10 +865,54 @@ class _MockLibraryState extends State<_MockLibrary> {
                   onPressed: () => setState(() => _searchOpen = !_searchOpen),
                 ),
                 const Spacer(),
-                TextButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.sort, size: 16),
-                  label: const Text('最近播放'),
+                PopupMenuButton<String>(
+                  tooltip: '排序和视图',
+                  color: SpotifyTokens.backgroundElevatedHighlight,
+                  onSelected: (value) {
+                    const sorts = <String>['最近播放', '字母顺序', '创建者'];
+                    const views = <String>['紧凑', '列表', '网格'];
+                    if (sorts.contains(value)) {
+                      setState(() => _sort = value);
+                    } else if (views.contains(value)) {
+                      setState(() => _view = value);
+                    }
+                  },
+                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                    PopupMenuItem<String>(value: '最近播放', child: Text('最近播放')),
+                    PopupMenuItem<String>(value: '字母顺序', child: Text('字母顺序')),
+                    PopupMenuItem<String>(value: '创建者', child: Text('创建者')),
+                    PopupMenuDivider(),
+                    PopupMenuItem<String>(value: '紧凑', child: Text('紧凑')),
+                    PopupMenuItem<String>(value: '列表', child: Text('列表')),
+                    PopupMenuItem<String>(value: '网格', child: Text('网格')),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Text(
+                          _sort,
+                          style: const TextStyle(
+                            color: SpotifyTokens.textSubdued,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          _view == '网格'
+                              ? Icons.grid_view
+                              : _view == '紧凑'
+                              ? Icons.view_list
+                              : Icons.format_list_bulleted,
+                          size: 16,
+                          color: SpotifyTokens.textSubdued,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -859,15 +927,27 @@ class _MockLibraryState extends State<_MockLibrary> {
                   color: SpotifyTokens.tintedBase,
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Row(
+                child: Row(
                   children: <Widget>[
-                    Icon(Icons.search, size: 14),
-                    SizedBox(width: 8),
-                    Text(
-                      '搜索音乐库',
-                      style: TextStyle(
-                        color: SpotifyTokens.textSubdued,
-                        fontSize: 13,
+                    const Icon(Icons.search, size: 14),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (value) => setState(() => _query = value),
+                        style: const TextStyle(
+                          color: SpotifyTokens.textBase,
+                          fontSize: 13,
+                        ),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: '搜索音乐库',
+                          hintStyle: TextStyle(
+                            color: SpotifyTokens.textSubdued,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -875,20 +955,92 @@ class _MockLibraryState extends State<_MockLibrary> {
               ),
             ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              itemCount: visible.length,
-              itemBuilder: (BuildContext context, int index) {
-                final item = visible[index];
-                return _MockLibraryRow(
-                  item: item,
-                  active: index == 0,
-                  onTap: () => widget.onOpen(item),
-                );
-              },
-            ),
+            child: _view == '网格'
+                ? GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: .68,
+                        ),
+                    itemCount: visible.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final item = visible[index];
+                      return _MockLibraryGridCard(
+                        item: item,
+                        onTap: () => widget.onOpen(item),
+                      );
+                    },
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    itemCount: visible.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final item = visible[index];
+                      return _MockLibraryRow(
+                        item: item,
+                        active: index == 0,
+                        compact: _view == '紧凑',
+                        onTap: () => widget.onOpen(item),
+                      );
+                    },
+                  ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MockLibraryGridCard extends StatelessWidget {
+  const _MockLibraryGridCard({required this.item, required this.onTap});
+
+  final MockCollection item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: SpotifyTokens.radiusLargerAll,
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return MockArtwork(
+                      color: item.color,
+                      icon: item.icon,
+                      size: constraints.maxWidth,
+                      circular: item.kind == MockKind.artist,
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium,
+              ),
+              Text(
+                item.subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -941,11 +1093,13 @@ class _MockLibraryRow extends StatefulWidget {
     required this.item,
     required this.active,
     required this.onTap,
+    this.compact = false,
   });
 
   final MockCollection item;
   final bool active;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   State<_MockLibraryRow> createState() => _MockLibraryRowState();
@@ -972,16 +1126,16 @@ class _MockLibraryRowState extends State<_MockLibraryRow> {
           onTap: widget.onTap,
           borderRadius: SpotifyTokens.radiusLargerAll,
           child: Padding(
-            padding: const EdgeInsets.all(8),
+            padding: EdgeInsets.all(widget.compact ? 4 : 8),
             child: Row(
               children: <Widget>[
                 MockArtwork(
                   color: item.color,
                   icon: item.icon,
-                  size: 48,
+                  size: widget.compact ? 40 : 48,
                   circular: item.kind == MockKind.artist,
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: widget.compact ? 8 : 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
