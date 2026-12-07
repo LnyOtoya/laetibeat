@@ -976,18 +976,22 @@ class _MockLibraryState extends State<_MockLibrary> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: <Widget>[
-                for (var index = 1; index < 4; index++) ...<Widget>[
-                  if (index > 1) const SizedBox(width: 8),
-                  _MockChip(
-                    label: const <String>['', '播放列表', '艺术家', '专辑'][index],
-                    selected: _filter == index,
-                    onTap: () =>
-                        setState(() => _filter = _filter == index ? 0 : index),
-                  ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (var index = 1; index < 4; index++) ...<Widget>[
+                    if (index > 1) const SizedBox(width: 8),
+                    _MockChip(
+                      label: const <String>['', '播放列表', '艺术家', '专辑'][index],
+                      selected: _filter == index,
+                      onTap: () => setState(
+                        () => _filter = _filter == index ? 0 : index,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           Padding(
