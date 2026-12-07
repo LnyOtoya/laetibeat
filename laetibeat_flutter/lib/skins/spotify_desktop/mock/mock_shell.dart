@@ -229,12 +229,12 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                 _rightVisible && constraints.maxWidth >= 980;
                             final leftBase = collapsed
                                 ? 72.0
-                                : _leftWidth.clamp(240.0, 400.0);
+                                : _leftWidth.clamp(280.0, 400.0);
                             final rightLimit =
                                 (constraints.maxWidth -
                                         leftBase -
                                         (showRight ? 400.0 : 0.0) -
-                                        16.0)
+                                        32.0)
                                     .clamp(280.0, 420.0);
                             final rightWidth =
                                 (_rightWidth ?? (constraints.maxWidth * .24))
@@ -243,11 +243,11 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                 (constraints.maxWidth -
                                         (showRight ? rightWidth : 0.0) -
                                         400.0 -
-                                        16.0)
-                                    .clamp(240.0, 400.0);
+                                        32.0)
+                                    .clamp(280.0, 400.0);
                             final leftWidth = collapsed
                                 ? 72.0
-                                : leftBase.clamp(240.0, leftLimit);
+                                : leftBase.clamp(280.0, leftLimit);
                             return Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -267,10 +267,19 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                   ),
                                   if (!collapsed)
                                     _MockResizer(
-                                      onDrag: (delta) => setState(
-                                        () => _leftWidth = (_leftWidth + delta)
-                                            .clamp(240.0, 400.0),
-                                      ),
+                                      onDrag: (delta) {
+                                        final next = _leftWidth + delta;
+                                        if (next < 200) {
+                                          setState(() => _leftCollapsed = true);
+                                        } else {
+                                          setState(
+                                            () => _leftWidth = next.clamp(
+                                              280.0,
+                                              400.0,
+                                            ),
+                                          );
+                                        }
+                                      },
                                     )
                                   else
                                     const SizedBox(width: 8),
@@ -282,8 +291,8 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                   if (showRight) ...<Widget>[
                                     _MockResizer(
                                       onDrag: (delta) => setState(
-                                        () => _rightWidth = (rightWidth + delta)
-                                            .clamp(280.0, 420.0),
+                                        () => _rightWidth = (rightWidth - delta)
+                                            .clamp(280.0, rightLimit),
                                       ),
                                     ),
                                     SizedBox(
