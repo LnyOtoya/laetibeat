@@ -527,6 +527,13 @@ class MockCollectionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (collection.kind == MockKind.artist) {
+      return _MockArtistPage(
+        collection: collection,
+        currentTrackId: currentTrackId,
+        onPlay: onPlay,
+      );
+    }
     final theme = Theme.of(context);
     final circular = collection.kind == MockKind.artist;
     return DecoratedBox(
@@ -617,6 +624,133 @@ class MockCollectionPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MockArtistPage extends StatelessWidget {
+  const _MockArtistPage({
+    required this.collection,
+    required this.currentTrackId,
+    required this.onPlay,
+  });
+
+  final MockCollection collection;
+  final String currentTrackId;
+  final ValueChanged<MockCollection> onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final albums = mockShelves
+        .firstWhere((shelf) => shelf.title == '热门专辑')
+        .items;
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: <Widget>[
+        SizedBox(
+          height: 340,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              MockArtwork(
+                color: collection.color,
+                icon: Icons.person,
+                size: 340,
+                radius: BorderRadius.zero,
+              ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[Colors.transparent, Color(0xCC121212)],
+                    stops: <double>[.35, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 24,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      '已验证艺术家',
+                      style: TextStyle(
+                        color: SpotifyTokens.textBase,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      collection.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SpotifyTokens.textBase,
+                        fontSize: 72,
+                        height: 1.05,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Row(
+            children: <Widget>[
+              MockGreenPlay(size: 56, onPressed: () => onPlay(collection)),
+              const SizedBox(width: 24),
+              OutlinedButton(
+                onPressed: () {},
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: SpotifyTokens.textSubdued),
+                  foregroundColor: SpotifyTokens.textBase,
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text('关注'),
+              ),
+              const SizedBox(width: 16),
+              IconButton(
+                tooltip: '更多',
+                icon: const Icon(Icons.more_horiz, size: 28),
+                color: SpotifyTokens.textSubdued,
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          child: Text('热门歌曲', style: theme.textTheme.headlineMedium),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: MockTrackTable(
+            tracks: collection.tracks,
+            currentId: currentTrackId,
+            showHeader: false,
+            onPlay: (_) => onPlay(collection),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: MockShelfRow(
+            shelf: MockShelf(title: '专辑', items: albums, showAll: false),
+            onOpen: (_) {},
+            onPlay: onPlay,
+          ),
+        ),
+        const SizedBox(height: 32),
+      ],
     );
   }
 }
