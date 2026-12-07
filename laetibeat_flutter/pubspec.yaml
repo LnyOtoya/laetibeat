@@ -112,6 +112,9 @@ flutter:
     - family: Noto Sans KR
       fonts:
         - asset: assets/fonts/NotoSansKR.ttf
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

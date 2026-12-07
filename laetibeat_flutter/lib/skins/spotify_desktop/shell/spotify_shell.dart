@@ -81,10 +81,10 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                 final navigator = _mainNavigatorKey.currentState;
                 if (navigator?.canPop() == true) navigator!.pop();
               },
-              onSearch: () {
+              onSearch: (query) {
                 _mainNavigatorKey.currentState?.push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const SpotifySearchPage(),
+                    builder: (_) => SpotifySearchPage(initialQuery: query),
                   ),
                 );
               },
@@ -180,7 +180,7 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
   }
 }
 
-class _TopBar extends ConsumerWidget {
+class _TopBar extends ConsumerStatefulWidget {
   const _TopBar({
     required this.onBack,
     required this.onSearch,
@@ -189,12 +189,37 @@ class _TopBar extends ConsumerWidget {
   });
 
   final VoidCallback onBack;
-  final VoidCallback onSearch;
+  final ValueChanged<String> onSearch;
   final VoidCallback onHome;
   final VoidCallback onSettings;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_TopBar> createState() => _TopBarState();
+}
+
+class _TopBarState extends ConsumerState<_TopBar> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _submitSearch() {
+    final query = _searchController.text.trim();
+    if (query.isEmpty) return;
+    widget.onSearch(query);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final window = ref.read(windowServiceProvider);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: SpotifyTokens.panelGap),
@@ -207,7 +232,7 @@ class _TopBar extends ConsumerWidget {
                 _CircleButton(
                   icon: Icons.chevron_left,
                   tooltip: '后退',
-                  onPressed: onBack,
+                  onPressed: widget.onBack,
                 ),
                 const SizedBox(width: 8),
                 _CircleButton(
@@ -224,14 +249,13 @@ class _TopBar extends ConsumerWidget {
                 constraints: const BoxConstraints(maxWidth: 546),
                 child: Row(
                   children: <Widget>[
-                    _HomeButton(onPressed: onHome),
+                    _HomeButton(onPressed: widget.onHome),
                     const SizedBox(width: 8),
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onPanStart: (_) => window.startDragging(),
                         onDoubleTap: window.toggleMaximize,
-                        onTap: onSearch,
                         child: Container(
                           height: 48,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -241,24 +265,34 @@ class _TopBar extends ConsumerWidget {
                               Radius.circular(500),
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: <Widget>[
-                              Icon(
+                              const Icon(
                                 Icons.search,
                                 color: SpotifyTokens.textSubdued,
                                 size: 24,
                               ),
-                              SizedBox(width: 12),
+                              const SizedBox(width: 12),
                               Expanded(
-                                child: Text(
-                                  '你想播放什么？',
-                                  style: TextStyle(
-                                    color: SpotifyTokens.textSubdued,
+                                child: TextField(
+                                  controller: _searchController,
+                                  onSubmitted: (_) => _submitSearch(),
+                                  style: const TextStyle(
+                                    color: SpotifyTokens.textBase,
                                     fontSize: 16,
+                                  ),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    border: InputBorder.none,
+                                    hintText: '你想播放什么？',
+                                    hintStyle: TextStyle(
+                                      color: SpotifyTokens.textSubdued,
+                                      fontSize: 16,
+                                    ),
                                   ),
                                 ),
                               ),
-                              Icon(
+                              const Icon(
                                 Icons.explore_outlined,
                                 color: SpotifyTokens.textSubdued,
                                 size: 20,
@@ -277,7 +311,7 @@ class _TopBar extends ConsumerWidget {
           PopupMenuButton<String>(
             tooltip: '账号',
             onSelected: (value) {
-              if (value == 'settings') onSettings();
+              if (value == 'settings') widget.onSettings();
             },
             itemBuilder: (_) => const <PopupMenuEntry<String>>[
               PopupMenuItem<String>(value: 'settings', child: Text('设置')),

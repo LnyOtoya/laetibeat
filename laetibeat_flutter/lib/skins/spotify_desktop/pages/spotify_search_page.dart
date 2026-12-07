@@ -17,7 +17,9 @@ import 'spotify_collection_page.dart';
 enum _SearchCategory { songs, playlists, albums, artists }
 
 class SpotifySearchPage extends ConsumerStatefulWidget {
-  const SpotifySearchPage({super.key});
+  const SpotifySearchPage({super.key, this.initialQuery = ''});
+
+  final String initialQuery;
 
   @override
   ConsumerState<SpotifySearchPage> createState() => _SpotifySearchPageState();
@@ -27,6 +29,16 @@ class _SpotifySearchPageState extends ConsumerState<SpotifySearchPage> {
   final TextEditingController _controller = TextEditingController();
   _SearchCategory _category = _SearchCategory.songs;
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialQuery.trim();
+    if (initial.isNotEmpty) {
+      _controller.text = initial;
+      _query = initial;
+    }
+  }
 
   @override
   void dispose() {

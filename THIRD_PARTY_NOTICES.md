@@ -103,6 +103,7 @@ texts should be retained when distributing binaries.
 ## Fonts
 
 - **Google Sans Flex**
+- **Figtree** (desktop Spotify skin, SIL Open Font License 1.1)
 - **Noto Sans SC / TC / JP / KR**
 
 These font families are distributed under the SIL Open Font License 1.1 unless

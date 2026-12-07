@@ -49,5 +49,5 @@ abstract final class SpotifyTokens {
   static const double pageHorizontalPadding = 24;
 
   // Type
-  static const String fontFamily = 'Google Sans Flex';
+  static const String fontFamily = 'Figtree';
 }
