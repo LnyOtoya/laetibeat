@@ -41,56 +41,64 @@ class _MockHomePageState extends State<MockHomePage> {
           colors: <Color>[Color(0x9946465A), SpotifyTokens.backgroundBase],
         ),
       ),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+      child: Column(
         children: <Widget>[
-          SizedBox(
-            height: 32,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: mockHomeChips.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (BuildContext context, int index) {
-                final chip = mockHomeChips[index];
-                final selected = chip == _chip;
-                return _MockChip(
-                  label: chip,
-                  selected: selected,
-                  onTap: () => setState(() => _chip = chip),
-                );
-              },
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+            child: SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: mockHomeChips.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (BuildContext context, int index) {
+                  final chip = mockHomeChips[index];
+                  final selected = chip == _chip;
+                  return _MockChip(
+                    label: chip,
+                    selected: selected,
+                    onTap: () => setState(() => _chip = chip),
+                  );
+                },
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          if (_chip == 'All')
-            MockShortcutGrid(
-              items: shortcuts,
-              onOpen: widget.onOpen,
-              onPlay: widget.onPlay,
-            ),
-          for (final shelf in visibleShelves)
-            MockShelfRow(
-              shelf: shelf,
-              onOpen: widget.onOpen,
-              onPlay: widget.onPlay,
-              onShowAll: () {},
-            ),
-          const SizedBox(height: 24),
-          Text('为你推荐', style: theme.textTheme.headlineMedium),
-          const SizedBox(height: 12),
-          MockTrackTable(
-            tracks: mockTracks,
-            currentId: widget.currentTrackId,
-            onPlay: (index) => widget.onPlay(
-              MockCollection(
-                id: 'home-tracks',
-                title: '为你推荐',
-                subtitle: '',
-                kind: MockKind.playlist,
-                color: SpotifyTokens.backgroundHighlight,
-                icon: Icons.music_note,
-                tracks: mockTracks,
-              ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+              children: <Widget>[
+                if (_chip == 'All')
+                  MockShortcutGrid(
+                    items: shortcuts,
+                    onOpen: widget.onOpen,
+                    onPlay: widget.onPlay,
+                  ),
+                for (final shelf in visibleShelves)
+                  MockShelfRow(
+                    shelf: shelf,
+                    onOpen: widget.onOpen,
+                    onPlay: widget.onPlay,
+                    onShowAll: () {},
+                  ),
+                const SizedBox(height: 24),
+                Text('为你推荐', style: theme.textTheme.headlineMedium),
+                const SizedBox(height: 12),
+                MockTrackTable(
+                  tracks: mockTracks,
+                  currentId: widget.currentTrackId,
+                  onPlay: (index) => widget.onPlay(
+                    MockCollection(
+                      id: 'home-tracks',
+                      title: '为你推荐',
+                      subtitle: '',
+                      kind: MockKind.playlist,
+                      color: SpotifyTokens.backgroundHighlight,
+                      icon: Icons.music_note,
+                      tracks: mockTracks,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -203,38 +211,182 @@ class _MockSearchPageState extends State<MockSearchPage> {
             ],
           ),
           const SizedBox(height: 24),
-          if (_filter != 1) ...<Widget>[
-            Text('热门结果', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 260,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: collections.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (BuildContext context, int index) {
-                  final item = collections[index];
-                  return SizedBox(
-                    width: 180,
-                    child: MockCardTile(
-                      collection: item,
-                      onTap: () => widget.onOpen(item),
-                      onPlay: () => widget.onPlay(item),
+          if (_filter != 1)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text('最佳结果', style: theme.textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      _MockTopResult(
+                        item: collections.first,
+                        onTap: () => widget.onOpen(collections.first),
+                        onPlay: () => widget.onPlay(collections.first),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_filter != 2 && _filter != 3) ...<Widget>[
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text('歌曲', style: theme.textTheme.titleLarge),
+                        const SizedBox(height: 8),
+                        MockTrackTable(
+                          tracks: resultTracks.take(4).toList(growable: false),
+                          currentId: widget.currentTrackId,
+                          showHeader: false,
+                          showAlbum: false,
+                          onPlay: (index) {},
+                        ),
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                ],
+              ],
             ),
-          ],
           const SizedBox(height: 24),
-          Text('单曲', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          MockTrackTable(
-            tracks: resultTracks,
-            currentId: widget.currentTrackId,
-            onPlay: (index) {},
+          Text('歌单', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 260,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: collections.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (BuildContext context, int index) {
+                final item = collections[index];
+                return SizedBox(
+                  width: 180,
+                  child: MockCardTile(
+                    collection: item,
+                    onTap: () => widget.onOpen(item),
+                    onPlay: () => widget.onPlay(item),
+                  ),
+                );
+              },
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MockTopResult extends StatefulWidget {
+  const _MockTopResult({
+    required this.item,
+    required this.onTap,
+    required this.onPlay,
+  });
+
+  final MockCollection item;
+  final VoidCallback onTap;
+  final VoidCallback onPlay;
+
+  @override
+  State<_MockTopResult> createState() => _MockTopResultState();
+}
+
+class _MockTopResultState extends State<_MockTopResult> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: _hovered
+            ? SpotifyTokens.backgroundElevatedHighlight
+            : SpotifyTokens.backgroundHighlight,
+        borderRadius: SpotifyTokens.radiusLarger2All,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Stack(
+              children: <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    MockArtwork(
+                      color: item.color,
+                      icon: item.icon,
+                      size: 92,
+                      radius: SpotifyTokens.radiusBaseAll,
+                      circular: item.kind == MockKind.artist,
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SpotifyTokens.textBase,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.6,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: SpotifyTokens.tintedBase,
+                            borderRadius: BorderRadius.circular(500),
+                          ),
+                          child: Text(
+                            item.kind == MockKind.artist ? '艺术家' : '歌单',
+                            style: const TextStyle(
+                              color: SpotifyTokens.textBase,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            item.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: SpotifyTokens.textSubdued,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: AnimatedOpacity(
+                    opacity: _hovered ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: MockGreenPlay(size: 48, onPressed: widget.onPlay),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
