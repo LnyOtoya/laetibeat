@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/services/window_service.dart';
 import '../../../app/app_mode.dart';
 import '../../../src/rust/api/online.dart' as rust_online;
+import '../../../src/rust/api/simple.dart' as rust;
 import '../../../widgets/player/player_provider.dart';
 import '../../../widgets/remote_browser_provider.dart';
 import '../../../widgets/settings/music_library_provider.dart';
@@ -27,6 +28,7 @@ class SpotifyShell extends ConsumerStatefulWidget {
 class _SpotifyShellState extends ConsumerState<SpotifyShell> {
   bool _leftCollapsed = false;
   bool _rightVisible = true;
+  _RightPanelKind _rightPanel = _RightPanelKind.nowPlaying;
   final GlobalKey<NavigatorState> _mainNavigatorKey =
       GlobalKey<NavigatorState>();
 
@@ -133,7 +135,17 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                         const SizedBox(width: SpotifyTokens.panelGap),
                         SizedBox(
                           width: rightWidth,
-                          child: const _NowPlayingPanel(),
+                          child: _RightPanel(
+                            panel: _rightPanel,
+                            onClose: () =>
+                                setState(() => _rightVisible = false),
+                            onShowQueue: () => setState(
+                              () => _rightPanel = _RightPanelKind.queue,
+                            ),
+                            onShowNowPlaying: () => setState(
+                              () => _rightPanel = _RightPanelKind.nowPlaying,
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -145,9 +157,21 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
           SizedBox(
             height: SpotifyTokens.playerBarHeight,
             child: _PlayerBar(
-              onToggleRight: () =>
-                  setState(() => _rightVisible = !_rightVisible),
-              onOpenQueue: () => setState(() => _rightVisible = true),
+              onToggleRight: () {
+                if (_rightVisible &&
+                    _rightPanel == _RightPanelKind.nowPlaying) {
+                  setState(() => _rightVisible = false);
+                } else {
+                  setState(() {
+                    _rightVisible = true;
+                    _rightPanel = _RightPanelKind.nowPlaying;
+                  });
+                }
+              },
+              onOpenQueue: () => setState(() {
+                _rightVisible = true;
+                _rightPanel = _RightPanelKind.queue;
+              }),
             ),
           ),
         ],
@@ -858,133 +882,286 @@ class _MainPanel extends StatelessWidget {
   }
 }
 
+enum _RightPanelKind { nowPlaying, queue }
+
+class _RightPanel extends StatelessWidget {
+  const _RightPanel({
+    required this.panel,
+    required this.onClose,
+    required this.onShowQueue,
+    required this.onShowNowPlaying,
+  });
+
+  final _RightPanelKind panel;
+  final VoidCallback onClose;
+  final VoidCallback onShowQueue;
+  final VoidCallback onShowNowPlaying;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: SpotifyTokens.backgroundBase,
+        borderRadius: SpotifyTokens.radiusLarger2All,
+      ),
+      child: switch (panel) {
+        _RightPanelKind.nowPlaying => _NowPlayingPanel(
+          onClose: onClose,
+          onShowQueue: onShowQueue,
+        ),
+        _RightPanelKind.queue => _QueuePanel(
+          onClose: onClose,
+          onShowNowPlaying: onShowNowPlaying,
+        ),
+      },
+    );
+  }
+}
+
 class _NowPlayingPanel extends ConsumerWidget {
-  const _NowPlayingPanel();
+  const _NowPlayingPanel({required this.onClose, required this.onShowQueue});
+
+  final VoidCallback onClose;
+  final VoidCallback onShowQueue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final player = ref.watch(playerProvider);
     final track = player.current;
-    final queue = player.queue;
-    final next = <dynamic>[];
+    final next = <rust.UiTrack>[];
     for (
       var i = player.currentIndex + 1;
-      i < queue.length && next.length < 3;
+      i < player.queue.length && next.length < 3;
       i++
     ) {
-      next.add(queue[i]);
+      next.add(player.queue[i]);
     }
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: SpotifyTokens.backgroundBase,
-        borderRadius: SpotifyTokens.radiusLarger2All,
-      ),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: <Widget>[
-          Row(
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(child: Text('正在播放', style: theme.textTheme.titleLarge)),
+            IconButton(
+              tooltip: '更多',
+              icon: const Icon(Icons.more_horiz),
+              onPressed: () {},
+            ),
+            IconButton(
+              tooltip: '关闭',
+              icon: const Icon(Icons.close),
+              onPressed: onClose,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AspectRatio(
+          aspectRatio: 1,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              return SpotifyCover(
+                track: track,
+                size: constraints.maxWidth,
+                borderRadius: SpotifyTokens.radiusLarger2All,
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          track?.title ?? '当前播放歌曲',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          track?.artist ?? '艺术家',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: <Widget>[
+            IconButton(
+              tooltip: '喜欢',
+              icon: const Icon(Icons.favorite_border),
+              onPressed: () {},
+            ),
+            IconButton(
+              tooltip: '添加到播放列表',
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed: () {},
+            ),
+            const Spacer(),
+            TextButton(onPressed: onShowQueue, child: const Text('打开队列')),
+          ],
+        ),
+        if (next.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          Text('接下来', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          for (final item in next)
+            _QueueTrackRow(
+              track: item,
+              onTap: () => ref
+                  .read(playerProvider.notifier)
+                  .play(player.queue.indexOf(item)),
+            ),
+        ],
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: const BoxDecoration(
+            color: SpotifyTokens.backgroundElevatedBase,
+            borderRadius: SpotifyTokens.radiusLarger2All,
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Expanded(child: Text('正在播放', style: theme.textTheme.titleLarge)),
-              IconButton(
-                tooltip: '更多',
-                icon: const Icon(Icons.more_horiz),
-                onPressed: () {},
+              Text(
+                '歌词',
+                style: TextStyle(
+                  color: SpotifyTokens.textBase,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+              SizedBox(height: 12),
+              Text(
+                '当前歌词会显示在这里',
+                style: TextStyle(color: SpotifyTokens.textSubdued),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          AspectRatio(
-            aspectRatio: 1,
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                return SpotifyCover(
-                  url: track?.coverId,
-                  size: constraints.maxWidth,
-                  borderRadius: SpotifyTokens.radiusLarger2All,
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            track?.title ?? '当前播放歌曲',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            track?.artist ?? '艺术家',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium,
-          ),
-          if (next.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 20),
-            Text('接下来', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            for (final item in next)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: <Widget>[
-                    SpotifyCover(
-                      url: item.coverId,
-                      size: 40,
-                      borderRadius: SpotifyTokens.radiusBaseAll,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          Text(
-                            item.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QueuePanel extends ConsumerWidget {
+  const _QueuePanel({required this.onClose, required this.onShowNowPlaying});
+
+  final VoidCallback onClose;
+  final VoidCallback onShowNowPlaying;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final player = ref.watch(playerProvider);
+    final queue = player.queue;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+          child: Row(
+            children: <Widget>[
+              Expanded(child: Text('队列', style: theme.textTheme.titleLarge)),
+              TextButton(
+                onPressed: onShowNowPlaying,
+                child: const Text('正在播放'),
               ),
-          ],
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              color: SpotifyTokens.backgroundElevatedBase,
-              borderRadius: SpotifyTokens.radiusLarger2All,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const <Widget>[
-                Text(
-                  '歌词',
-                  style: TextStyle(
-                    color: SpotifyTokens.textBase,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-                SizedBox(height: 12),
-                Text(
-                  '当前歌词会显示在这里',
-                  style: TextStyle(color: SpotifyTokens.textSubdued),
-                ),
-              ],
-            ),
+              IconButton(
+                tooltip: '关闭',
+                icon: const Icon(Icons.close),
+                onPressed: onClose,
+              ),
+            ],
           ),
-        ],
+        ),
+        Expanded(
+          child: queue.isEmpty
+              ? const Center(
+                  child: Text(
+                    '队列是空的',
+                    style: TextStyle(color: SpotifyTokens.textSubdued),
+                  ),
+                )
+              : ReorderableListView.builder(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  itemCount: queue.length,
+                  onReorder: ref.read(playerProvider.notifier).reorderQueue,
+                  itemBuilder: (BuildContext context, int index) {
+                    final track = queue[index];
+                    return _QueueTrackRow(
+                      key: ValueKey<String>('queue-$index-${track.id}'),
+                      track: track,
+                      trailing: ReorderableDragStartListener(
+                        index: index,
+                        child: const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Icon(
+                            Icons.drag_handle,
+                            color: SpotifyTokens.textSubdued,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                      onTap: () =>
+                          ref.read(playerProvider.notifier).play(index),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QueueTrackRow extends StatelessWidget {
+  const _QueueTrackRow({
+    super.key,
+    required this.track,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final rust.UiTrack track;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: SpotifyTokens.radiusBaseAll,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: <Widget>[
+            SpotifyCover(
+              track: track,
+              size: 40,
+              borderRadius: SpotifyTokens.radiusBaseAll,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
       ),
     );
   }
@@ -1018,7 +1195,7 @@ class _PlayerBar extends ConsumerWidget {
                 children: <Widget>[
                   if (track != null) ...<Widget>[
                     SpotifyCover(
-                      url: track.coverId,
+                      track: track,
                       size: 56,
                       borderRadius: SpotifyTokens.radiusBaseAll,
                     ),
