@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/services/window_service.dart';
+import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../widgets/player/player_provider.dart';
+import '../../../widgets/settings/online_provider.dart';
+import '../pages/spotify_collection_page.dart';
 import '../pages/spotify_home_view.dart';
 import '../pages/spotify_search_page.dart';
 import '../widgets/spotify_cover.dart';
@@ -21,6 +24,42 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
   bool _rightVisible = true;
   final GlobalKey<NavigatorState> _mainNavigatorKey =
       GlobalKey<NavigatorState>();
+
+  void _goHome() {
+    _mainNavigatorKey.currentState?.popUntil((Route<dynamic> route) {
+      return route.isFirst;
+    });
+  }
+
+  void _openPlaylist(rust_online.UiOnlinePlaylist playlist) {
+    _mainNavigatorKey.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => SpotifyCollectionPage(
+          kind: SpotifyCollectionKind.playlist,
+          source: playlist.source,
+          id: playlist.id,
+          title: playlist.name,
+          subtitle: playlist.creator,
+          coverUrl: playlist.coverUrl,
+        ),
+      ),
+    );
+  }
+
+  void _openAlbum(rust_online.UiOnlineAlbum album) {
+    _mainNavigatorKey.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => SpotifyCollectionPage(
+          kind: SpotifyCollectionKind.album,
+          source: album.source,
+          id: album.id,
+          title: album.name,
+          subtitle: album.artist,
+          coverUrl: album.coverUrl,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +85,7 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                   ),
                 );
               },
+              onHome: _goHome,
             ),
           ),
           Expanded(
@@ -65,7 +105,11 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                     children: <Widget>[
                       SizedBox(
                         width: leftWidth,
-                        child: _LibraryPanel(collapsed: collapsed),
+                        child: _LibraryPanel(
+                          collapsed: collapsed,
+                          onPlaylist: _openPlaylist,
+                          onAlbum: _openAlbum,
+                        ),
                       ),
                       const SizedBox(width: SpotifyTokens.panelGap),
                       Expanded(
@@ -100,12 +144,14 @@ class _TopBar extends ConsumerWidget {
     required this.onToggleNowPlaying,
     required this.onBack,
     required this.onSearch,
+    required this.onHome,
   });
 
   final VoidCallback onToggleLibrary;
   final VoidCallback onToggleNowPlaying;
   final VoidCallback onBack;
   final VoidCallback onSearch;
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -135,7 +181,7 @@ class _TopBar extends ConsumerWidget {
           _CircleButton(
             icon: Icons.home_filled,
             tooltip: '首页',
-            onPressed: () {},
+            onPressed: onHome,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -257,101 +303,165 @@ class _CircleButton extends StatelessWidget {
   }
 }
 
-class _LibraryPanel extends StatelessWidget {
-  const _LibraryPanel({required this.collapsed});
+class _LibraryPanel extends ConsumerWidget {
+  const _LibraryPanel({
+    required this.collapsed,
+    required this.onPlaylist,
+    required this.onAlbum,
+  });
 
   final bool collapsed;
+  final ValueChanged<rust_online.UiOnlinePlaylist> onPlaylist;
+  final ValueChanged<rust_online.UiOnlineAlbum> onAlbum;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    if (collapsed) {
+      return const DecoratedBox(
+        decoration: BoxDecoration(
+          color: SpotifyTokens.backgroundBase,
+          borderRadius: SpotifyTokens.radiusLarger2All,
+        ),
+        child: Column(
+          children: <Widget>[
+            SizedBox(height: 16),
+            Icon(
+              Icons.library_music_outlined,
+              color: SpotifyTokens.textSubdued,
+            ),
+            SizedBox(height: 16),
+            Icon(Icons.favorite, color: SpotifyTokens.textSubdued),
+          ],
+        ),
+      );
+    }
+
+    final liked = ref.watch(onlineLikedPlaylistProvider).value;
+    final created =
+        ref
+            .watch(onlineCreatedPlaylistsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final collected =
+        ref
+            .watch(onlineCollectedPlaylistsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final albums =
+        ref
+            .watch(onlineCollectedAlbumsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlineAlbum>[];
+
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: SpotifyTokens.backgroundBase,
         borderRadius: SpotifyTokens.radiusLarger2All,
       ),
-      child: collapsed
-          ? Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
+            child: Row(
               children: <Widget>[
-                const SizedBox(height: 16),
-                IconButton(
-                  tooltip: '音乐库',
-                  icon: const Icon(Icons.library_music_outlined),
+                const Icon(
+                  Icons.library_music_outlined,
                   color: SpotifyTokens.textSubdued,
-                  onPressed: () {},
                 ),
+                const SizedBox(width: 12),
+                Text('你的音乐库', style: theme.textTheme.titleMedium),
+                const Spacer(),
                 IconButton(
                   tooltip: '创建',
                   icon: const Icon(Icons.add),
-                  color: SpotifyTokens.textSubdued,
                   onPressed: () {},
                 ),
               ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(
+              spacing: 8,
               children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
-                  child: Row(
-                    children: <Widget>[
-                      const Icon(
-                        Icons.library_music_outlined,
-                        color: SpotifyTokens.textSubdued,
-                      ),
-                      const SizedBox(width: 12),
-                      Text('你的音乐库', style: theme.textTheme.titleMedium),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: '创建',
-                        icon: const Icon(Icons.add),
-                        onPressed: () {},
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Wrap(
-                    spacing: 8,
-                    children: const <Widget>[
-                      _Chip(label: '播放列表'),
-                      _Chip(label: '艺术家'),
-                      _Chip(label: '专辑'),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    children: const <Widget>[
-                      _LibraryRow(
-                        icon: Icons.favorite,
-                        title: '我喜欢的音乐',
-                        subtitle: '播放列表',
-                        liked: true,
-                      ),
-                      _LibraryRow(
-                        icon: Icons.queue_music,
-                        title: '每日推荐',
-                        subtitle: '播放列表 · 30 首',
-                      ),
-                      _LibraryRow(
-                        icon: Icons.album_outlined,
-                        title: '收藏的专辑',
-                        subtitle: '专辑',
-                      ),
-                      _LibraryRow(
-                        icon: Icons.person_outline,
-                        title: '关注的艺术家',
-                        subtitle: '艺术家',
-                      ),
-                    ],
-                  ),
-                ),
+                _Chip(label: '播放列表'),
+                _Chip(label: '艺术家'),
+                _Chip(label: '专辑'),
               ],
             ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              children: <Widget>[
+                _LibraryRow(
+                  title: '我喜欢的音乐',
+                  subtitle: liked == null
+                      ? '播放列表'
+                      : '播放列表 · ${liked.trackCount} 首',
+                  coverUrl: liked?.coverUrl,
+                  liked: true,
+                  onTap: liked == null ? null : () => onPlaylist(liked),
+                ),
+                if (created.isNotEmpty) ...<Widget>[
+                  const _LibrarySectionLabel('创建的播放列表'),
+                  for (final playlist in created)
+                    _LibraryRow(
+                      title: playlist.name,
+                      subtitle: playlist.creator ?? '播放列表',
+                      coverUrl: playlist.coverUrl,
+                      onTap: () => onPlaylist(playlist),
+                    ),
+                ],
+                if (collected.isNotEmpty) ...<Widget>[
+                  const _LibrarySectionLabel('收藏的播放列表'),
+                  for (final playlist in collected)
+                    _LibraryRow(
+                      title: playlist.name,
+                      subtitle: playlist.creator ?? '播放列表',
+                      coverUrl: playlist.coverUrl,
+                      onTap: () => onPlaylist(playlist),
+                    ),
+                ],
+                if (albums.isNotEmpty) ...<Widget>[
+                  const _LibrarySectionLabel('收藏的专辑'),
+                  for (final album in albums)
+                    _LibraryRow(
+                      title: album.name,
+                      subtitle: album.artist ?? '专辑',
+                      coverUrl: album.coverUrl,
+                      onTap: () => onAlbum(album),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LibrarySectionLabel extends StatelessWidget {
+  const _LibrarySectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 6),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: SpotifyTokens.textSubdued,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -385,40 +495,49 @@ class _Chip extends StatelessWidget {
 
 class _LibraryRow extends StatelessWidget {
   const _LibraryRow({
-    required this.icon,
     required this.title,
     required this.subtitle,
+    this.coverUrl,
     this.liked = false,
+    this.onTap,
   });
 
-  final IconData icon;
   final String title;
   final String subtitle;
+  final String? coverUrl;
   final bool liked;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: SpotifyTokens.radiusLargerAll,
-      onTap: () {},
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Row(
           children: <Widget>[
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: liked
-                    ? SpotifyTokens.backgroundElevatedHighlight
-                    : SpotifyTokens.backgroundHighlight,
+            if (coverUrl?.trim().isNotEmpty == true)
+              SpotifyCover(
+                url: coverUrl,
+                size: 48,
                 borderRadius: SpotifyTokens.radiusBaseAll,
+              )
+            else
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: SpotifyTokens.backgroundHighlight,
+                  borderRadius: SpotifyTokens.radiusBaseAll,
+                ),
+                child: Icon(
+                  liked ? Icons.favorite : Icons.queue_music,
+                  color: liked
+                      ? SpotifyTokens.green
+                      : SpotifyTokens.textSubdued,
+                ),
               ),
-              child: Icon(
-                icon,
-                color: liked ? SpotifyTokens.green : SpotifyTokens.textSubdued,
-              ),
-            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
