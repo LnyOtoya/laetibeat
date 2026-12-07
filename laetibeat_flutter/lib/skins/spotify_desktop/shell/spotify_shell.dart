@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/services/window_service.dart';
 import '../../../widgets/player/player_provider.dart';
 import '../pages/spotify_home_view.dart';
+import '../pages/spotify_search_page.dart';
 import '../widgets/spotify_cover.dart';
 import '../spotify_tokens.dart';
 
@@ -37,6 +38,13 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
               onBack: () {
                 final navigator = _mainNavigatorKey.currentState;
                 if (navigator?.canPop() == true) navigator!.pop();
+              },
+              onSearch: () {
+                _mainNavigatorKey.currentState?.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SpotifySearchPage(),
+                  ),
+                );
               },
             ),
           ),
@@ -91,11 +99,13 @@ class _TopBar extends ConsumerWidget {
     required this.onToggleLibrary,
     required this.onToggleNowPlaying,
     required this.onBack,
+    required this.onSearch,
   });
 
   final VoidCallback onToggleLibrary;
   final VoidCallback onToggleNowPlaying;
   final VoidCallback onBack;
+  final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -133,6 +143,7 @@ class _TopBar extends ConsumerWidget {
               behavior: HitTestBehavior.translucent,
               onPanStart: (_) => window.startDragging(),
               onDoubleTap: window.toggleMaximize,
+              onTap: onSearch,
               child: Align(
                 alignment: Alignment.center,
                 child: ConstrainedBox(

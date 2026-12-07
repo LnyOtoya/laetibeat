@@ -1,0 +1,409 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/app_mode.dart';
+import '../../../src/rust/api/online.dart' as rust_online;
+import '../../../src/rust/api/simple.dart' as rust;
+import '../../../widgets/player/player_provider.dart';
+import '../../../widgets/settings/online_provider.dart';
+import '../spotify_tokens.dart';
+import '../widgets/spotify_media.dart';
+import '../widgets/spotify_track_row.dart';
+import 'spotify_collection_page.dart';
+
+enum _SearchCategory { songs, playlists, albums, artists }
+
+class SpotifySearchPage extends ConsumerStatefulWidget {
+  const SpotifySearchPage({super.key});
+
+  @override
+  ConsumerState<SpotifySearchPage> createState() => _SpotifySearchPageState();
+}
+
+class _SpotifySearchPageState extends ConsumerState<SpotifySearchPage> {
+  final TextEditingController _controller = TextEditingController();
+  _SearchCategory _category = _SearchCategory.songs;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit(String value) {
+    final query = value.trim();
+    setState(() => _query = query);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = ref.watch(appModeProvider);
+    final source = mode.hostId ?? 'netease';
+    return ColoredBox(
+      color: SpotifyTokens.backgroundBase,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+            child: TextField(
+              controller: _controller,
+              autofocus: true,
+              onSubmitted: _submit,
+              style: const TextStyle(
+                color: SpotifyTokens.textBase,
+                fontSize: 18,
+              ),
+              decoration: InputDecoration(
+                hintText: '搜索歌曲、歌单、专辑或艺术家',
+                filled: true,
+                fillColor: SpotifyTokens.backgroundElevatedBase,
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: SpotifyTokens.textSubdued,
+                ),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '清除',
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          _controller.clear();
+                          _submit('');
+                        },
+                      ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(500),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Wrap(
+              spacing: 8,
+              children: <Widget>[
+                for (final category in _SearchCategory.values)
+                  _FilterChip(
+                    label: switch (category) {
+                      _SearchCategory.songs => '单曲',
+                      _SearchCategory.playlists => '歌单',
+                      _SearchCategory.albums => '专辑',
+                      _SearchCategory.artists => '艺术家',
+                    },
+                    selected: category == _category,
+                    onTap: () => setState(() => _category = category),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _query.isEmpty
+                ? const _EmptySearch()
+                : _SearchResults(
+                    source: source,
+                    query: _query,
+                    category: _category,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? SpotifyTokens.textBase
+          : SpotifyTokens.backgroundElevatedBase,
+      borderRadius: BorderRadius.circular(500),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(500),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? SpotifyTokens.black : SpotifyTokens.textBase,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchResults extends ConsumerWidget {
+  const _SearchResults({
+    required this.source,
+    required this.query,
+    required this.category,
+  });
+
+  final String source;
+  final String query;
+  final _SearchCategory category;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = (source: source, query: query, limit: 50, offset: 0);
+    return switch (category) {
+      _SearchCategory.songs => _SongResults(
+        provider: ref.watch(onlineSongSearchProvider(key)),
+        query: query,
+      ),
+      _SearchCategory.playlists => _PlaylistResults(
+        provider: ref.watch(onlinePlaylistSearchProvider(key)),
+      ),
+      _SearchCategory.albums => _AlbumResults(
+        provider: ref.watch(onlineAlbumSearchProvider(key)),
+      ),
+      _SearchCategory.artists => _ArtistResults(
+        provider: ref.watch(onlineArtistSearchProvider(key)),
+      ),
+    };
+  }
+}
+
+class _SongResults extends ConsumerWidget {
+  const _SongResults({required this.provider, required this.query});
+
+  final AsyncValue<List<rust.UiTrack>> provider;
+  final String query;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return provider.when(
+      loading: () => const _Loading(),
+      error: (Object error, StackTrace? stack) => _Error(message: '$error'),
+      data: (List<rust.UiTrack> tracks) {
+        if (tracks.isEmpty) return const _Empty(message: '没有找到歌曲');
+        return ListView.builder(
+          itemCount: tracks.length,
+          itemBuilder: (BuildContext context, int index) {
+            return SpotifyTrackRow(
+              index: index,
+              track: tracks[index],
+              onTap: () => ref
+                  .read(playerProvider.notifier)
+                  .load(tracks, index, source: '搜索：$query'),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _PlaylistResults extends ConsumerWidget {
+  const _PlaylistResults({required this.provider});
+
+  final AsyncValue<List<rust_online.UiOnlinePlaylist>> provider;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return provider.when(
+      loading: () => const _Loading(),
+      error: (Object error, StackTrace? stack) => _Error(message: '$error'),
+      data: (List<rust_online.UiOnlinePlaylist> playlists) {
+        if (playlists.isEmpty) return const _Empty(message: '没有找到歌单');
+        return _ResultGrid(
+          items: playlists
+              .map(
+                (playlist) => SpotifyShelfItem(
+                  title: playlist.name,
+                  subtitle: playlist.creator ?? '播放列表',
+                  coverUrl: playlist.coverUrl,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SpotifyCollectionPage(
+                        kind: SpotifyCollectionKind.playlist,
+                        source: playlist.source,
+                        id: playlist.id,
+                        title: playlist.name,
+                        subtitle: playlist.creator,
+                        coverUrl: playlist.coverUrl,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        );
+      },
+    );
+  }
+}
+
+class _AlbumResults extends ConsumerWidget {
+  const _AlbumResults({required this.provider});
+
+  final AsyncValue<List<rust_online.UiOnlineAlbum>> provider;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return provider.when(
+      loading: () => const _Loading(),
+      error: (Object error, StackTrace? stack) => _Error(message: '$error'),
+      data: (List<rust_online.UiOnlineAlbum> albums) {
+        if (albums.isEmpty) return const _Empty(message: '没有找到专辑');
+        return _ResultGrid(
+          items: albums
+              .map(
+                (album) => SpotifyShelfItem(
+                  title: album.name,
+                  subtitle: album.artist ?? '专辑',
+                  coverUrl: album.coverUrl,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SpotifyCollectionPage(
+                        kind: SpotifyCollectionKind.album,
+                        source: album.source,
+                        id: album.id,
+                        title: album.name,
+                        subtitle: album.artist,
+                        coverUrl: album.coverUrl,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        );
+      },
+    );
+  }
+}
+
+class _ArtistResults extends ConsumerWidget {
+  const _ArtistResults({required this.provider});
+
+  final AsyncValue<List<OnlineArtist>> provider;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return provider.when(
+      loading: () => const _Loading(),
+      error: (Object error, StackTrace? stack) => _Error(message: '$error'),
+      data: (List<OnlineArtist> artists) {
+        if (artists.isEmpty) return const _Empty(message: '没有找到艺术家');
+        return _ResultGrid(
+          items: artists
+              .map(
+                (artist) => SpotifyShelfItem(
+                  title: artist.name,
+                  subtitle: artist.trackCount > 0
+                      ? '${artist.trackCount} 首歌曲'
+                      : '艺术家',
+                  coverUrl: artist.coverUrl,
+                ),
+              )
+              .toList(growable: false),
+        );
+      },
+    );
+  }
+}
+
+class _ResultGrid extends StatelessWidget {
+  const _ResultGrid({required this.items});
+
+  final List<SpotifyShelfItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 200,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.70,
+      ),
+      itemCount: items.length,
+      itemBuilder: (BuildContext context, int index) {
+        return SpotifyMediaCard(item: items[index]);
+      },
+    );
+  }
+}
+
+class _EmptySearch extends StatelessWidget {
+  const _EmptySearch();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Text(
+        '搜索歌曲、歌单、专辑或艺术家',
+        style: TextStyle(color: SpotifyTokens.textSubdued, fontSize: 16),
+      ),
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: CircularProgressIndicator(color: SpotifyTokens.green),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text(
+        message,
+        style: const TextStyle(color: SpotifyTokens.textSubdued, fontSize: 16),
+      ),
+    );
+  }
+}
+
+class _Error extends StatelessWidget {
+  const _Error({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          '搜索失败：$message',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: SpotifyTokens.textSubdued),
+        ),
+      ),
+    );
+  }
+}
