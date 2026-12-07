@@ -8,6 +8,7 @@ import '../../../widgets/player/player_provider.dart';
 import '../../../widgets/remote_browser_provider.dart';
 import '../../../widgets/settings/music_library_provider.dart';
 import '../../../widgets/settings/online_provider.dart';
+import '../../../widgets/settings/persistence.dart';
 import '../../../widgets/settings/subsonic_provider.dart';
 import '../spotify_tokens.dart';
 import '../widgets/spotify_media.dart';
@@ -27,12 +28,17 @@ class SpotifySearchPage extends ConsumerStatefulWidget {
 
 class _SpotifySearchPageState extends ConsumerState<SpotifySearchPage> {
   final TextEditingController _controller = TextEditingController();
+  static const String _recentKey = 'search.recent_queries.netease';
   _SearchCategory _category = _SearchCategory.songs;
   String _query = '';
+  List<String> _recentSearches = const <String>[];
 
   @override
   void initState() {
     super.initState();
+    _recentSearches =
+        ref.read(sharedPreferencesProvider).getStringList(_recentKey) ??
+        const <String>[];
     final initial = widget.initialQuery.trim();
     if (initial.isNotEmpty) {
       _controller.text = initial;
@@ -46,9 +52,22 @@ class _SpotifySearchPageState extends ConsumerState<SpotifySearchPage> {
     super.dispose();
   }
 
-  void _submit(String value) {
+  Future<void> _submit(String value) async {
     final query = value.trim();
     setState(() => _query = query);
+    if (query.isEmpty) return;
+    final next = <String>[
+      query,
+      ..._recentSearches.where((item) => item != query),
+    ];
+    if (next.length > 8) next.removeRange(8, next.length);
+    setState(() => _recentSearches = next);
+    await ref.read(sharedPreferencesProvider).setStringList(_recentKey, next);
+  }
+
+  Future<void> _clearRecent() async {
+    setState(() => _recentSearches = const <String>[]);
+    await ref.read(sharedPreferencesProvider).remove(_recentKey);
   }
 
   @override
@@ -117,7 +136,14 @@ class _SpotifySearchPageState extends ConsumerState<SpotifySearchPage> {
           const SizedBox(height: 12),
           Expanded(
             child: _query.isEmpty
-                ? const _EmptySearch()
+                ? _SearchLanding(
+                    recentSearches: _recentSearches,
+                    onSelect: (query) {
+                      _controller.text = query;
+                      _submit(query);
+                    },
+                    onClearRecent: _clearRecent,
+                  )
                 : switch (mode) {
                     AppMode.local => _LocalSearchResults(query: _query),
                     AppMode.subsonic => _SubsonicSearchResults(query: _query),
@@ -441,16 +467,115 @@ class _ResultGrid extends StatelessWidget {
   }
 }
 
-class _EmptySearch extends StatelessWidget {
-  const _EmptySearch();
+class _SearchLanding extends StatelessWidget {
+  const _SearchLanding({
+    required this.recentSearches,
+    required this.onSelect,
+    required this.onClearRecent,
+  });
+
+  static const List<String> _categories = <String>[
+    '流行',
+    '摇滚',
+    '嘻哈',
+    '电子',
+    'R&B',
+    '爵士',
+    '古典',
+    '民谣',
+    '影视',
+    '游戏',
+    '运动',
+    '旅行',
+    '学习',
+    '睡眠',
+  ];
+
+  final List<String> recentSearches;
+  final ValueChanged<String> onSelect;
+  final Future<void> Function() onClearRecent;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Text(
-        '搜索歌曲、歌单、专辑或艺术家',
-        style: TextStyle(color: SpotifyTokens.textSubdued, fontSize: 16),
-      ),
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      children: <Widget>[
+        if (recentSearches.isNotEmpty) ...<Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(child: Text('最近搜索', style: theme.textTheme.titleLarge)),
+              TextButton(onPressed: onClearRecent, child: const Text('清除')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final query in recentSearches)
+                ActionChip(
+                  backgroundColor: SpotifyTokens.tintedBase,
+                  side: BorderSide.none,
+                  avatar: const Icon(Icons.history, size: 16),
+                  label: Text(query),
+                  onPressed: () => onSelect(query),
+                ),
+            ],
+          ),
+          const SizedBox(height: 28),
+        ],
+        Text('浏览全部', style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 12),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 220,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.55,
+          ),
+          itemCount: _categories.length,
+          itemBuilder: (BuildContext context, int index) {
+            final category = _categories[index];
+            return Material(
+              color: SpotifyTokens.backgroundHighlight,
+              borderRadius: SpotifyTokens.radiusLarger2All,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => onSelect(category),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Stack(
+                    children: <Widget>[
+                      Align(
+                        alignment: Alignment.topLeft,
+                        child: Text(
+                          category,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.bottomRight,
+                        child: Icon(
+                          index.isEven ? Icons.music_note : Icons.album,
+                          size: 44,
+                          color: SpotifyTokens.textSubdued.withValues(
+                            alpha: .55,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }
