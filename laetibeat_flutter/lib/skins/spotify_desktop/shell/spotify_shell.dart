@@ -11,6 +11,7 @@ import '../../../widgets/settings/music_library_provider.dart';
 import '../../../widgets/settings/subsonic_provider.dart';
 import '../../../widgets/settings/online_provider.dart';
 import '../pages/spotify_collection_page.dart';
+import '../pages/spotify_fullscreen_page.dart';
 import '../pages/spotify_home_view.dart';
 import '../pages/spotify_search_page.dart';
 import '../pages/spotify_settings_page.dart';
@@ -49,6 +50,17 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
           subtitle: playlist.creator,
           coverUrl: playlist.coverUrl,
         ),
+      ),
+    );
+  }
+
+  void _openFullscreen(BuildContext context, {bool lyrics = false}) {
+    Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<void>(
+        opaque: true,
+        transitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (_, _, _) =>
+            SpotifyFullscreenPage(initialShowLyrics: lyrics),
       ),
     );
   }
@@ -172,6 +184,8 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                 _rightVisible = true;
                 _rightPanel = _RightPanelKind.queue;
               }),
+              onFullScreen: () => _openFullscreen(context),
+              onLyrics: () => _openFullscreen(context, lyrics: true),
             ),
           ),
         ],
@@ -1202,10 +1216,17 @@ class _QueueTrackRow extends StatelessWidget {
 }
 
 class _PlayerBar extends ConsumerWidget {
-  const _PlayerBar({required this.onToggleRight, required this.onOpenQueue});
+  const _PlayerBar({
+    required this.onToggleRight,
+    required this.onOpenQueue,
+    required this.onFullScreen,
+    required this.onLyrics,
+  });
 
   final VoidCallback onToggleRight;
   final VoidCallback onOpenQueue;
+  final VoidCallback onFullScreen;
+  final VoidCallback onLyrics;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1384,7 +1405,7 @@ class _PlayerBar extends ConsumerWidget {
                   _PlayerIconButton(
                     icon: Icons.lyrics_outlined,
                     tooltip: '歌词',
-                    onPressed: () {},
+                    onPressed: onLyrics,
                   ),
                   _PlayerIconButton(
                     icon: Icons.queue_music,
@@ -1419,7 +1440,7 @@ class _PlayerBar extends ConsumerWidget {
                   _PlayerIconButton(
                     icon: Icons.fullscreen,
                     tooltip: '全屏',
-                    onPressed: () {},
+                    onPressed: onFullScreen,
                   ),
                   const SizedBox(width: 4),
                 ],

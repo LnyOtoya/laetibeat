@@ -65,6 +65,7 @@ lib/skins/spotify_desktop/
   pages/spotify_subsonic_home_view.dart # Subsonic 模式首页
   pages/spotify_search_page.dart # 桌面搜索
   pages/spotify_settings_page.dart # 桌面设置
+  pages/spotify_fullscreen_page.dart # 全屏播放 / 歌词
   pages/spotify_login_page.dart # 桌面扫码登录
   pages/spotify_collection_page.dart # 歌单 / 专辑详情
   pages/spotify_top_list_page.dart   # 排行榜详情
