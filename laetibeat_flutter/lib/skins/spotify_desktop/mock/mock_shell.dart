@@ -206,6 +206,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                       controller: _searchController,
                       onBack: _back,
                       onHome: _goHome,
+                      homeActive: _route == _MockRoute.home,
                       onQueryChanged: (value) => setState(() {
                         _searchQuery = value;
                         if (value.isNotEmpty) _route = _MockRoute.search;
@@ -415,6 +416,7 @@ class _MockTopBar extends StatelessWidget {
     required this.controller,
     required this.onBack,
     required this.onHome,
+    required this.homeActive,
     required this.onQueryChanged,
     required this.onSearch,
     required this.onSettings,
@@ -425,6 +427,7 @@ class _MockTopBar extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onBack;
   final VoidCallback onHome;
+  final bool homeActive;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<String> onSearch;
   final VoidCallback onSettings;
@@ -488,7 +491,7 @@ class _MockTopBar extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 546),
                     child: Row(
                       children: <Widget>[
-                        _HomeButton(onTap: onHome),
+                        _HomeButton(onTap: onHome, active: homeActive),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Container(
@@ -684,9 +687,10 @@ class _CircleButton extends StatelessWidget {
 }
 
 class _HomeButton extends StatelessWidget {
-  const _HomeButton({required this.onTap});
+  const _HomeButton({required this.onTap, required this.active});
 
   final VoidCallback onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -849,12 +853,24 @@ class _MockLibraryState extends State<_MockLibrary> {
                     ),
                   ),
                 ),
-                Material(
-                  color: SpotifyTokens.tintedBase,
-                  borderRadius: BorderRadius.circular(500),
-                  child: InkWell(
+                PopupMenuButton<String>(
+                  tooltip: '创建',
+                  color: SpotifyTokens.backgroundElevatedHighlight,
+                  onSelected: (value) =>
+                      showMockToast(value == 'playlist' ? '已创建播放列表' : '已创建文件夹'),
+                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                    PopupMenuItem<String>(
+                      value: 'playlist',
+                      child: Text('创建播放列表'),
+                    ),
+                    PopupMenuItem<String>(
+                      value: 'folder',
+                      child: Text('创建文件夹'),
+                    ),
+                  ],
+                  child: Material(
+                    color: SpotifyTokens.tintedBase,
                     borderRadius: BorderRadius.circular(500),
-                    onTap: () {},
                     child: const Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: 12,

@@ -329,7 +329,7 @@ class _MockShelfRowState extends State<MockShelfRow> {
                     ? 3
                     : 2;
                 final cardWidth = width / columns;
-                final height = cardWidth + 76;
+                final height = cardWidth + 96;
                 return SizedBox(
                   height: height,
                   child: Stack(
