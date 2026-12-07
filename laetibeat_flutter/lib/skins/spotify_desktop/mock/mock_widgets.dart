@@ -621,9 +621,17 @@ class _MockTrackRowState extends State<_MockTrackRow> {
       await Clipboard.setData(
         ClipboardData(text: '${widget.track.title} - ${widget.track.artist}'),
       );
+      showMockToast('歌曲信息已复制');
       return;
     }
     widget.onTap();
+    showMockToast(
+      selected == 'next'
+          ? '已添加到下一首'
+          : selected == 'queue'
+          ? '已添加到队列'
+          : '正在播放',
+    );
   }
 
   Offset _position(BuildContext context) {

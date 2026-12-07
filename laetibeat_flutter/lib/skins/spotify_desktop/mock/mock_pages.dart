@@ -779,162 +779,169 @@ class _MockSettingsPageState extends State<MockSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(32, 24, 32, 64),
-      children: <Widget>[
-        Text('设置', style: theme.textTheme.headlineMedium),
-        const SizedBox(height: 32),
-        _SettingsSection(
-          title: '音源与账号',
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final horizontal = constraints.maxWidth > 964
+            ? (constraints.maxWidth - 900) / 2
+            : 32.0;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(horizontal, 24, horizontal, 64),
           children: <Widget>[
-            for (var index = 0; index < 4; index++)
-              _SettingsRow(
-                title: const <String>[
-                  '网易云音乐',
-                  '本地音乐',
-                  'Subsonic',
-                  'QQ 音乐',
-                ][index],
-                subtitle: const <String>[
-                  '已登录 • 会员',
-                  '音乐库',
-                  '服务器',
-                  '暂缓接入',
-                ][index],
-                trailing: _mode == index
-                    ? const Icon(Icons.check, color: SpotifyTokens.green)
-                    : null,
-                onTap: () => setState(() => _mode = index),
-              ),
+            Text('设置', style: theme.textTheme.headlineMedium),
+            const SizedBox(height: 32),
+            _SettingsSection(
+              title: '音源与账号',
+              children: <Widget>[
+                for (var index = 0; index < 4; index++)
+                  _SettingsRow(
+                    title: const <String>[
+                      '网易云音乐',
+                      '本地音乐',
+                      'Subsonic',
+                      'QQ 音乐',
+                    ][index],
+                    subtitle: const <String>[
+                      '已登录 • 会员',
+                      '音乐库',
+                      '服务器',
+                      '暂缓接入',
+                    ][index],
+                    trailing: _mode == index
+                        ? const Icon(Icons.check, color: SpotifyTokens.green)
+                        : null,
+                    onTap: () => setState(() => _mode = index),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 32),
+            _SettingsSection(
+              title: '播放',
+              children: <Widget>[
+                _SettingsRow(
+                  title: '淡入淡出',
+                  subtitle: '切歌和暂停时平滑调整音量',
+                  trailing: _MockSwitch(
+                    value: _fade,
+                    onChanged: (value) => setState(() => _fade = value),
+                  ),
+                ),
+                _SettingsRow(
+                  title: '自动播放',
+                  subtitle: '在当前播放内容结束后继续播放相似歌曲',
+                  trailing: _MockSwitch(
+                    value: _autoplay,
+                    onChanged: (value) => setState(() => _autoplay = value),
+                  ),
+                ),
+                _SettingsRow(
+                  title: '音量标准化',
+                  subtitle: '让不同歌曲的音量保持一致',
+                  trailing: _MockSwitch(
+                    value: _normalize,
+                    onChanged: (value) => setState(() => _normalize = value),
+                  ),
+                ),
+                _SettingsRow(
+                  title: '允许露骨内容',
+                  subtitle: '在播放和搜索中显示露骨内容',
+                  trailing: _MockSwitch(
+                    value: _explicit,
+                    onChanged: (value) => setState(() => _explicit = value),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+            _SettingsSection(
+              title: '音质',
+              children: <Widget>[
+                _SettingsRow(
+                  title: '流媒体音质',
+                  subtitle: _quality,
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: SpotifyTokens.textSubdued,
+                  ),
+                  onTap: () =>
+                      setState(() => _quality = _quality == '极高' ? '高' : '极高'),
+                ),
+                _SettingsRow(
+                  title: '下载音质',
+                  subtitle: '极高',
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: SpotifyTokens.textSubdued,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+            _SettingsSection(
+              title: '显示',
+              children: <Widget>[
+                _SettingsRow(
+                  title: '字体大小',
+                  subtitle: '默认',
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: SpotifyTokens.textSubdued,
+                  ),
+                ),
+                _SettingsRow(
+                  title: '语言',
+                  subtitle: '简体中文',
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: SpotifyTokens.textSubdued,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+            _SettingsSection(
+              title: '存储',
+              children: <Widget>[
+                _SettingsRow(
+                  title: '缓存占用',
+                  subtitle: '1.2 GB',
+                  trailing: TextButton(
+                    onPressed: () => showMockToast('缓存已清除'),
+                    child: const Text('清除缓存'),
+                  ),
+                ),
+                _SettingsRow(
+                  title: '下载',
+                  subtitle: '仅 Wi-Fi',
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: SpotifyTokens.textSubdued,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+            _SettingsSection(
+              title: '关于',
+              children: <Widget>[
+                const _SettingsRow(
+                  title: 'Laetibeat',
+                  subtitle: 'Spotify Desktop Skin',
+                ),
+                const _SettingsRow(title: '版本', subtitle: 'UI Prototype'),
+                _SettingsRow(
+                  title: '键盘快捷键',
+                  subtitle: '查看所有快捷键',
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: SpotifyTokens.textSubdued,
+                  ),
+                  onTap: () => showSpotifyShortcutsDialog(context),
+                ),
+              ],
+            ),
           ],
-        ),
-        const SizedBox(height: 32),
-        _SettingsSection(
-          title: '播放',
-          children: <Widget>[
-            _SettingsRow(
-              title: '淡入淡出',
-              subtitle: '切歌和暂停时平滑调整音量',
-              trailing: _MockSwitch(
-                value: _fade,
-                onChanged: (value) => setState(() => _fade = value),
-              ),
-            ),
-            _SettingsRow(
-              title: '自动播放',
-              subtitle: '在当前播放内容结束后继续播放相似歌曲',
-              trailing: _MockSwitch(
-                value: _autoplay,
-                onChanged: (value) => setState(() => _autoplay = value),
-              ),
-            ),
-            _SettingsRow(
-              title: '音量标准化',
-              subtitle: '让不同歌曲的音量保持一致',
-              trailing: _MockSwitch(
-                value: _normalize,
-                onChanged: (value) => setState(() => _normalize = value),
-              ),
-            ),
-            _SettingsRow(
-              title: '允许露骨内容',
-              subtitle: '在播放和搜索中显示露骨内容',
-              trailing: _MockSwitch(
-                value: _explicit,
-                onChanged: (value) => setState(() => _explicit = value),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 32),
-        _SettingsSection(
-          title: '音质',
-          children: <Widget>[
-            _SettingsRow(
-              title: '流媒体音质',
-              subtitle: _quality,
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: SpotifyTokens.textSubdued,
-              ),
-              onTap: () =>
-                  setState(() => _quality = _quality == '极高' ? '高' : '极高'),
-            ),
-            _SettingsRow(
-              title: '下载音质',
-              subtitle: '极高',
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: SpotifyTokens.textSubdued,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 32),
-        _SettingsSection(
-          title: '显示',
-          children: <Widget>[
-            _SettingsRow(
-              title: '字体大小',
-              subtitle: '默认',
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: SpotifyTokens.textSubdued,
-              ),
-            ),
-            _SettingsRow(
-              title: '语言',
-              subtitle: '简体中文',
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: SpotifyTokens.textSubdued,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 32),
-        _SettingsSection(
-          title: '存储',
-          children: <Widget>[
-            _SettingsRow(
-              title: '缓存占用',
-              subtitle: '1.2 GB',
-              trailing: TextButton(
-                onPressed: () => showMockToast('缓存已清除'),
-                child: const Text('清除缓存'),
-              ),
-            ),
-            _SettingsRow(
-              title: '下载',
-              subtitle: '仅 Wi-Fi',
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: SpotifyTokens.textSubdued,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 32),
-        _SettingsSection(
-          title: '关于',
-          children: <Widget>[
-            const _SettingsRow(
-              title: 'Laetibeat',
-              subtitle: 'Spotify Desktop Skin',
-            ),
-            const _SettingsRow(title: '版本', subtitle: 'UI Prototype'),
-            _SettingsRow(
-              title: '键盘快捷键',
-              subtitle: '查看所有快捷键',
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: SpotifyTokens.textSubdued,
-              ),
-              onTap: () => showSpotifyShortcutsDialog(context),
-            ),
-          ],
-        ),
-      ],
+        );
+      },
     );
   }
 }
