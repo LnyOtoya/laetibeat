@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/skin/app_skin.dart';
-import 'shell/spotify_shell.dart';
+import 'mock/mock_shell.dart';
 import 'spotify_theme.dart';
 
 /// 桌面端专属 Spotify 皮肤。
@@ -24,7 +24,7 @@ class SpotifyDesktopSkin implements AppSkin {
       theme: SpotifyTheme.data,
       darkTheme: SpotifyTheme.data,
       themeMode: ThemeMode.dark,
-      home: const SpotifyShell(),
+      home: const MockSpotifyShell(),
     );
   }
 }

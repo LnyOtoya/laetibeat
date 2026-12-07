@@ -56,6 +56,7 @@ lib/pages/desktop/desktop_app.dart
 
 ```text
 lib/skins/spotify_desktop/
+  mock/                       # 假数据完整 UI 复刻壳（当前桌面皮肤入口）
   spotify_desktop_skin.dart   # 桌面根 App，固定 Spotify 深色主题
   spotify_tokens.dart         # Spotify 桌面颜色 / 尺寸 / 圆角 token
   spotify_theme.dart          # 桌面 ThemeData
