@@ -69,11 +69,13 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - `lib/app/skin/app_skin.dart`：`AppSkinId` 与 `AppSkin` 契约
 - `lib/app/skin/app_skin_provider.dart`：持久化 `ui.skin`
 - `lib/app/skin/app_skin_registry.dart`：皮肤实现注册表
-- `lib/skins/expressive/`：当前默认 Material 3 Expressive 根 App、Shell 与页面
+- `lib/skins/expressive/`：移动端默认 Material 3 Expressive 皮肤
+- `lib/skins/spotify_desktop/`：桌面端 Spotify 皮肤（独立 token、Shell、页面组件）
 - 皮肤可拥有自己的导航外观和页面实现；移动端目的地、路由栈与返回规则由共享导航层管理
 - 播放媒体集成位于皮肤外层，切换皮肤不会断开系统媒体会话
-- 详细规划见 `docs/ui-skins.md`
-- 桌面端采用独立三栏 Shell：顶部栏 + 可折叠侧栏 + 中间内容 + 可折叠播放器 Dock，详见 `docs/desktop-shell.md`
+- 根节点按 `AppFormFactor` 选择皮肤：移动端 Expressive，桌面端 Spotify Desktop
+- 桌面 Spotify 皮肤的 token、布局、组件映射和阶段规划见 `docs/spotify-desktop-skin.md`
+- 旧桌面 M3 Shell 保留为历史实现，不再作为桌面默认入口
 
 ### 模式与运行时
 

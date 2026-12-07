@@ -78,6 +78,16 @@ texts should be retained when distributing binaries.
 - The former Go host (`go-music-api` / `music-lib`) is no longer bundled on
   the native branch; it remains only on the `gomusic` branch.
 
+## Desktop UI references
+
+- **ytspot** — MIT — https://github.com/Chaitanya-Shahare/ytspot
+  - Reference for the desktop Spotify-style shell, layout dimensions,
+    design tokens, and interaction details.
+  - No ytspot React/Electron source is copied into the Flutter application.
+  - Spotify and its visual assets are trademarks of Spotify AB. Laetibeat
+    does not bundle Spotify branding or proprietary assets; any Spotify-style
+    desktop skin uses Laetibeat's own branding.
+
 ## Native and platform components
 
 - **AndroidX / Kotlin runtime**: Apache-2.0.

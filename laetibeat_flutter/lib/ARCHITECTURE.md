@@ -52,6 +52,22 @@ lib/pages/desktop/desktop_app.dart
 底部 MiniPlayer：仅播放器 Dock 隐藏且存在播放内容时显示
 ```
 
+桌面端默认皮肤：
+
+```text
+lib/skins/spotify_desktop/
+  spotify_desktop_skin.dart   # 桌面根 App，固定 Spotify 深色主题
+  spotify_tokens.dart         # Spotify 桌面颜色 / 尺寸 / 圆角 token
+  spotify_theme.dart          # 桌面 ThemeData
+  shell/spotify_shell.dart    # TopBar + Library + 主内容 + Now Playing + PlayerBar
+```
+
+桌面端使用 Spotify 皮肤，移动端继续使用 Expressive 皮肤；皮肤按
+`AppFormFactor` 在根节点选择。`docs/spotify-desktop-skin.md` 是完整规范。
+
+以下 `lib/pages/desktop/` 结构是旧 Material 3 桌面实现，保留作历史参考，
+不再是桌面默认入口：
+
 桌面端结构：
 
 ```text
