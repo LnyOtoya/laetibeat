@@ -5,7 +5,8 @@ import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../src/rust/api/simple.dart' as rust;
 import '../../../widgets/player/player_provider.dart';
 import '../../../widgets/settings/online_provider.dart';
-import '../spotify_tokens.dart';
+import 'spotify_collection_page.dart';
+import 'spotify_top_list_page.dart';
 import '../widgets/spotify_media.dart';
 
 /// Spotify 桌面首页：真实 provider 数据接入。
@@ -62,19 +63,23 @@ class SpotifyHomeView extends ConsumerWidget {
         if (radar.value?.isNotEmpty == true)
           SpotifyShelf(
             title: '雷达歌单',
-            items: radar.value!.map(_playlistItem).toList(growable: false),
+            items: radar.value!
+                .map((playlist) => _playlistItem(context, playlist))
+                .toList(growable: false),
           ),
         if (personalized.value?.isNotEmpty == true)
           SpotifyShelf(
             title: '个性化推荐',
             items: personalized.value!
-                .map(_playlistItem)
+                .map((playlist) => _playlistItem(context, playlist))
                 .toList(growable: false),
           ),
         if (topLists.value?.isNotEmpty == true)
           SpotifyShelf(
             title: '排行榜',
-            items: topLists.value!.map(_topListItem).toList(growable: false),
+            items: topLists.value!
+                .map((topList) => _topListItem(context, topList))
+                .toList(growable: false),
           ),
       ],
     );
@@ -110,11 +115,26 @@ class SpotifyHomeView extends ConsumerWidget {
     );
   }
 
-  static SpotifyShelfItem _playlistItem(rust_online.UiOnlinePlaylist playlist) {
+  static SpotifyShelfItem _playlistItem(
+    BuildContext context,
+    rust_online.UiOnlinePlaylist playlist,
+  ) {
     return SpotifyShelfItem(
       title: playlist.name,
       subtitle: playlist.creator ?? '播放列表',
       coverUrl: playlist.coverUrl,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SpotifyCollectionPage(
+            kind: SpotifyCollectionKind.playlist,
+            source: playlist.source,
+            id: playlist.id,
+            title: playlist.name,
+            subtitle: playlist.creator,
+            coverUrl: playlist.coverUrl,
+          ),
+        ),
+      ),
     );
   }
 
@@ -122,28 +142,44 @@ class SpotifyHomeView extends ConsumerWidget {
     BuildContext context,
     rust_online.UiOnlineHomeItem item,
   ) {
+    final kind = switch (item.kind) {
+      'list' => SpotifyCollectionKind.playlist,
+      'album' || 'digitalAlbum' => SpotifyCollectionKind.album,
+      _ => null,
+    };
     return SpotifyShelfItem(
       title: item.title,
       subtitle: item.subtitle.trim().isEmpty ? item.artists : item.subtitle,
       coverUrl: item.coverUrl,
-      onTap: () => _showPending(context),
+      onTap: kind == null
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SpotifyCollectionPage(
+                  kind: kind,
+                  source: item.source,
+                  id: item.id,
+                  title: item.title,
+                  subtitle: item.artists,
+                  coverUrl: item.coverUrl,
+                ),
+              ),
+            ),
     );
   }
 
-  static SpotifyShelfItem _topListItem(rust_online.UiOnlineTopList topList) {
+  static SpotifyShelfItem _topListItem(
+    BuildContext context,
+    rust_online.UiOnlineTopList topList,
+  ) {
     return SpotifyShelfItem(
       title: topList.name,
       subtitle: topList.updateFrequency ?? '排行榜',
       coverUrl: topList.coverUrl,
-    );
-  }
-
-  static void _showPending(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('详情页将在下一阶段接入'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SpotifyTopListPage(topList: topList),
+        ),
       ),
     );
   }

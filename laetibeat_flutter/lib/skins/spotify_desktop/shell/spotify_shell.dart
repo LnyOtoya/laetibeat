@@ -18,6 +18,8 @@ class SpotifyShell extends ConsumerStatefulWidget {
 class _SpotifyShellState extends ConsumerState<SpotifyShell> {
   bool _leftCollapsed = false;
   bool _rightVisible = true;
+  final GlobalKey<NavigatorState> _mainNavigatorKey =
+      GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +34,10 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                   setState(() => _leftCollapsed = !_leftCollapsed),
               onToggleNowPlaying: () =>
                   setState(() => _rightVisible = !_rightVisible),
+              onBack: () {
+                final navigator = _mainNavigatorKey.currentState;
+                if (navigator?.canPop() == true) navigator!.pop();
+              },
             ),
           ),
           Expanded(
@@ -54,7 +60,9 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
                         child: _LibraryPanel(collapsed: collapsed),
                       ),
                       const SizedBox(width: SpotifyTokens.panelGap),
-                      const Expanded(child: _MainPanel()),
+                      Expanded(
+                        child: _MainPanel(navigatorKey: _mainNavigatorKey),
+                      ),
                       if (showRight) ...<Widget>[
                         const SizedBox(width: SpotifyTokens.panelGap),
                         const SizedBox(
@@ -82,10 +90,12 @@ class _TopBar extends ConsumerWidget {
   const _TopBar({
     required this.onToggleLibrary,
     required this.onToggleNowPlaying,
+    required this.onBack,
   });
 
   final VoidCallback onToggleLibrary;
   final VoidCallback onToggleNowPlaying;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -103,7 +113,7 @@ class _TopBar extends ConsumerWidget {
           _CircleButton(
             icon: Icons.arrow_back_ios_new,
             tooltip: '后退',
-            onPressed: () {},
+            onPressed: onBack,
           ),
           const SizedBox(width: 8),
           _CircleButton(
@@ -433,18 +443,24 @@ class _LibraryRow extends StatelessWidget {
 }
 
 class _MainPanel extends StatelessWidget {
-  const _MainPanel();
+  const _MainPanel({required this.navigatorKey});
+
+  final GlobalKey<NavigatorState> navigatorKey;
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
         color: SpotifyTokens.backgroundBase,
         borderRadius: SpotifyTokens.radiusLarger2All,
       ),
       child: ClipRRect(
         borderRadius: SpotifyTokens.radiusLarger2All,
-        child: SpotifyHomeView(),
+        child: Navigator(
+          key: navigatorKey,
+          onGenerateRoute: (_) =>
+              MaterialPageRoute<void>(builder: (_) => const SpotifyHomeView()),
+        ),
       ),
     );
   }
