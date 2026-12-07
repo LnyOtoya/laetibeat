@@ -21,11 +21,40 @@ class SpotifyShelfItem {
   final VoidCallback? onPlay;
 }
 
-class SpotifyShelf extends StatelessWidget {
+class SpotifyShelf extends StatefulWidget {
   const SpotifyShelf({super.key, required this.title, required this.items});
 
   final String title;
   final List<SpotifyShelfItem> items;
+
+  @override
+  State<SpotifyShelf> createState() => _SpotifyShelfState();
+}
+
+class _SpotifyShelfState extends State<SpotifyShelf> {
+  final ScrollController _controller = ScrollController();
+  bool _hovered = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scrollBy(double direction) {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    final viewport = position.viewportDimension;
+    final target = (position.pixels + viewport * 0.8 * direction).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,28 +64,112 @@ class SpotifyShelf extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(title, style: theme.textTheme.headlineMedium),
+          Text(widget.title, style: theme.textTheme.headlineMedium),
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final columns = (constraints.maxWidth / 190).floor().clamp(2, 8);
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.72,
+              final width = constraints.maxWidth;
+              final columns = width >= 1560
+                  ? 8
+                  : width >= 1360
+                  ? 7
+                  : width >= 1160
+                  ? 6
+                  : width >= 960
+                  ? 5
+                  : width >= 760
+                  ? 4
+                  : width >= 560
+                  ? 3
+                  : 2;
+              const gap = 12.0;
+              final cardWidth = (width - gap * (columns - 1)) / columns;
+              final shelfHeight = cardWidth + 58;
+              return SizedBox(
+                height: shelfHeight,
+                child: MouseRegion(
+                  onEnter: (_) => setState(() => _hovered = true),
+                  onExit: (_) => setState(() => _hovered = false),
+                  child: Stack(
+                    children: <Widget>[
+                      ListView.separated(
+                        controller: _controller,
+                        scrollDirection: Axis.horizontal,
+                        physics: const ClampingScrollPhysics(),
+                        itemCount: widget.items.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: gap),
+                        itemBuilder: (BuildContext context, int index) {
+                          return SizedBox(
+                            width: cardWidth,
+                            child: SpotifyMediaCard(item: widget.items[index]),
+                          );
+                        },
+                      ),
+                      Positioned(
+                        left: -4,
+                        top: (shelfHeight - 32) / 2,
+                        child: _ShelfArrow(
+                          visible: _hovered,
+                          icon: Icons.chevron_left,
+                          tooltip: '上一页',
+                          onPressed: () => _scrollBy(-1),
+                        ),
+                      ),
+                      Positioned(
+                        right: -4,
+                        top: (shelfHeight - 32) / 2,
+                        child: _ShelfArrow(
+                          visible: _hovered,
+                          icon: Icons.chevron_right,
+                          tooltip: '下一页',
+                          onPressed: () => _scrollBy(1),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                itemCount: items.length,
-                itemBuilder: (BuildContext context, int index) {
-                  return SpotifyMediaCard(item: items[index]);
-                },
               );
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ShelfArrow extends StatelessWidget {
+  const _ShelfArrow({
+    required this.visible,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final bool visible;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: const Duration(milliseconds: 180),
+      child: Material(
+        color: SpotifyTokens.backgroundElevatedHighlight,
+        shape: const CircleBorder(),
+        elevation: 8,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: Tooltip(
+            message: tooltip,
+            child: SizedBox.square(
+              dimension: 32,
+              child: Icon(icon, color: SpotifyTokens.textBase, size: 20),
+            ),
+          ),
+        ),
       ),
     );
   }
