@@ -552,85 +552,148 @@ class MockCollectionPage extends StatelessWidget {
               ],
             ),
           ),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(top: 64, bottom: 24),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    MockArtwork(
-                      color: collection.color,
-                      icon: collection.icon,
-                      size: artSize,
-                      radius: SpotifyTokens.radiusBaseAll,
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(switch (collection.kind) {
-                            MockKind.album => '专辑',
-                            MockKind.artist => '艺术家',
-                            _ => '播放列表',
-                          }, style: theme.textTheme.bodyMedium),
-                          const SizedBox(height: 8),
-                          Text(
-                            collection.title,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: SpotifyTokens.textBase,
-                              fontSize: titleSize,
-                              height: 1.05,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -titleSize * .055,
-                            ),
+          child: CustomScrollView(
+            slivers: <Widget>[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 64, bottom: 24),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        MockArtwork(
+                          color: collection.color,
+                          icon: collection.icon,
+                          size: artSize,
+                          radius: SpotifyTokens.radiusBaseAll,
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(switch (collection.kind) {
+                                MockKind.album => '专辑',
+                                MockKind.artist => '艺术家',
+                                _ => '播放列表',
+                              }, style: theme.textTheme.bodyMedium),
+                              const SizedBox(height: 8),
+                              Text(
+                                collection.title,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: SpotifyTokens.textBase,
+                                  fontSize: titleSize,
+                                  height: 1.05,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -titleSize * .055,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${collection.subtitle} • ${collection.tracks.length} 首歌曲',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: SpotifyTokens.textSubdued,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${collection.subtitle} • ${collection.tracks.length} 首歌曲',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: SpotifyTokens.textSubdued,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-              Row(
-                children: <Widget>[
-                  MockGreenPlay(size: 56, onPressed: () => onPlay(collection)),
-                  const SizedBox(width: 24),
-                  IconButton(
-                    tooltip: '喜欢',
-                    icon: const Icon(Icons.favorite_border, size: 28),
-                    color: SpotifyTokens.textSubdued,
-                    onPressed: () {},
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                  child: Row(
+                    children: <Widget>[
+                      MockGreenPlay(
+                        size: 56,
+                        onPressed: () => onPlay(collection),
+                      ),
+                      const SizedBox(width: 24),
+                      IconButton(
+                        tooltip: '喜欢',
+                        icon: const Icon(Icons.favorite_border, size: 28),
+                        color: SpotifyTokens.textSubdued,
+                        onPressed: () {},
+                      ),
+                      IconButton(
+                        tooltip: '更多',
+                        icon: const Icon(Icons.more_horiz, size: 28),
+                        color: SpotifyTokens.textSubdued,
+                        onPressed: () {},
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: '更多',
-                    icon: const Icon(Icons.more_horiz, size: 28),
-                    color: SpotifyTokens.textSubdued,
-                    onPressed: () {},
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 24),
-              MockTrackTable(
-                tracks: collection.tracks,
-                currentId: currentTrackId,
-                onPlay: (_) => onPlay(collection),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _MockTrackHeaderDelegate(),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                sliver: SliverList.builder(
+                  itemCount: collection.tracks.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final track = collection.tracks[index];
+                    return MockTrackRow(
+                      index: index,
+                      track: track,
+                      current: track.id == currentTrackId,
+                      showAlbum: true,
+                      onTap: () => onPlay(collection),
+                    );
+                  },
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+                  child: Text(
+                    '${collection.tracks.length} 首歌曲',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
               ),
             ],
           ),
         );
       },
     );
+  }
+}
+
+class _MockTrackHeaderDelegate extends SliverPersistentHeaderDelegate {
+  @override
+  double get minExtent => 36;
+
+  @override
+  double get maxExtent => 36;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return const ColoredBox(
+      color: SpotifyTokens.backgroundBase,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24),
+        child: MockTrackHeader(),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) {
+    return false;
   }
 }
 

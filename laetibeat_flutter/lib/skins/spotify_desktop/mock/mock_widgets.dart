@@ -516,6 +516,37 @@ class _MockShortcutGridState extends State<MockShortcutGrid> {
   }
 }
 
+class MockTrackHeader extends StatelessWidget {
+  const MockTrackHeader({super.key, this.showAlbum = true});
+
+  final bool showAlbum;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 36,
+      decoration: const BoxDecoration(
+        color: SpotifyTokens.backgroundBase,
+        border: Border(bottom: BorderSide(color: Colors.white12)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: <Widget>[
+            const SizedBox(width: 16),
+            const SizedBox(width: 16),
+            const Expanded(flex: 4, child: Text('#')),
+            if (showAlbum) const Expanded(flex: 2, child: Text('专辑')),
+            const SizedBox(width: 16),
+            const SizedBox(width: 48, child: Text('时长')),
+            const SizedBox(width: 48),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class MockTrackTable extends StatelessWidget {
   const MockTrackTable({
     super.key,
@@ -537,26 +568,9 @@ class MockTrackTable extends StatelessWidget {
     final theme = Theme.of(context);
     return Column(
       children: <Widget>[
-        if (showHeader)
-          SizedBox(
-            height: 36,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: <Widget>[
-                  const SizedBox(width: 16),
-                  const SizedBox(width: 16),
-                  const Expanded(flex: 4, child: Text('#')),
-                  if (showAlbum) const Expanded(flex: 2, child: Text('专辑')),
-                  const SizedBox(width: 16),
-                  const SizedBox(width: 48, child: Text('时长')),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
-          ),
+        if (showHeader) MockTrackHeader(showAlbum: showAlbum),
         for (var index = 0; index < tracks.length; index++)
-          _MockTrackRow(
+          MockTrackRow(
             index: index,
             track: tracks[index],
             current: tracks[index].id == currentId,
@@ -573,8 +587,8 @@ class MockTrackTable extends StatelessWidget {
   }
 }
 
-class _MockTrackRow extends StatefulWidget {
-  const _MockTrackRow({
+class MockTrackRow extends StatefulWidget {
+  const MockTrackRow({
     required this.index,
     required this.track,
     required this.current,
@@ -589,10 +603,10 @@ class _MockTrackRow extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_MockTrackRow> createState() => _MockTrackRowState();
+  State<MockTrackRow> createState() => _MockTrackRowState();
 }
 
-class _MockTrackRowState extends State<_MockTrackRow> {
+class _MockTrackRowState extends State<MockTrackRow> {
   bool _hovered = false;
 
   Future<void> _showMenu(BuildContext context, Offset globalPosition) async {
