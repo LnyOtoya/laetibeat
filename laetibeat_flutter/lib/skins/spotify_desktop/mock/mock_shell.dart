@@ -374,6 +374,12 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                   ),
                 ),
               ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 96,
+              child: Center(child: MockToastHost()),
+            ),
           ],
         ),
       ),
@@ -520,10 +526,45 @@ class _MockTopBar extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const Icon(
-                                  Icons.explore_outlined,
+                                if (controller.text.isNotEmpty)
+                                  IconButton(
+                                    tooltip: '清除搜索',
+                                    icon: const Icon(Icons.close, size: 16),
+                                    color: SpotifyTokens.textSubdued,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 32,
+                                      height: 32,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () {
+                                      controller.clear();
+                                      onQueryChanged('');
+                                    },
+                                  ),
+                                Container(
+                                  width: 1,
+                                  height: 24,
+                                  color: Colors.white12,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: '浏览',
+                                  icon: const Icon(
+                                    Icons.explore_outlined,
+                                    size: 20,
+                                  ),
                                   color: SpotifyTokens.textSubdued,
-                                  size: 20,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 32,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () {
+                                    controller.clear();
+                                    onSearch('');
+                                  },
                                 ),
                               ],
                             ),

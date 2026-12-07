@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../spotify_tokens.dart';
 import 'mock_data.dart';
+
+final ValueNotifier<String?> mockToastNotifier = ValueNotifier<String?>(null);
+
+void showMockToast(String message) => mockToastNotifier.value = message;
 
 class MockArtwork extends StatelessWidget {
   const MockArtwork({
@@ -84,12 +90,16 @@ class _MockCardTileState extends State<MockCardTile> {
     switch (selected) {
       case 'play':
         (widget.onPlay ?? widget.onTap)();
+        showMockToast('正在播放');
       case 'next':
         (widget.onPlay ?? widget.onTap)();
+        showMockToast('已添加到下一首');
       case 'queue':
         (widget.onPlay ?? widget.onTap)();
+        showMockToast('已添加到队列');
       case 'copy':
         await Clipboard.setData(ClipboardData(text: widget.collection.title));
+        showMockToast('链接已复制');
     }
   }
 
@@ -738,6 +748,90 @@ class _MockTrackRowState extends State<_MockTrackRow> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class MockToastHost extends StatefulWidget {
+  const MockToastHost({super.key});
+
+  @override
+  State<MockToastHost> createState() => _MockToastHostState();
+}
+
+class _MockToastHostState extends State<MockToastHost> {
+  String? _message;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    mockToastNotifier.addListener(_onToast);
+  }
+
+  @override
+  void dispose() {
+    mockToastNotifier.removeListener(_onToast);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _onToast() {
+    final message = mockToastNotifier.value;
+    if (message == null || message.isEmpty) return;
+    _timer?.cancel();
+    setState(() => _message = message);
+    _timer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _message = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, .12),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: _message == null
+            ? const SizedBox.shrink()
+            : Container(
+                key: ValueKey<String>(_message!),
+                constraints: const BoxConstraints(maxWidth: 384),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D72EA),
+                  borderRadius: SpotifyTokens.radiusLarger2All,
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x4D000000),
+                      blurRadius: 12,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  _message!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
+              ),
       ),
     );
   }
