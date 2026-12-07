@@ -6,7 +6,7 @@ import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../widgets/settings/mode_host.dart';
 import '../../../widgets/settings/online_provider.dart';
 import '../../../widgets/settings/online_settings.dart';
-import '../../../pages/mobile/settings/online/mobile_online_login_page.dart';
+import 'spotify_login_page.dart';
 import '../spotify_tokens.dart';
 
 class SpotifySettingsPage extends ConsumerStatefulWidget {
@@ -41,7 +41,7 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
   Future<void> _openLogin() async {
     final ok = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => const MobileOnlineLoginPage(source: 'netease'),
+        builder: (_) => const SpotifyLoginPage(source: 'netease'),
       ),
     );
     if (!mounted) return;
