@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../spotify_tokens.dart';
+import '../widgets/spotify_shortcuts_dialog.dart';
 import 'mock_data.dart';
 import 'mock_widgets.dart';
 
@@ -779,9 +780,9 @@ class _MockSettingsPageState extends State<MockSettingsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(32, 32, 32, 64),
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 64),
       children: <Widget>[
-        Text('设置', style: theme.textTheme.headlineLarge),
+        Text('设置', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 32),
         _SettingsSection(
           title: '音源与账号',
@@ -893,11 +894,44 @@ class _MockSettingsPageState extends State<MockSettingsPage> {
         ),
         const SizedBox(height: 32),
         _SettingsSection(
+          title: '存储',
+          children: <Widget>[
+            _SettingsRow(
+              title: '缓存占用',
+              subtitle: '1.2 GB',
+              trailing: TextButton(
+                onPressed: () => showMockToast('缓存已清除'),
+                child: const Text('清除缓存'),
+              ),
+            ),
+            _SettingsRow(
+              title: '下载',
+              subtitle: '仅 Wi-Fi',
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: SpotifyTokens.textSubdued,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 32),
+        _SettingsSection(
           title: '关于',
-          children: const <Widget>[
-            _SettingsRow(title: 'Laetibeat', subtitle: 'Spotify Desktop Skin'),
-            _SettingsRow(title: '版本', subtitle: 'UI Prototype'),
-            _SettingsRow(title: '键盘快捷键', subtitle: '查看所有快捷键'),
+          children: <Widget>[
+            const _SettingsRow(
+              title: 'Laetibeat',
+              subtitle: 'Spotify Desktop Skin',
+            ),
+            const _SettingsRow(title: '版本', subtitle: 'UI Prototype'),
+            _SettingsRow(
+              title: '键盘快捷键',
+              subtitle: '查看所有快捷键',
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: SpotifyTokens.textSubdued,
+              ),
+              onTap: () => showSpotifyShortcutsDialog(context),
+            ),
           ],
         ),
       ],
