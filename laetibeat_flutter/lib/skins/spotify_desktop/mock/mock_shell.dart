@@ -227,12 +227,27 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                 _leftCollapsed || constraints.maxWidth < 860;
                             final showRight =
                                 _rightVisible && constraints.maxWidth >= 980;
-                            final leftWidth = collapsed
+                            final leftBase = collapsed
                                 ? 72.0
                                 : _leftWidth.clamp(240.0, 400.0);
+                            final rightLimit =
+                                (constraints.maxWidth -
+                                        leftBase -
+                                        (showRight ? 400.0 : 0.0) -
+                                        16.0)
+                                    .clamp(280.0, 420.0);
                             final rightWidth =
                                 (_rightWidth ?? (constraints.maxWidth * .24))
-                                    .clamp(280.0, 420.0);
+                                    .clamp(280.0, rightLimit);
+                            final leftLimit =
+                                (constraints.maxWidth -
+                                        (showRight ? rightWidth : 0.0) -
+                                        400.0 -
+                                        16.0)
+                                    .clamp(240.0, 400.0);
+                            final leftWidth = collapsed
+                                ? 72.0
+                                : leftBase.clamp(240.0, leftLimit);
                             return Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -455,7 +470,7 @@ class _MockResizerState extends State<_MockResizer> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
               width: 1,
-              height: _hovered ? double.infinity : 32,
+              height: _hovered ? 96 : 32,
               color: _hovered
                   ? SpotifyTokens.textBase
                   : SpotifyTokens.essentialSubdued.withValues(alpha: .4),
