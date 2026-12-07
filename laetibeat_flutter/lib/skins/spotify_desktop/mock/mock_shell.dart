@@ -1115,126 +1115,240 @@ class _MockNowPlaying extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(child: Text('正在播放', style: theme.textTheme.titleMedium)),
-            IconButton(
-              tooltip: '更多',
-              icon: const Icon(Icons.more_horiz),
-              color: SpotifyTokens.textSubdued,
-              onPressed: () {},
-            ),
-            IconButton(
-              tooltip: '关闭',
-              icon: const Icon(Icons.close),
-              color: SpotifyTokens.textSubdued,
-              onPressed: onClose,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        AspectRatio(
-          aspectRatio: 1,
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              return MockArtwork(
-                color: current.color,
-                icon: Icons.music_note,
-                size: constraints.maxWidth,
-                radius: SpotifyTokens.radiusLarger2All,
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    current.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    current.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: '喜欢',
-              icon: Icon(
-                liked ? Icons.favorite : Icons.favorite_border,
-                color: liked ? SpotifyTokens.green : SpotifyTokens.textSubdued,
-              ),
-              onPressed: onToggleLike,
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: SpotifyTokens.backgroundHighlight,
-            borderRadius: SpotifyTokens.radiusLarger2All,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  const Expanded(
-                    child: Text(
-                      '队列',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  TextButton(onPressed: onShowQueue, child: const Text('打开队列')),
-                ],
-              ),
-              const SizedBox(height: 8),
-              for (var index = 0; index < upNext.length; index++)
-                _MockQueueRow(
-                  track: upNext[index],
-                  onTap: () => onPlayAt(index),
+              Expanded(
+                child: Text(
+                  current.album,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
                 ),
+              ),
+              IconButton(
+                tooltip: '更多',
+                icon: const Icon(Icons.more_horiz),
+                color: SpotifyTokens.textSubdued,
+                onPressed: () {},
+              ),
+              IconButton(
+                tooltip: '关闭',
+                icon: const Icon(Icons.close),
+                color: SpotifyTokens.textSubdued,
+                onPressed: onClose,
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: SpotifyTokens.backgroundHighlight,
-            borderRadius: SpotifyTokens.radiusLarger2All,
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: <Widget>[
-              Text(
-                '关于艺术家',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              AspectRatio(
+                aspectRatio: 1,
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    return MockArtwork(
+                      color: current.color,
+                      icon: Icons.music_note,
+                      size: constraints.maxWidth,
+                      radius: SpotifyTokens.radiusLarger2All,
+                    );
+                  },
+                ),
               ),
-              SizedBox(height: 12),
-              Text(
-                '艺术家简介会显示在这里。',
-                style: TextStyle(
-                  color: SpotifyTokens.textSubdued,
-                  fontSize: 13,
+              const SizedBox(height: 16),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          current.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          current.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: SpotifyTokens.textSubdued,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '喜欢',
+                    icon: Icon(
+                      liked ? Icons.favorite : Icons.favorite_border,
+                      color: liked
+                          ? SpotifyTokens.green
+                          : SpotifyTokens.textSubdued,
+                    ),
+                    onPressed: onToggleLike,
+                  ),
+                  IconButton(
+                    tooltip: '添加到播放列表',
+                    icon: const Icon(Icons.add_circle_outline),
+                    color: SpotifyTokens.textSubdued,
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: SpotifyTokens.backgroundHighlight,
+                  borderRadius: SpotifyTokens.radiusLarger2All,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text(
+                            '歌词',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(onPressed: () {}, child: const Text('全屏')),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '当前歌词会显示在这里\n下一句歌词会显示在这里',
+                      style: TextStyle(
+                        color: SpotifyTokens.textSubdued,
+                        fontSize: 14,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                decoration: const BoxDecoration(
+                  color: SpotifyTokens.backgroundHighlight,
+                  borderRadius: SpotifyTokens.radiusLarger2All,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          MockArtwork(
+                            color: current.color,
+                            icon: Icons.person,
+                            size: 300,
+                            radius: BorderRadius.zero,
+                          ),
+                          Container(color: Colors.black38),
+                          const Positioned(
+                            left: 16,
+                            top: 16,
+                            child: Text(
+                              '关于艺术家',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            current.artist,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            '这位艺术家的简介会显示在这里。Spotify 的 About the artist 卡片由照片、名字和简介组成。',
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: SpotifyTokens.textSubdued,
+                              fontSize: 14,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: SpotifyTokens.backgroundHighlight,
+                  borderRadius: SpotifyTokens.radiusLarger2All,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text(
+                            '接下来',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: onShowQueue,
+                          child: const Text('打开队列'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (upNext.isEmpty)
+                      const Text(
+                        '队列里没有更多歌曲。',
+                        style: TextStyle(
+                          color: SpotifyTokens.textSubdued,
+                          fontSize: 14,
+                        ),
+                      )
+                    else
+                      for (var index = 0; index < upNext.length; index++)
+                        _MockQueueRow(
+                          track: upNext[index],
+                          onTap: () => onPlayAt(index),
+                        ),
+                  ],
                 ),
               ),
             ],
