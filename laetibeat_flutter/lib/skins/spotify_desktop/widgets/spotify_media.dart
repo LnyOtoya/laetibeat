@@ -8,6 +8,7 @@ class SpotifyShelfItem {
     required this.title,
     required this.subtitle,
     this.coverUrl,
+    this.coverBuilder,
     this.onTap,
     this.onPlay,
   });
@@ -15,16 +16,13 @@ class SpotifyShelfItem {
   final String title;
   final String subtitle;
   final String? coverUrl;
+  final Widget Function(double size)? coverBuilder;
   final VoidCallback? onTap;
   final VoidCallback? onPlay;
 }
 
 class SpotifyShelf extends StatelessWidget {
-  const SpotifyShelf({
-    super.key,
-    required this.title,
-    required this.items,
-  });
+  const SpotifyShelf({super.key, required this.title, required this.items});
 
   final String title;
   final List<SpotifyShelfItem> items;
@@ -108,10 +106,13 @@ class _SpotifyMediaCardState extends State<SpotifyMediaCard> {
                                   BuildContext context,
                                   BoxConstraints constraints,
                                 ) {
-                                  return SpotifyCover(
-                                    url: item.coverUrl,
-                                    size: constraints.maxWidth,
-                                  );
+                                  return item.coverBuilder?.call(
+                                        constraints.maxWidth,
+                                      ) ??
+                                      SpotifyCover(
+                                        url: item.coverUrl,
+                                        size: constraints.maxWidth,
+                                      );
                                 },
                           ),
                         ),
@@ -181,11 +182,13 @@ class SpotifyQuickPick extends StatelessWidget {
     super.key,
     required this.title,
     this.coverUrl,
+    this.coverBuilder,
     this.onTap,
   });
 
   final String title;
   final String? coverUrl;
+  final Widget Function(double size)? coverBuilder;
   final VoidCallback? onTap;
 
   @override
@@ -200,11 +203,12 @@ class SpotifyQuickPick extends StatelessWidget {
         child: Row(
           children: <Widget>[
             const SizedBox(width: 8),
-            SpotifyCover(
-              url: coverUrl,
-              size: 48,
-              borderRadius: SpotifyTokens.radiusBaseAll,
-            ),
+            coverBuilder?.call(48) ??
+                SpotifyCover(
+                  url: coverUrl,
+                  size: 48,
+                  borderRadius: SpotifyTokens.radiusBaseAll,
+                ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

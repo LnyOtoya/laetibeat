@@ -5,6 +5,7 @@ import '../../../src/rust/api/simple.dart' as rust;
 import '../../../widgets/player/player_provider.dart';
 import '../../../widgets/settings/music_library_provider.dart';
 import '../spotify_tokens.dart';
+import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_media.dart';
 
 class SpotifyLocalHomeView extends ConsumerWidget {
@@ -52,7 +53,11 @@ class SpotifyLocalHomeView extends ConsumerWidget {
                 final track = tracks[index];
                 return SpotifyQuickPick(
                   title: track.title,
-                  coverUrl: track.coverId,
+                  coverBuilder: (size) => SpotifyCover(
+                    track: track,
+                    size: size,
+                    borderRadius: SpotifyTokens.radiusBaseAll,
+                  ),
                   onTap: () => ref
                       .read(playerProvider.notifier)
                       .load(tracks, index, source: '本地音乐'),
@@ -69,7 +74,8 @@ class SpotifyLocalHomeView extends ConsumerWidget {
               SpotifyShelfItem(
                 title: recent[index].title,
                 subtitle: recent[index].artist,
-                coverUrl: recent[index].coverId,
+                coverBuilder: (size) =>
+                    SpotifyCover(track: recent[index], size: size),
                 onTap: () => ref
                     .read(playerProvider.notifier)
                     .load(recent, index, source: '本地音乐'),
@@ -80,26 +86,36 @@ class SpotifyLocalHomeView extends ConsumerWidget {
           SpotifyShelf(
             title: '专辑',
             items: library.albums
-                .map(
-                  (album) => SpotifyShelfItem(
+                .map((album) {
+                  final coverTrack = tracks
+                      .where((track) => track.id == album.coverTrackId)
+                      .firstOrNull;
+                  return SpotifyShelfItem(
                     title: album.title,
                     subtitle: album.artist,
-                    coverUrl: null,
-                  ),
-                )
+                    coverBuilder: coverTrack == null
+                        ? null
+                        : (size) => SpotifyCover(track: coverTrack, size: size),
+                  );
+                })
                 .toList(growable: false),
           ),
         if (library != null && library.artists.isNotEmpty)
           SpotifyShelf(
             title: '艺术家',
             items: library.artists
-                .map(
-                  (artist) => SpotifyShelfItem(
+                .map((artist) {
+                  final coverTrack = tracks
+                      .where((track) => track.id == artist.coverTrackId)
+                      .firstOrNull;
+                  return SpotifyShelfItem(
                     title: artist.name,
                     subtitle: '${artist.trackCount} 首歌曲',
-                    coverUrl: null,
-                  ),
-                )
+                    coverBuilder: coverTrack == null
+                        ? null
+                        : (size) => SpotifyCover(track: coverTrack, size: size),
+                  );
+                })
                 .toList(growable: false),
           ),
       ],

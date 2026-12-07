@@ -5,6 +5,7 @@ import '../../../widgets/player/player_provider.dart';
 import '../../../widgets/remote_browser_provider.dart';
 import '../../../widgets/settings/subsonic_provider.dart';
 import '../spotify_tokens.dart';
+import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_media.dart';
 
 class SpotifySubsonicHomeView extends ConsumerWidget {
@@ -55,7 +56,11 @@ class SpotifySubsonicHomeView extends ConsumerWidget {
                 itemBuilder: (BuildContext context, int index) {
                   return SpotifyQuickPick(
                     title: tracks[index].title,
-                    coverUrl: tracks[index].coverId,
+                    coverBuilder: (size) => SpotifyCover(
+                      track: tracks[index],
+                      size: size,
+                      borderRadius: SpotifyTokens.radiusBaseAll,
+                    ),
                     onTap: () => ref
                         .read(playerProvider.notifier)
                         .load(tracks, index, source: server.name),
@@ -73,7 +78,8 @@ class SpotifySubsonicHomeView extends ConsumerWidget {
                 SpotifyShelfItem(
                   title: tracks[index].title,
                   subtitle: tracks[index].artist,
-                  coverUrl: tracks[index].coverId,
+                  coverBuilder: (size) =>
+                      SpotifyCover(track: tracks[index], size: size),
                   onTap: () => ref
                       .read(playerProvider.notifier)
                       .load(tracks, index, source: server.name),
@@ -88,7 +94,11 @@ class SpotifySubsonicHomeView extends ConsumerWidget {
                   (album) => SpotifyShelfItem(
                     title: album.title,
                     subtitle: album.artist,
-                    coverUrl: null,
+                    coverBuilder: (size) => SpotifyCover(
+                      remoteSourceId: server.id,
+                      remoteCoverId: album.coverId,
+                      size: size,
+                    ),
                   ),
                 )
                 .toList(growable: false),
@@ -103,7 +113,11 @@ class SpotifySubsonicHomeView extends ConsumerWidget {
                     subtitle: artist.albumCount == null
                         ? '艺术家'
                         : '${artist.albumCount} 张专辑',
-                    coverUrl: null,
+                    coverBuilder: (size) => SpotifyCover(
+                      remoteSourceId: server.id,
+                      remoteCoverId: artist.coverId,
+                      size: size,
+                    ),
                   ),
                 )
                 .toList(growable: false),

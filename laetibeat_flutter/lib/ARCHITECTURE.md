@@ -68,7 +68,7 @@ lib/skins/spotify_desktop/
   pages/spotify_login_page.dart # 桌面扫码登录
   pages/spotify_collection_page.dart # 歌单 / 专辑详情
   pages/spotify_top_list_page.dart   # 排行榜详情
-  widgets/spotify_cover.dart  # Spotify 封面 / 占位
+  widgets/spotify_cover.dart  # 在线 / 本地 / Subsonic 封面
   widgets/spotify_media.dart  # shelf / card / quick pick
   widgets/spotify_track_row.dart # 歌曲行
 ```
