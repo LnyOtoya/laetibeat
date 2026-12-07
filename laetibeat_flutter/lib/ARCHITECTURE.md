@@ -72,6 +72,7 @@ lib/skins/spotify_desktop/
   widgets/spotify_cover.dart  # 在线 / 本地 / Subsonic 封面
   widgets/spotify_media.dart  # shelf / card / quick pick
   widgets/spotify_track_row.dart # 歌曲行
+  widgets/spotify_shortcuts_dialog.dart # 快捷键表
 ```
 
 桌面端使用 Spotify 皮肤，移动端继续使用 Expressive 皮肤；皮肤按
