@@ -82,6 +82,9 @@ class AboutSettings extends ConsumerWidget {
         const SizedBox(height: 24),
         _AboutGroup(
           title: '应用',
+          onItemTap: <VoidCallback?>[
+            () => checkAppUpdateManually(context, ref),
+          ],
           children: <Widget>[
             _AboutAction(
               title: '检查更新',
@@ -89,13 +92,16 @@ class AboutSettings extends ConsumerWidget {
               icon: M3EIcons.system_update,
               color: scheme.primaryContainer,
               onColor: scheme.onPrimaryContainer,
-              onTap: () => checkAppUpdateManually(context, ref),
             ),
           ],
         ),
         const SizedBox(height: 20),
         _AboutGroup(
           title: '作者与贡献者',
+          onItemTap: <VoidCallback?>[
+            () => _openAuthorProfile(context),
+            null,
+          ],
           children: <Widget>[
             M3EListItem(
               headline: 'LnyOtoya',
@@ -111,7 +117,6 @@ class AboutSettings extends ConsumerWidget {
                 ),
               ),
               trailing: const Icon(M3EIcons.chevron_right),
-              onTap: () => _openAuthorProfile(context),
             ),
             M3EListItem(
               headline: 'DeepSeek V4 Flash',
@@ -132,6 +137,14 @@ class AboutSettings extends ConsumerWidget {
         const SizedBox(height: 20),
         _AboutGroup(
           title: '开源信息',
+          onItemTap: <VoidCallback?>[
+            () => showLicensePage(
+              context: context,
+              applicationName: 'Laetibeat',
+              applicationVersion: version.value ?? '',
+            ),
+            () => _showSourceDialog(context),
+          ],
           children: <Widget>[
             _AboutAction(
               title: '开源许可',
@@ -139,11 +152,6 @@ class AboutSettings extends ConsumerWidget {
               icon: M3EIcons.description,
               color: scheme.secondaryContainer,
               onColor: scheme.onSecondaryContainer,
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: 'Laetibeat',
-                applicationVersion: version.value ?? '',
-              ),
             ),
             _AboutAction(
               title: '在线音源源码',
@@ -151,7 +159,6 @@ class AboutSettings extends ConsumerWidget {
               icon: M3EIcons.code,
               color: scheme.tertiaryContainer,
               onColor: scheme.onTertiaryContainer,
-              onTap: () => _showSourceDialog(context),
             ),
           ],
         ),
@@ -208,10 +215,15 @@ class AboutSettings extends ConsumerWidget {
 }
 
 class _AboutGroup extends StatelessWidget {
-  const _AboutGroup({required this.title, required this.children});
+  const _AboutGroup({
+    required this.title, 
+    required this.children, 
+    required this.onItemTap,
+  }) : assert(children.length == onItemTap.length);
 
   final String title;
   final List<Widget> children;
+  final List<VoidCallback?> onItemTap;
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +245,7 @@ class _AboutGroup extends StatelessWidget {
         M3EList(
           itemCount: children.length,
           itemBuilder: (BuildContext context, int index) => children[index],
+          onTap: (index) => onItemTap[index]?.call(),
           outerRadius: 24,
           innerRadius: 4,
           gap: 2,
@@ -251,7 +264,6 @@ class _AboutAction extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onColor,
-    required this.onTap,
   });
 
   final String title;
@@ -259,7 +271,6 @@ class _AboutAction extends StatelessWidget {
   final IconData icon;
   final Color color;
   final Color onColor;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -273,7 +284,6 @@ class _AboutAction extends StatelessWidget {
         child: Icon(icon, size: 20, color: onColor),
       ),
       trailing: const Icon(M3EIcons.chevron_right),
-      onTap: onTap,
     );
   }
 }
