@@ -250,10 +250,12 @@ class _MobileShellState extends ConsumerState<MobileShell>
                         sourceBottom +
                         (screenHeight - sourceBottom) *
                             _playerSurfaceController.bottomProgress;
-                    final double coveredNav = (pageBottom - navTop).clamp(
-                      0.0,
-                      navigationBarHeight,
-                    );
+                    final double coveredNav = progress <= 0.01
+                        ? 0.0
+                        : (pageBottom - navTop).clamp(
+                            0.0,
+                            navigationBarHeight,
+                          );
                     return IgnorePointer(
                       ignoring: progress > 0.01,
                       child: Column(

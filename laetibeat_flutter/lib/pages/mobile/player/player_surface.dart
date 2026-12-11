@@ -11,6 +11,7 @@ import '../../../widgets/player/queue_panel.dart';
 import '../mobile_navigation.dart';
 import 'mini_player_content.dart';
 import 'mobile_playback_page.dart';
+import '../routes.dart';
 
 /// 控制 MiniPlayer 与全屏播放页之间的连续展开进度。
 ///
@@ -164,6 +165,7 @@ Future<void> openPlayerSurface(PlayerSurfaceController controller) {
   if (navigator == null) return Future<void>.value();
   return navigator.push<void>(
     PageRouteBuilder<void>(
+      settings: const RouteSettings(name: MobileRoutes.playback),
       opaque: false,
       barrierColor: Colors.transparent,
       transitionDuration: Duration.zero,
@@ -299,6 +301,19 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
                 child: PopScope(
                   canPop: !controller.isQueueOpen,
                   onPopInvokedWithResult: (bool didPop, Object? result) {
+
+                    debugPrint(
+                      '[PlayerSurface] didPop=$didPop, '
+                      'progress=${controller.progress}',
+                    );
+                    if (didPop) {
+                      controller.reset();
+                      debugPrint(
+                        '[PlayerSurface] after reset: ${controller.progress}',
+                      );
+                      return;
+                    }
+
                     if (!didPop && controller.isQueueOpen) {
                       controller.closeQueue(reduceMotion: reduceMotion);
                     }
