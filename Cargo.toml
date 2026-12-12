@@ -1,6 +1,8 @@
 [workspace]
 members = [
     "laetibeat_core",
+    "laetibeat_domain",
+    "laetibeat_service",
     "laetibeat_remote",
     "laetibeat_online",
     "laetibeat_flutter/rust",

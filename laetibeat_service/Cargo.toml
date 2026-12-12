@@ -1,0 +1,12 @@
+[package]
+name = "laetibeat_service"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+laetibeat_domain = { path = "../laetibeat_domain" }
+async-trait = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }

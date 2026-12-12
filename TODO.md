@@ -1,9 +1,23 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-12-06
-> 当前阶段：`main` 稳定线，版本 `1.5.2`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
+> 最后更新：2026-12-12
+> 当前阶段：`main` 稳定线，版本 `1.5.3`；Unreleased 正在抽取跨平台共享领域/用例层。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
+
+## 2026-12-12 共享核心迁移（Unreleased）
+
+- [x] 新增 `laetibeat_domain`：`TrackRef`、`SourceError` / `ErrorCode`、`MusicSource`、`TrackMetadata`、`PlaybackPlan`、`ResolutionStep`
+- [x] 新增 `laetibeat_service`：`SourceRegistry`、`PlaybackService::resolve`、有序音质阶梯、`resolution_trace`
+- [x] 用 13 个单元测试锁定原 Flutter fallback 行为
+- [x] 修复音质阶梯 `Set` 顺序不确定问题（Rust 共享层）
+- [x] 认证/未配置错误改用结构化 `ErrorCode`（Rust 共享层）
+- [x] QQ LX fallback 统一 `PlaybackOrigin::LxFallback`（Rust 共享层）
+- [ ] 为 Local / OpenSubsonic / Online / LX 实现 `MusicSource` 适配器
+- [ ] FRB 增加 `resolvePlayback`，Flutter 增加 `off / shadow / on` 开关
+- [ ] Flutter `_resolveTrack` 切换到共享层，删除 Dart 侧 fallback
+- [ ] 迁移搜索聚合、sidecar 生命周期、HTTPS 代理、收藏/歌单/统计
+- [ ] 真实设备/真实音源回归：本地、Subsonic、网易云普通/VIP、QQ、LX
 
 ## 2026-12-06 网易云听歌足迹本地化（feature/local-listen-footprint）
 
