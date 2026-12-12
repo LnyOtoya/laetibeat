@@ -2003,16 +2003,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "laetibeat_domain"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "laetibeat_lx"
 version = "0.1.0"
 dependencies = [
@@ -2083,15 +2073,6 @@ dependencies = [
  "reqwest 0.13.5",
  "serde",
  "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "laetibeat_service"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "laetibeat_domain",
  "tokio",
 ]
 

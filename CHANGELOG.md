@@ -2,23 +2,9 @@
 
 ## [Unreleased]
 
-### Added
-
-- 新增 `laetibeat_domain` 与 `laetibeat_service` 两个 Rust crate，开始把 Flutter 侧的播放解析与 fallback 策略抽成跨平台共享层。
-- `laetibeat_domain` 提供 `TrackRef`、`SourceError` / `ErrorCode`、`MusicSource`、`TrackMetadata`、`PlaybackPlan` 与 `ResolutionStep`。
-- `laetibeat_service` 提供 `SourceRegistry`、`PlaybackService::resolve`、有序音质阶梯与 `resolution_trace`。
-- 新增 13 个单元测试，锁定原 Flutter 的 fallback 行为：原生成功、网络失败走 LX、登录错误不 fallback、试听走 LX、关闭后备返回试听、试听 LX 失败、原生失败且 LX 失败时返回原生错误等。
-- 新增 `TODO2.md`，记录共享核心迁移的当前状态、优先级、验收标准、多端路线与已知技术债。
-
 ### Changed
 
-- 播放解析策略开始以 Rust 共享层为准；Flutter 旧路径暂时保持不动，后续通过 `off / shadow / on` 开关并行验证后再切换。
-- 音质阶梯由无序 `Set` 改为有序去重，避免 128k 先于 320k 的随机顺序。
-
-### Fixed
-
-- 共享层改用结构化 `ErrorCode` 判断认证/未配置错误，不再依赖 `需要登录` 字符串匹配。
-- QQ 走 LX fallback 时统一记录 `PlaybackOrigin::LxFallback`，为后续统计和播放来源修正提供基础。
+- 评估共享核心 / 跨平台 SDK 抽取后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支，主线继续使用现有 Rust 适配层 + Flutter 编排。
 
 ## [1.5.3] - 2026-12-11
 

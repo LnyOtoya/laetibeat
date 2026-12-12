@@ -1,10 +1,10 @@
 # Laetibeat 多音源计划
 
-> 状态（2026-12-12）：`native` 已通过 PR #1 合入 `main`；当前稳定版本 `v1.5.3`。Unreleased 正在抽取跨平台共享领域/用例层（`laetibeat_domain` / `laetibeat_service`），Flutter 播放路径暂未切换。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
+> 状态（2026-12-12）：`native` 已通过 PR #1 合入 `main`；当前稳定版本 `v1.5.3`。共享核心迁移评估后暂缓：当前只做 Flutter，原型保留在 `feature/shared-core` 分支。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
 > 最后更新：2026-12-12
-> 关联文档：`docs/native-modes-migration.md`（native 设计）、`docs/musicapi-migration.md`（gomusic 分支历史）、`docs/release-checklist.md`（发版）、`TODO.md`（工程债）、`TODO2.md`（共享核心迁移路线）、`THIRD_PARTY_NOTICES.md`（许可）
+> 关联文档：`docs/native-modes-migration.md`（native 设计）、`docs/musicapi-migration.md`（gomusic 分支历史）、`docs/release-checklist.md`（发版）、`TODO.md`（工程债）、`THIRD_PARTY_NOTICES.md`（许可）
 >
-> 2026-12-12：共享核心迁移启动：新增 `laetibeat_domain` / `laetibeat_service`，用 13 个测试锁定原 Flutter fallback 行为；下一步实现各音源 `MusicSource` 适配器、FRB `resolvePlayback` 与 `off/shadow/on` 并行验证。
+> 2026-12-12：评估共享核心 / 跨平台 SDK 抽取；因当前只做 Flutter，决定暂缓，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。
 > 2026-12-06：`feature/local-listen-footprint` 将网易云听歌足迹的本周 / 本月改为本机 `play_events` 统计：包含洛雪后备、排除试听，年度继续使用官方报告；新增封面、点击播放、高饱和柱状图取色、统一日期范围和本地午夜自动跨周期。
 >
 > 2026-12-04：`feature/m3e-shell-miniplayer` 完成 Phase 1 移动端导航与 MiniPlayer：底栏改为 `M3ENavigationBar`，一级目的地统一为首页 / 搜索 / 媒体库；搜索改为 Shell 目的地；MiniPlayer 改为 80dp 播放器 shelf。Phase 2 已实现 top-anchored 整页上移、MiniPlayer 作为页面头部、sheet 底边快速覆盖导航栏、M3E spatial spring + 圆角 morph；队列第三 detent、队列编辑与滑动/拖动排序已实现，横向切歌确认不做。

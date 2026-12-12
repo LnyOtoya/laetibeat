@@ -1,15 +1,16 @@
 # Laetibeat Architecture
 
 > 最后更新：2026-12-12
-> 当前版本：`main` @ `v1.5.3`。Unreleased 正在抽取跨平台共享领域层与用例层；`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
+> 当前版本：`main` @ `v1.5.3`。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
 ```text
-main       稳定线；v1.1.0 起在线音源为两个 Rust sidecar
-native     已合并 PR #1，保留历史
-gomusic    go-music-api 回退线，冻结
-api        旧网易云 Node API 历史，冻结
+main                  稳定线；v1.1.0 起在线音源为两个 Rust sidecar
+feature/shared-core   共享核心原型，评估后暂缓，未合入
+native                已合并 PR #1，保留历史
+gomusic               go-music-api 回退线，冻结
+api                   旧网易云 Node API 历史，冻结
 mode-navigation / ui-skin-architecture / feature 分支  已合并并保留
 ```
 
@@ -154,43 +155,6 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 推荐歌单 / 雷达歌单 / 个性化推荐的聚合详情页复用媒体库创建/收藏歌单集合页的 `AppPageBar.subpage` 与网格 / 列表样式。
 
 ## 3. Rust 层
-
-### 共享核心迁移（Unreleased）
-
-新增两个不依赖 Flutter/FRB 的 crate，开始把 Flutter 侧的播放编排上移到 Rust：
-
-```text
-laetibeat_domain      纯领域类型与 MusicSource trait
-laetibeat_service     用例层：PlaybackService / SourceRegistry
-laetibeat_core        本地库（现有）
-laetibeat_remote      OpenSubsonic 客户端（现有）
-laetibeat_online      在线 host 客户端（现有）
-laetibeat_lx          LX 运行时（现有）
-```
-
-依赖方向：
-
-```text
-laetibeat_domain
-      ↑
-laetibeat_core / remote / online / lx
-      ↑
-laetibeat_service
-      ↑
-laetibeat_flutter/rust（FRB，后续）
-```
-
-当前状态：
-
-- [x] `laetibeat_domain`：`TrackRef`、`SourceError` / `ErrorCode`、`MusicSource`、`TrackMetadata`、`PlaybackPlan`、`ResolutionStep`
-- [x] `laetibeat_service`：`SourceRegistry`、`PlaybackService::resolve`、有序音质阶梯、`resolution_trace`
-- [x] 用单元测试锁定原 Flutter fallback 行为（13 个测试）
-- [ ] 为 Local / OpenSubsonic / Online / LX 实现 `MusicSource` 适配器
-- [ ] FRB 增加 `resolvePlayback`，Flutter 增加 `off / shadow / on` 开关
-- [ ] Flutter `_resolveTrack` 切换到共享层，删除 Dart 侧 fallback
-- [ ] 迁移搜索聚合、sidecar 生命周期、HTTPS 代理、收藏/歌单/统计
-
-**注意**：当前只是策略层抽出，Flutter 播放路径尚未改动。`player_provider.dart` 里的 `_resolveTrack`、`ModeHostController`、`OnlineAudioHttpsProxy` 仍是现状实现。详细路线与验收标准见 `TODO2.md`。
 
 ### `laetibeat_online`
 
