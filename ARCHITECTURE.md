@@ -190,7 +190,7 @@ laetibeat_flutter/rust（FRB，后续）
 - [ ] Flutter `_resolveTrack` 切换到共享层，删除 Dart 侧 fallback
 - [ ] 迁移搜索聚合、sidecar 生命周期、HTTPS 代理、收藏/歌单/统计
 
-**注意**：当前只是策略层抽出，Flutter 播放路径尚未改动。`player_provider.dart` 里的 `_resolveTrack`、`ModeHostController`、`OnlineAudioHttpsProxy` 仍是现状实现。
+**注意**：当前只是策略层抽出，Flutter 播放路径尚未改动。`player_provider.dart` 里的 `_resolveTrack`、`ModeHostController`、`OnlineAudioHttpsProxy` 仍是现状实现。详细路线与验收标准见 `TODO2.md`。
 
 ### `laetibeat_online`
 

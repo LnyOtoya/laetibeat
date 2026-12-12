@@ -7,6 +7,8 @@
 
 ## 2026-12-12 共享核心迁移（Unreleased）
 
+> 详细路线、优先级与验收标准见 `TODO2.md`。
+
 - [x] 新增 `laetibeat_domain`：`TrackRef`、`SourceError` / `ErrorCode`、`MusicSource`、`TrackMetadata`、`PlaybackPlan`、`ResolutionStep`
 - [x] 新增 `laetibeat_service`：`SourceRegistry`、`PlaybackService::resolve`、有序音质阶梯、`resolution_trace`
 - [x] 用 13 个单元测试锁定原 Flutter fallback 行为

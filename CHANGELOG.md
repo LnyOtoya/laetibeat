@@ -8,6 +8,7 @@
 - `laetibeat_domain` 提供 `TrackRef`、`SourceError` / `ErrorCode`、`MusicSource`、`TrackMetadata`、`PlaybackPlan` 与 `ResolutionStep`。
 - `laetibeat_service` 提供 `SourceRegistry`、`PlaybackService::resolve`、有序音质阶梯与 `resolution_trace`。
 - 新增 13 个单元测试，锁定原 Flutter 的 fallback 行为：原生成功、网络失败走 LX、登录错误不 fallback、试听走 LX、关闭后备返回试听、试听 LX 失败、原生失败且 LX 失败时返回原生错误等。
+- 新增 `TODO2.md`，记录共享核心迁移的当前状态、优先级、验收标准、多端路线与已知技术债。
 
 ### Changed
 
