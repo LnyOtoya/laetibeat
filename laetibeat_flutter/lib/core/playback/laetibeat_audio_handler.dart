@@ -10,7 +10,7 @@ import 'package:laetibeat/widgets/player/playback_backend.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:laetibeat/widgets/player/player_provider.dart';
 
-/// 把现有 PlayerNotifier 桥接到 Android 媒体服务和常驻通知。
+/// 把现有 PlayerNotifier 桥接到系统媒体服务（Android 通知 / Linux MPRIS）。
 class LaetibeatAudioHandler extends BaseAudioHandler {
   LaetibeatAudioHandler(this._container) {
     _subscription = _container.listen<PlayerState>(

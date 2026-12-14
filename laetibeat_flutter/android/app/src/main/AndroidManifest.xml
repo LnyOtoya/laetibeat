@@ -53,6 +53,14 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
             </intent-filter>
         </receiver>
+        <!-- mpv_audio_kit 的包清单会合并它自己的 mediaPlayback 前台服务。
+             本应用的系统媒体会话由 audio_service 独占（mpv 后端不调用
+             setMediaSession），双前台服务会让耳机键冷启动一个没有会话的
+             mpv 服务。这里把包清单的 service 剥掉，audio_service 已提供
+             等价能力。 -->
+        <service
+            android:name="com.alesdrnz.mpv_audio_kit.media_session.MpvMediaSessionService"
+            tools:node="remove" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

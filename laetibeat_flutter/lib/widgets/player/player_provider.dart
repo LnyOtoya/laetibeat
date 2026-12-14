@@ -154,7 +154,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   final Map<String, _LxUrlCacheEntry> _lxUrlCache =
       <String, _LxUrlCacheEntry>{};
 
-  //真实播放后端(Linux 首发为 media_kit)。只通过这一层拼口驱动,不直接碰引擎。
+  //真实播放后端(mpv_audio_kit)。只通过这一层接口驱动,不直接碰引擎。
   late final PlaybackBackend _backend;
 
   /// 播放会话统计

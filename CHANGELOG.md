@@ -2,9 +2,31 @@
 
 ## [Unreleased]
 
+### Added
+
+- Linux 桌面通过 `audio_service_mpris` 接入标准 MPRIS，播放/暂停、上一首/下一首、进度与元数据由统一的 `audio_service` 媒体会话提供（Linux 手测待 Spotify 桌面 UI 完成后补）。
+- 新增独立的 `AudioFocusService`：用 `audio_session` 统一处理音频焦点、电话/其他应用打断、系统 duck 与耳机拔出，并区分用户主动暂停和系统暂停。
+
 ### Changed
 
 - 评估共享核心 / 跨平台 SDK 抽取后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支，主线继续使用现有 Rust 适配层 + Flutter 编排。
+- 播放引擎统一为 `mpv_audio_kit`（libmpv + FFmpeg）：桌面与移动端共用 `MpvAudioBackend`，移除 `media_kit`、`just_audio` 两套后端及按平台切换逻辑。
+- 系统媒体会话统一由 `audio_service` 持有；mpv 自身 `MediaSession` 保持关闭，Android Manifest 移除 `MpvMediaSessionService`，避免双前台服务与重复音频焦点。
+- 均衡器改为 mpv/FFmpeg 五段 EQ（60/230/910/3600/14000 Hz），桌面端同步启用；旧设置中的增益继续按频段沿用。
+- 桌面设备面板改用 mpv 的音频设备、采样参数与输出格式；`s16` / `fltp` 等 FFmpeg 格式名可直接显示位深。
+- 删除自研 `linux_mpris.dart`、Noop `MediaSessionService` / `MediaIntegrationHost`，以及直接 `dbus` 依赖。
+- iOS 最低版本提升到 15.0，macOS 提升到 12.0，并补齐 iOS `UIBackgroundModes: audio`。
+
+### Fixed
+
+- 修复桌面音量把 0..1 直接写入 mpv（实际刻度 0..100）导致音量过小的问题。
+- 修复码率把 bps 当作 Kbps 显示、数值大 1000 倍的问题。
+- 修复播放引擎所有 error 日志都会触发重试/切歌的问题；现在只把 `EndFileError` 视为播放失败。
+
+### Verified
+
+- Android 真机：划掉 App 后后台继续播放正常，自动切换下一首正常。
+- 静态检查、单元测试、Linux debug 构建、Android debug 构建通过。
 
 ## [1.5.3] - 2026-12-11
 

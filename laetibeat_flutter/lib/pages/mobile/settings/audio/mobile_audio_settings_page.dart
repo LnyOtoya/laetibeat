@@ -10,7 +10,7 @@ import '../mobile_settings_section.dart';
 
 /// 移动端“播放器与音频”设置页。
 ///
-/// 使用 just_audio 的 AndroidEqualizer，并显示设备实际提供的频段。
+/// 均衡器由 mpv/FFmpeg 的 equalizer 滤波器实现，频段固定为五段。
 class MobileAudioSettingsPage extends ConsumerWidget {
   const MobileAudioSettingsPage({super.key});
 

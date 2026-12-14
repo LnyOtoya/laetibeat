@@ -1,16 +1,10 @@
 import 'dart:async';
 
-import 'package:media_kit/media_kit.dart' as mk;
-
-import '../../core/playback/online_audio_https_proxy.dart';
-
 // ---------------------------------------------------------------------------
 // 播放后端抽象
 // ---------------------------------------------------------------------------
 // 上层 player_provider / UI 只依赖 PlaybackBackend 这个拼口,不与具体引擎耦合。
-// 这样"按平台各插各的后端"就能成立:
-//   * Linux/桌面  -> MediaKitBackend(libmpv+FFmpeg, 本次首发)
-//   * Android     -> 未来各自平插(Media3/just_audio+audio_service 等)
+// 所有平台统一使用 MpvAudioBackend(mpv_audio_kit / libmpv)。
 // 新增平台=新增一个 backend 实现,不动上层。
 
 /// 交给后端播放的单条曲目
@@ -48,7 +42,7 @@ class PlaybackTrack {
 }
 
 /// 音频输出设备。id 为设备的唯一标识(name),name 为可读名称。
-/// 独立于具体引擎(id/name),避免上层耦合 media_kit。
+/// 独立于具体引擎(id/name),避免上层耦合具体播放器。
 class AudioDeviceInfo {
   final String id;
   final String name;
@@ -126,134 +120,21 @@ abstract class PlaybackBackend {
   Future<void> dispose();
 }
 
-// 具体后端的创建由 bootstrap 通过 playbackBackendProvider 注入，
-// 播放状态层不再直接依赖 MediaKitBackend。
-
-// ---------------------------------------------------------------------------
-// media_kit 实现(Linux/桌面首发)
-// ---------------------------------------------------------------------------
-
-/// media_kit(libmpv + FFmpeg)后端
-class MediaKitBackend implements PlaybackBackend {
-  MediaKitBackend() {
-    // 幂等:只在首次真正初始化原生引擎
-    mk.MediaKit.ensureInitialized();
-  }
-
-  late final mk.Player _player = mk.Player();
-  final OnlineAudioHttpsProxy _audioProxy = OnlineAudioHttpsProxy();
-  String? _activeProxyUrl;
-
-  @override
-  Stream<Duration> get positionStream => _player.stream.position;
-
-  @override
-  Stream<Duration> get durationStream =>
-      _player.stream.duration.where((d) => d > Duration.zero);
-
-  @override
-  Stream<bool> get playingStream => _player.stream.playing;
-
-  @override
-  Stream<void> get completedStream =>
-      _player.stream.completed.where((done) => done).map((_) {});
-
-  @override
-  Stream<PlaybackPhase> get phaseStream => _player.stream.buffering.map(
-    (buffering) => buffering ? PlaybackPhase.buffering : PlaybackPhase.ready,
-  );
-
-  @override
-  Stream<Duration> get bufferedPositionStream => _player.stream.buffer;
-
-  @override
-  Stream<String> get errorStream => _player.stream.error;
-
-  @override
-  Stream<AudioDeviceInfo> get audioDeviceStream => _player.stream.audioDevice
-      .map((d) => AudioDeviceInfo(d.name, d.description));
-
-  @override
-  Stream<List<AudioDeviceInfo>> get audioDevicesStream =>
-      _player.stream.audioDevices.map(
-        (list) =>
-            list.map((d) => AudioDeviceInfo(d.name, d.description)).toList(),
-      );
-
-  @override
-  Stream<AudioParamsInfo> get audioParamsStream =>
-      _player.stream.audioParams.map(
-        (p) => AudioParamsInfo(
-          format: p.format,
-          sampleRate: p.sampleRate,
-          channelCount: p.channelCount,
-        ),
-      );
-
-  @override
-  Stream<double?> get audioBitrateStream => _player.stream.audioBitrate;
-
-  @override
-  Future<void> setAudioDevice(String id) =>
-      _player.setAudioDevice(mk.AudioDevice(id, ''));
-
-  @override
-  Future<void> open(PlaybackTrack track, {bool play = true}) async {
-    final proxyUrl = track.enforceHttps
-        ? await _audioProxy.register(track.uri, headers: track.headers)
-        : null;
-    try {
-      await _player.open(
-        mk.Media(
-          proxyUrl ?? track.uri,
-          httpHeaders: proxyUrl == null && track.headers.isNotEmpty
-              ? track.headers
-              : null,
-        ),
-        play: play,
-      );
-    } on Object {
-      _audioProxy.release(proxyUrl);
-      rethrow;
-    }
-    final previousProxyUrl = _activeProxyUrl;
-    _activeProxyUrl = proxyUrl;
-    _audioProxy.release(previousProxyUrl);
-  }
-
-  @override
-  Future<void> play() => _player.play();
-
-  @override
-  void onPauseRequested() {}
-
-  @override
-  Future<void> pause() => _player.pause();
-
-  @override
-  Future<void> seek(Duration position) => _player.seek(position);
-
-  @override
-  Future<void> setVolume(double volume) =>
-      _player.setVolume(volume.clamp(0.0, 1.0));
-
-  @override
-  Future<void> stop() async {
-    try {
-      await _player.stop();
-    } finally {
-      _audioProxy.release(_activeProxyUrl);
-      _activeProxyUrl = null;
-    }
-  }
-
-  @override
-  Future<void> dispose() async {
-    try {
-      await _player.dispose();
-    } finally {
-      _activeProxyUrl = null;
-      await _audioProxy.close();
-    }
-  }
+/// 可选能力：把“用户主动暂停”作为事件上报。
+///
+/// [playingStream] 的状态变化既可能来自用户，也可能来自系统打断；焦点服务
+/// 需要区分两者，才能决定打断结束后是否自动恢复。实现该接口的后端会把
+/// [PlaybackBackend.onPauseRequested] 转成事件。
+abstract interface class UserPauseSource {
+  Stream<void> get userPauseRequests;
 }
+
+/// 可选能力：临时压低输出音量（系统 duck），不覆盖上层设置的音量。
+abstract interface class AudioDuckController {
+  /// 1.0 为正常音量，0.0 为静音；与 [PlaybackBackend.setVolume] 的
+  /// 用户音量相乘后生效。
+  Future<void> setDuckFactor(double factor);
+}
+
+// 具体后端的创建由 bootstrap 通过 playbackBackendProvider 注入，
+// 播放状态层不再直接依赖具体引擎。

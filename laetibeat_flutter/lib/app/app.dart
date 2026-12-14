@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../widgets/integration/media_integration_host.dart';
 import 'skin/app_skin.dart';
 import 'app_form_factor.dart';
 import 'skin/app_skin_registry.dart';
@@ -20,11 +19,9 @@ class LaetibeatApp extends ConsumerWidget {
         ? AppSkinId.spotifyDesktop
         : AppSkinId.expressive;
     final skin = ref.watch(appSkinRegistryProvider).skinFor(skinId);
-    return MediaIntegrationHost(
-      child: KeyedSubtree(
-        key: ValueKey<AppSkinId>(skinId),
-        child: skin.buildRoot(context, ref),
-      ),
+    return KeyedSubtree(
+      key: ValueKey<AppSkinId>(skinId),
+      child: skin.buildRoot(context, ref),
     );
   }
 }

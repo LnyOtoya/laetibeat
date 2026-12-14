@@ -28,7 +28,7 @@ typedef Color = ui.Color;
 // 上层(播放面板/音乐库列表)只依赖 CoverProvider 这个拼口:
 //   * 本地 -> 从音频文件元数据读内嵌封面(MP3 ID3 / FLAC / M4A),按曲目缓存
 //   * 网络源(Navidrome) -> 以后实现同接口,按 getCoverArt URL 拉取即可
-// 注意:media_kit 的 player.screenshot() 截的是视频输出帧,纯音频文件取不到内嵌
+// 注意:mpv 的截图截的是视频输出帧,纯音频文件取不到内嵌
 // 封面,且只能取"正在播放"的那首——故封面一律改从文件路径直接读。
 
 /// 某曲目的封面字节(JPEG/PNG)。无封面返回 null。

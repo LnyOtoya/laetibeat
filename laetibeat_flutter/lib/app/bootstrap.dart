@@ -12,7 +12,8 @@ import 'package:laetibeat/src/rust/frb_generated.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/playback/just_audio_backend.dart';
+import '../core/playback/audio_focus_service.dart';
+import '../core/playback/mpv_audio_backend.dart';
 import '../widgets/player/lx_search_provider.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../core/playback/laetibeat_audio_handler.dart';
@@ -20,7 +21,6 @@ import '../core/providers/playback_backend_provider.dart';
 import '../core/services/directory_picker.dart';
 import '../core/services/window_service.dart';
 import '../widgets/player/cover_provider.dart';
-import '../widgets/player/playback_backend.dart';
 import '../widgets/settings/cache_usage_service.dart';
 import '../widgets/settings/display_settings.dart';
 import '../widgets/settings/mode_host.dart';
@@ -103,10 +103,9 @@ Future<void> bootstrap() async {
     AppFormFactor.mobile => const MobileDirectoryPicker(),
   };
 
-  final playbackBackend = switch (formFactor) {
-    AppFormFactor.desktop => MediaKitBackend(),
-    AppFormFactor.mobile => JustAudioBackend(),
-  };
+  // 所有平台统一使用 mpv_audio_kit（libmpv + FFmpeg）。
+  // 系统媒体会话由 audio_service 独占，后端不启用 mpv 自带的 MediaSession。
+  final playbackBackend = MpvAudioBackend();
 
   final container = ProviderContainer(
     overrides: [
@@ -120,30 +119,36 @@ Future<void> bootstrap() async {
     ],
   );
 
-  // 仅在 Android 初始化系统媒体服务；桌面继续使用 media_kit 的现有路径。
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    try {
-      final l10n = await _notificationLocalizations(prefs);
-      await AudioService.init(
-        builder: () => LaetibeatAudioHandler(container),
-        config: AudioServiceConfig(
-          androidNotificationChannelId: 'com.otimeum.laetibeat.playback',
-          androidNotificationChannelName: l10n.notificationChannelName,
-          androidNotificationChannelDescription:
-              l10n.notificationChannelDescription,
-          // 暂停时保留前台服务：否则其他应用结束后自动恢复播放，
-          // 会在后台触发 startForegroundService 并可能被 Android 12+ 拒绝。
-          androidNotificationOngoing: false,
-          androidStopForegroundOnPause: false,
-          androidNotificationIcon: 'drawable/ic_stat_playback',
-          artDownscaleWidth: 512,
-          artDownscaleHeight: 512,
-        ),
-      );
-    } catch (e) {
-      debugPrint('初始化 Android 音频服务失败: $e');
-    }
+  // 系统媒体服务：Android 用 audio_service 的前台服务/通知；Linux 通过
+  // audio_service_mpris 暴露 MPRIS。两边共用同一个 AudioHandler。
+  try {
+    final l10n = await _notificationLocalizations(prefs);
+    await AudioService.init(
+      builder: () => LaetibeatAudioHandler(container),
+      config: AudioServiceConfig(
+        androidNotificationChannelId: 'com.otimeum.laetibeat.playback',
+        androidNotificationChannelName: l10n.notificationChannelName,
+        androidNotificationChannelDescription:
+            l10n.notificationChannelDescription,
+        // 暂停时保留前台服务：否则其他应用结束后自动恢复播放，
+        // 会在后台触发 startForegroundService 并可能被 Android 12+ 拒绝。
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: false,
+        androidNotificationIcon: 'drawable/ic_stat_playback',
+        artDownscaleWidth: 512,
+        artDownscaleHeight: 512,
+      ),
+    );
+  } catch (e) {
+    debugPrint('初始化系统音频服务失败: $e');
   }
+
+  // mpv 不启用自带 MediaSession，音频焦点由 audio_session 在这里补齐。
+  final audioFocusService = AudioFocusService(
+    container: container,
+    backend: playbackBackend,
+  );
+  unawaited(audioFocusService.initialize());
 
   runApp(
     UncontrolledProviderScope(

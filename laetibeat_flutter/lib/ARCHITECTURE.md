@@ -1,7 +1,7 @@
 # Laetibeat 前端结构说明
 
-> 最后更新：2026-12-06
-> 当前版本：`1.5.2`，`main` 分支。
+> 最后更新：2026-12-14
+> 当前版本：`1.5.3`，`main` 分支。
 
 本文档说明 `lib/` 的目录组成、桌面端/移动端入口、共享层边界，以及新增页面时的放置位置。
 
@@ -16,7 +16,6 @@ lib/main.dart
        └─ runApp(ProviderScope(child: LaetibeatApp()))
             └─ lib/app/app.dart
                  ├─ 选择主题：AppThemeFactory.dataFor(formFactor)
-                 ├─ 包裹 MediaIntegrationHost
                  └─ 选择入口：
                       ├─ desktop -> DesktopApp
                       └─ mobile  -> MobileApp
@@ -254,21 +253,23 @@ lib/shared/layout/app_bottom_inset.dart
 ```text
 lib/core/providers/playback_backend_provider.dart
 lib/core/services/directory_picker.dart
-lib/core/services/media_session_service.dart
 lib/core/services/window_service.dart
+lib/core/playback/mpv_audio_backend.dart
+lib/core/playback/audio_focus_service.dart
+lib/core/playback/laetibeat_audio_handler.dart
 ```
 
 | 服务 | 桌面端实现 | 移动端现状 |
 |---|---|---|
 | DirectoryPicker | Rust `rfd` 目录选择 | Android 使用 SAF tree URI；其他移动平台回退 `file_picker` |
 | WindowService | 自定义 Linux `laetibeat/window` MethodChannel | `NoopWindowService` |
-| MediaSessionService | 当前 Noop（MPRIS 暂停用） | 当前仍为 Noop；Android 系统媒体会话由下方的 `audio_service` 独立承接 |
-| PlaybackBackend | `MediaKitBackend` | `JustAudioBackend`（Android / iOS） |
-| Android 系统媒体 | 不适用 | Android 使用 `AudioService.init` + `LaetibeatAudioHandler` 发布通知、队列、播放状态和媒体控制 |
+| PlaybackBackend | `MpvAudioBackend`（`mpv_audio_kit`） | 同左，全平台统一 |
+| 系统媒体会话 | `audio_service` + `audio_service_mpris`（Linux MPRIS） | Android 使用 `AudioService.init` + `LaetibeatAudioHandler` 发布通知、队列、播放状态和媒体控制 |
+| 音频焦点 | `AudioFocusService`（`audio_session`） | 同左 |
 
 服务选择统一在 `lib/app/bootstrap.dart` 完成，页面不直接创建具体平台实现。
 
-Android 媒体通知封面通过曲目封面 Provider 解析，并写入临时文件后发布为系统媒体项的 `artUri`；切换曲目、来源或引擎时长变化时刷新媒体项。音频焦点中断由 `JustAudioBackend` 处理：中断期间用户手动暂停会清除自动恢复意图，显式播放则保留恢复意图。iOS 使用 `JustAudioBackend`，但当前未初始化 Android `audio_service`。
+`MpvAudioBackend` 只负责引擎，不调用 `Player.setMediaSession`；系统媒体会话由 `audio_service` 独占，Android Manifest 显式移除了 mpv 自带的 `MpvMediaSessionService`。媒体通知封面通过曲目封面 Provider 解析，并写入临时文件后发布为系统媒体项的 `artUri`；切换曲目、来源或引擎时长变化时刷新媒体项。音频焦点、打断、duck 与耳机拔出统一由 `AudioFocusService` 处理：后端通过 `UserPauseSource` 上报“用户主动暂停”，因此打断结束后只在“因打断而暂停”时自动恢复。
 
 ## 6. 主题
 
@@ -326,7 +327,8 @@ core           -> pages
 - `lib/pages/tmp.dart.bak` 是旧备份文件，不参与编译；确认不再需要后可删除。
 - 移动端 Shell、播放器、音乐库、搜索和设置页面已接入；模式页面的具体能力与待办以 `docs/mode-pages.md` 和 `TODO.md` 为准。
 - Android 本地音乐目录选择已接入 SAF tree URI；扫描部分失败可能永久漏曲目，见 `TODO.md` P2-9。
-- `MediaSessionService` 抽象仍为 Noop；Android 媒体通知和系统播放控制由 `audio_service` 单独提供，桌面端 MPRIS 集成仍未接入。
+- 播放层已统一为 `MpvAudioBackend` + `audio_service`：Android 通知/锁屏/后台已验证，Linux MPRIS 通过 `audio_service_mpris` 接入，桌面完整播放链路待 Spotify 桌面 UI 完成后手测。
+- iOS 最低版本 15.0、macOS 12.0；iOS 已补 `UIBackgroundModes: audio`，但尚未构建与真机验证。
 
 ## 10. 验证命令
 

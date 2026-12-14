@@ -214,7 +214,7 @@ lib/pages/desktop/
 - 右键菜单；
 - 拖放；
 - 窗口状态恢复；
-- MPRIS / 系统媒体会话；
+- MPRIS / 系统媒体会话（已完成：统一走 `audio_service` + `audio_service_mpris`，桌面 UI 完成后手测）
 - 第二套皮肤桌面 Shell。
 
 ## 10. 约束

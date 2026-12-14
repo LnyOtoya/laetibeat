@@ -1,9 +1,28 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-12-12
+> 最后更新：2026-12-14
 > 当前阶段：`main` 稳定线，版本 `1.5.3`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
+
+## 2026-12-14 全平台播放引擎迁移到 mpv_audio_kit（feature/mpv-audio-kit）
+
+- [x] 新增 `MpvAudioBackend`，桌面与移动端统一使用 `mpv_audio_kit`（libmpv + FFmpeg）
+- [x] 新增 `AudioFocusService`，用 `audio_session` 处理焦点、打断、duck 与耳机拔出
+- [x] 全平台初始化 `audio_service`：Android 通知/锁屏/前台服务，Linux 通过 `audio_service_mpris` 暴露 MPRIS
+- [x] mpv 自带 `MediaSession` 保持关闭；Android Manifest 移除 `MpvMediaSessionService`
+- [x] 删除 `MediaKitBackend`、`JustAudioBackend`、`linux_mpris.dart`、Noop `MediaSessionService` / `MediaIntegrationHost`
+- [x] 移除 `media_kit*`、`just_audio` 与直接 `dbus` 依赖；`dbus 0.7.x` 由 `audio_service_mpris` 传递引入
+- [x] 适配播放状态：`playWhenReady`、`stream.completed`、`MpvPlaybackState`、`EndFileError`
+- [x] 修复桌面音量刻度（0..1 → 0..100）、码率单位（bps → Kbps）与 FFmpeg 格式名显示
+- [x] 均衡器改为 mpv/FFmpeg 五段 EQ，桌面端同步生效
+- [x] iOS 最低版本 15.0、macOS 12.0，并补 iOS `UIBackgroundModes: audio`
+- [x] 静态检查、单元测试、Linux debug 构建、Android debug 构建通过
+- [x] **Android 真机：划掉 App 后后台继续播放正常；自动切换下一首正常**
+- [ ] Android 真机全量回归：通知/锁屏、耳机键、蓝牙、来电打断恢复、拔耳机、暂停/继续/seek、OpenSubsonic 流媒体后台
+- [ ] Linux 桌面：MPRIS 控件、waybar 兼容性、输出设备切换、启动时间与包体
+- [ ] 桌面完整播放链路：等待 Spotify 桌面 UI 完成并移除假数据后手测
+- [ ] iOS / macOS / Windows 构建与运行时验证
 
 ## 2026-12-12 共享核心迁移评估（暂缓）
 
@@ -101,7 +120,7 @@
 - CI：最新 `main` commit 的 CI 与 Release workflow 均成功。
 - 已合并并保留分支：native（PR #1）、ui-skin-architecture（PR #2）、mode-navigation（PR #4）、网易云试听后备（PR #5）、在线收藏（PR #6）。
 - 已发布能力：本地 / Subsonic / QQ / 网易云四模式；网易云首页 feed、最近播放与收听上报；网易云歌曲 / 歌单 / 专辑收藏与 OpenSubsonic 歌曲收藏；歌词翻译与罗马音；Android 自适应图标。
-- 当前优先缺口：更新检查与 App 内下载、QQ 首页 feed / 在线媒体库 / 最近播放 / 收藏、Spotify / Apple Music 皮肤、在线账号云端统计、SAF 扫描部分失败重试、MPRIS、i18n 与死代码清理。
+- 当前优先缺口：更新检查与 App 内下载、QQ 首页 feed / 在线媒体库 / 最近播放 / 收藏、Spotify / Apple Music 皮肤、在线账号云端统计、SAF 扫描部分失败重试、Linux MPRIS 桌面手测、i18n 与死代码清理。
 - 说明：下方带日期的章节是演进记录；未勾选的「实测」条目代表人工验证 backlog，不代表功能一定未实现。
 
 ## 2026-12-03 在线首页重设计（feature/online-home-redesign）
@@ -188,8 +207,8 @@
 - LX 音源：QuickJS、inited、HTTP、AES/RSA、setTimeout、SourceStore、SourceManager、FRB facade、移动端管理 UI、五平台独立搜索、`musicUrl` / `lyric` / `pic` 播放链路已打通
 - LX 剩余重点：脚本执行安全与中断、源生命周期与懒加载、异步 request broker、真实源联调
 - 收藏：本地艺人 / 专辑 / 歌单使用 SharedPreferences；网易云歌曲 / 歌单 / 专辑与 OpenSubsonic 歌曲已接入远端收藏；QQ 收藏未接入
-- 主要功能缺口：QQ 收藏 / QQ 在线媒体库与最近播放、歌单编辑、队列编辑、下载、网易云艺人主页与详情信息子页、热搜/搜索建议、在线账号统计、MPRIS 迁移、高级 DSP/响度归一、真实电台内容
-- 音频后端：桌面 media_kit；Android 使用 just_audio + audio_service；音频效果第一版已接入
+- 主要功能缺口：QQ 收藏 / QQ 在线媒体库与最近播放、歌单编辑、队列编辑、下载、网易云艺人主页与详情信息子页、热搜/搜索建议、在线账号统计、Linux MPRIS 桌面手测、高级 DSP/响度归一、真实电台内容
+- 音频后端：全平台统一 `mpv_audio_kit`（libmpv + FFmpeg）+ `audio_service`；Android 后台/通知/锁屏已验证，桌面 MPRIS 与完整播放链路待桌面 UI 完成后手测
 - 设计系统：新增 `lib/design/`（颜色/字体/间距/圆角/尺寸/动效/断点 token、Material You 官方取色、`AppArtwork` / `AppText` / `AppMediaRow` 等基础组件）；页面级左右 gutter 统一为 `AppLayout.pageGutter` + `AppPageBody`；具体页面尚未全部迁移
 - 新 UI 方向：继续 Flutter；`m3e_core` / `material_3_expressive` 只作组件库；Shell、路由、主题与取色自管；MiniPlayer + NavBar 为悬浮 BottomOverlay；移动端所有页面（含 Full Player）共用 root Navigator，Tab 是 Shell 状态（2026-11-28）
 - 发布工程：正式签名、CI/Release workflow 已配置；`v1.0.0`–`v1.4.1` 已发布；App 内更新检查仍未实现，见下方「2026-11-26 发布基础与更新链路」。
@@ -536,7 +555,6 @@
 - [x] 单元测试覆盖 HTTP→HTTPS、HTTPS 原样保留、非 HTTP(S) 拒绝及 HTTPS 重定向降级拦截；`flutter test`、`flutter analyze` 通过。
 - [x] Pixel 7 Debug 实测：网易云试听音源 `songId=35847388` 请求 `https://m702.music.126.net`，返回 HTTP 200；Flutter 运行时无异常。
 - [ ] 真机验证完整非试听音源；本次实测样本为试听流，未覆盖全部 CDN / 重定向组合。
-- [ ] 桌面 `media_kit` 播放链路实机验证。
 
 ## 2026-11-24 代码审查发现（只记录，不改实现）
 
@@ -660,7 +678,7 @@
   - 2026-12-03 校正：本地与网易云 / Subsonic 收藏已接入；仍需逐项核查批量收藏、“查看更多”、排序、备份等入口
 
 - [ ] P2-2 桌面端与移动端功能分叉
-  - 现状：桌面设置 `playerAudio` / `storage` / `backup` / `changelog` 仍是 `SettingsPlaceholder`（`laetibeat_flutter/lib/pages/desktop/settings/settings_content.dart:21-31`）；桌面搜索无 LX；`ChartPage` / `PlaylistPage` 仍为 `Placeholder`；`linux_mpris.dart` 未接入，`mediaSessionServiceProvider` 始终 Noop；设置有下载目录但无下载写入
+  - 现状：桌面设置 `playerAudio` / `storage` / `backup` / `changelog` 仍是 `SettingsPlaceholder`（`laetibeat_flutter/lib/pages/desktop/settings/settings_content.dart:21-31`）；桌面搜索无 LX；`ChartPage` / `PlaylistPage` 仍为 `Placeholder`；桌面 MPRIS 已迁移到 `audio_service_mpris`（手测待补）；设置有下载目录但无下载写入
   - 修复/验收：明确桌面端维护策略；要么补齐，要么在 UI 中移除/标注未支持功能，避免半成品入口
 
 - [ ] P2-3 i18n 覆盖不完整
@@ -674,8 +692,8 @@
   - 修复/验收：统一迁移到 `material_ui`；清理 `app.dart` 中为兼容旧组件加的 `flutter_localizations` 委托
 
 - [ ] P2-5 死代码、死测试与文档漂移
-  - 现状（已确认无业务引用）：`AppMorphingTabBar` + 6 个 morphing 测试、`MobileSearchInlineView` / `MobileSearchBrowseView`、`MobileWelcomeSection` / `MobileDailySection` / `mobile_home_constants.dart`、`AppThemeFactory`、`linux_mpris.dart`、`playback_settings.dart` / `library_settings.dart` / `notifications_settings.dart` / `audio_output_settings.dart`、`selectable_card_list.dart` / `squish_button_pair.dart`、`lib/pages/tmp.dart.bak`
-  - 文档：2026-11-24 审查发现 `ARCHITECTURE.md` 描述旧的嵌套 Navigator + `NavigatorPopHandler`、移动端目录选择返回 null、移动端 MediaKit 等；导航描述已于 2026-11-28 更新，文档已于 2026-12-03 再次同步（SAF、收藏、发布状态）；死代码清理仍未完成
+  - 现状（已确认无业务引用）：`AppMorphingTabBar` + 6 个 morphing 测试、`MobileSearchInlineView` / `MobileSearchBrowseView`、`MobileWelcomeSection` / `MobileDailySection` / `mobile_home_constants.dart`、`AppThemeFactory`、`playback_settings.dart` / `library_settings.dart` / `notifications_settings.dart` / `audio_output_settings.dart`、`selectable_card_list.dart` / `squish_button_pair.dart`、`lib/pages/tmp.dart.bak`（`linux_mpris.dart` 与 Noop 媒体会话已于 2026-12-14 删除）
+  - 文档：2026-11-24 审查发现 `ARCHITECTURE.md` 描述旧的嵌套 Navigator + `NavigatorPopHandler`、移动端目录选择返回 null、移动端 MediaKit 等；导航描述已于 2026-11-28 更新，文档已于 2026-12-03 与 2026-12-14 再次同步（SAF、收藏、全平台 mpv_audio_kit；发布状态）；死代码清理仍未完成
   - 修复/验收：删除已确认不再使用的组件/测试；同步更新 `ARCHITECTURE.md` 与 TODO 历史勾选项；补一条“无引用文件”检查
 
 - [ ] P2-6 本地歌单快照丢失远端曲目元数据
@@ -937,8 +955,8 @@
 - [ ] 统一 `source` 类型（local / opensubsonic / lx）为常量或枚举，清理字符串字面量
 - [x] 媒体库首页入口化：现有歌曲/专辑/艺术家/歌单内容保留为子页面，首页只做入口导航
 - [x] 媒体库详情页来源筛选：歌曲/专辑/艺术家/歌单页已完成“全部/本地/Navidrome”chips 与来源 badge
-- [ ] 清理死代码：`AudioSource`、`PlayState`、`SourceType::Opensubsonic`、`linux_mpris.dart`、`tmp.dart.bak`、未引用的移动首页组件
-- [ ] 更新 `ARCHITECTURE.md`：当前移动端播放后端、单 Navigator、audio_service 状态
+- [ ] 清理死代码：`AudioSource`、`PlayState`、`SourceType::Opensubsonic`、`tmp.dart.bak`、未引用的移动首页组件
+- [x] 更新 `ARCHITECTURE.md`：当前移动端播放后端、单 Navigator、audio_service 状态（2026-12-14 已同步全平台 mpv_audio_kit 与 audio_service 架构）
 - [x] 在可用 Flutter 环境复验 `flutter analyze` / `flutter test`（2026-11-22；analyze 剩余 6 条均为既有 warning/info，`lib/design/` 无新增问题；test 14 个通过）
 - [x] 设计系统 token 化：`lib/design/` 新增颜色/字体/间距/圆角/尺寸/动效/断点 token；`AppTheme` 成为 `M3EThemeData` 唯一入口
 - [x] Material You 官方取色：接入 `material_color_utilities` + `dynamic_color`，`MaterialYouColorScheme` 从官方 `DynamicScheme` 解析全部角色，`MaterialYouThemeHost` 使用系统 CorePalette；关闭 M3E 自带 `dynamicColoring`
@@ -990,7 +1008,7 @@
 - [ ] 队列编辑（加入队列、下一首播放、删除、拖动排序、清空）
 - [ ] 下载
 - [ ] 移动端首页推荐/历史接入，或删除孤立组件
-- [ ] MPRIS 迁移到 audio_service，或彻底移除旧实现
+- [x] MPRIS 迁移到 audio_service，或彻底移除旧实现（2026-12-14 已迁移到 `audio_service_mpris`，桌面手测待补）
 - [ ] 高级 DSP / ReplayGain / 响度归一
 
 ## 设计系统与 Token 化（2026-11-22）
@@ -1453,7 +1471,7 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - [x] 1.1 初始化 Rust workspace
 - [x] 1.2 定义 Track/Album/Artist 与音源抽象（`PlayState` / `AudioSource` 当前未使用，列入死代码清理；远端由 laetibeat_remote 独立实现）
 - [x] 1.3 本地文件夹扫描与元数据解析（walkdir + lofty，支持 mp3/flac/m4a/wav）
-- [x] 1.4 解码方案定板：桌面使用 media_kit（libmpv + FFmpeg），不自研 PCM 解码
+- [x] 1.4 解码方案：最初定板 media_kit（libmpv + FFmpeg），2026-12-14 已统一迁移到 `mpv_audio_kit`
 - [x] 1.5 增量扫描：path + modified_ms + file_size 指纹复用
 - [x] 1.6 Rust 侧专辑/艺术家聚合与碟号/音轨号排序
 
@@ -1533,7 +1551,7 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - [x] 7.2 导航壳解耦：DesktopApp / MobileApp 分离，页面按形态独立组合
 - [x] 7.3 页面响应式：桌面 TwoPaneLayout 窄屏折叠，移动端使用独立单栏页面
 - [x] 7.4 移动端播放页：迷你播放器 + 全屏播放页，隐藏 DevicePanel
-- [ ] 7.5 MPRIS 迁移到 audio_service + audio_service_mpris（当前自研 MPRIS 已停用）
+- [x] 7.5 MPRIS 迁移到 audio_service + audio_service_mpris（代码已迁移；Android 已验证，Linux 待桌面 UI 完成后手测）
 - [x] 7.6 Android 后台播放、媒体会话、常驻通知（真机验证通过）
 - [ ] 7.7 Windows / macOS / Android 打包与适配测试
 - [x] 7.8 window_manager 平台门控与移动端启动配置
@@ -1545,9 +1563,11 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - [x] 7.13 歌曲排序：默认/标题/艺术家/专辑/添加时间，设置页同步
 - [x] 7.14 移动端 OpenSubsonic 配置页真实连接、测试、扫描
 
-## 阶段8：Android 音频服务迁移（已完成主体，待状态抽象收尾）
+## 阶段8：Android 音频服务迁移（历史记录；2026-12-14 已并入全平台 mpv_audio_kit）
 
-目标：Android 从 media_kit 迁移到 `audio_service` + `just_audio`，桌面继续 media_kit。
+> 本节保留 just_audio 时期的设计与验证记录。当前实现已改为全平台 `MpvAudioBackend` + `audio_service`；`JustAudioBackend` / `MediaKitBackend` 均已删除，以顶部「2026-12-14 全平台播放引擎迁移」章节为准。
+
+目标（历史）：Android 从 media_kit 迁移到 `audio_service` + `just_audio`，桌面继续 media_kit。
 
 ### 8.1 播放后端拆分
 
@@ -1569,7 +1589,7 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - [x] 通知栏、锁屏、媒体按钮真机验证
 - [ ] 蓝牙耳机按键真机验证
 - [ ] 通知点击回到播放页/当前页面验证
-- [ ] 替换/收缩 `MediaSessionService.sync()` 拉取式桥接
+- [x] 替换/收缩 `MediaSessionService.sync()` 拉取式桥接（2026-12-14 已直接删除该抽象，改由 `LaetibeatAudioHandler` 桥接）
 - [x] 播放完成/队列结束时按钮状态与媒体通知同步
 
 ### 8.3 Android 配置
@@ -1590,7 +1610,7 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - [x] 来电/其他应用播放时暂停或 duck
 - [x] 耳机拔出 becoming noisy 处理
 - [ ] 蓝牙/有线/扬声器切换真机验证
-- [x] 暂停后通知保留策略（暂停时停止前台服务）
+- [x] 暂停后通知保留策略（`androidStopForegroundOnPause=false`，暂停时保留前台服务）
 - [x] App 退到后台、锁屏、划掉后的行为验证
 - [x] 后台播放时统计和 scrobble 继续工作验证
 
@@ -1608,7 +1628,7 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 
 ### 8.6 播放音效第一版
 
-- [x] JustAudioBackend 接入 `AudioPipeline + AndroidEqualizer`
+- [x] （历史）JustAudioBackend 接入 `AudioPipeline + AndroidEqualizer`；2026-12-14 起由 mpv/FFmpeg 五段 EQ 取代
 - [x] 移动端“播放器与音频”设置页：5 段竖向均衡器
 - [x] EQ 开关、频段增益持久化
 - [x] 淡入淡出开关、淡入/淡出 0–10 秒设置
@@ -1923,24 +1943,24 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 
 ### 播放、音频服务与平台
 
-- 自研 MPRIS 会卡死 waybar，已停用；`linux_mpris.dart` 仍留在仓库但没有引用，后续应迁移 audio_service 或删除
-- Android 已接入 just_audio + audio_service；后台、锁屏、通知、划掉 App、scrobble 已完成真机验证
-- `MediaSessionService` 仍是 Noop，`MediaIntegrationHost` 仅做简单状态同步；当前真正生效的是 `LaetibeatAudioHandler` 直连 PlayerNotifier
-- `PlaybackBackend` 已接入 buffering / error / processing phase；媒体通知的加载/缓冲/错误状态仍需在 Android 真机上验证
-- audio_service 只在 Android 初始化；iOS 目前没有后台媒体会话接入
-- media_kit 在 Android 上出现过原生 SIGSEGV；Android 已改用 just_audio，桌面风险另论
+- 自研 MPRIS 已删除（不再有卡死 waybar 的旧实现）；Linux 改用 `audio_service_mpris 0.2.1`，MPRIS 控件、`Seek` 与 waybar 兼容性待桌面 UI 完成后手测
+- 全平台已接入 `mpv_audio_kit` + `audio_service`；Android 的锁屏、通知、划掉 App 后播放与自动切歌已完成真机验证，耳机键/蓝牙/来电打断等仍待全量回归
+- `LaetibeatAudioHandler` 直接驱动 `audio_service`；Noop `MediaSessionService` / `MediaIntegrationHost` 已删除
+- `PlaybackBackend` 已接入 buffering / error / processing phase；通知中的加载/缓冲/错误状态仍建议在 Android 真机复核
+- `audio_service` 已在全平台初始化：Linux 走 `audio_service_mpris`，iOS 已补 `UIBackgroundModes: audio`，iOS/macOS 仍待构建与真机验证
+- media_kit 在 Android 上出现过原生 SIGSEGV；该后端已从仓库移除，相关风险不再适用于当前播放链路
 - Android 本地音乐库已改为单 SAF tree：`saf.walk` 发现文件、`withFileDescriptor` 把原始 fd 交给 Rust；Rust 用 `dup(fd)` 构造 File 后交给 `lofty::read_from`，避免经 `/proc/self/fd` 重新打开时被 scoped storage 拒绝
 - SAF 同目录 `.lrc`/`.txt` 外挂歌词与 `cover.jpg`/`folder.jpg` 等文件夹封面已接入；扫描已加入目录/解析进度、取消和批量并发，封面读取限制 3 路并发，仍需大曲库真机压力验证
 - Android `usesCleartextTraffic="true"` 全局放开；LX 的 kw/wy 等接口需要 HTTP，但建议改为按域名白名单的 network security config
 - 通知点击回到播放页/当前页面尚未验证
 - 导航 Favorite/History/Daily Recommend 目前只改变选中态，不切换页面
 - 桌面 `chart_page.dart` / `playlist_page.dart` 仍是 `Placeholder`
-- AndroidEqualizer 的频段数量/频率由设备决定，当前 UI 固定展示 5 个典型频段
+- 均衡器由 mpv/FFmpeg 五段 EQ 实现，频率固定为 60 / 230 / 910 / 3600 / 14000 Hz；旧 just_audio 时期的按设备频段设置不再适用
 - 淡入淡出通过音量渐变实现，不是双 deck 的 crossfade；切歌仍有短暂换曲间隔
-- 当前只接入 AndroidEqualizer 和 LoudnessEnhancer 能力；压缩/限幅/Bass Boost/Virtualizer/Crossfeed 尚无实现
+- 当前只接入 mpv 五段 EQ；压缩/限幅/Bass Boost/Virtualizer/Crossfeed 尚无实现（旧 just_audio 的 `LoudnessEnhancer` 已随引擎移除）
 - 高级 DSP、USB 独占、DSD 尚未实现；当前没有现成 Flutter 包可直接满足
 - 蓝牙/外放仍经过 Android 混音与蓝牙编码，DSP 可改善听感但无法 bit-perfect
-- Flick 试听与 just_audio 差异不明显，音质问题更可能来自解码/系统音效/耳机调音；后续以 ReplayGain、EQ、DSP 为主线
+- 试听片段与完整音源的差异不明显，音质问题更可能来自解码/系统音效/耳机调音；后续以 ReplayGain、EQ、DSP 为主线
 
 ### 远端与缓存
 
