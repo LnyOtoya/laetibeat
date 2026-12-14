@@ -67,7 +67,7 @@ class DevicePanel extends ConsumerWidget {
     );
   }
 
-  // 音频信息行。只用 media_kit 暴露的字段;某行无数据则跳过,不占位。
+  // 音频信息行。只用播放后端暴露的字段;某行无数据则跳过,不占位。
   List<Widget> _infoRows(
     M3EThemeData theme,
     M3EColorScheme scheme,
@@ -80,8 +80,9 @@ class DevicePanel extends ConsumerWidget {
     final rate = p?.sampleRate;
     final ch = p?.channelCount;
     if (rate != null && rate > 0) {
-      final rateTxt =
-          rate >= 1000 ? '${(rate / 1000).toStringAsFixed(1)} kHz' : '$rate Hz';
+      final rateTxt = rate >= 1000
+          ? '${(rate / 1000).toStringAsFixed(1)} kHz'
+          : '$rate Hz';
       rows.add((
         Icons.tune,
         ch != null && ch > 0 ? '$rateTxt · $ch 声道' : rateTxt,
@@ -134,14 +135,20 @@ class DevicePanel extends ConsumerWidget {
     );
   }
 
-  // 输出采样格式字符串 → 更可读的位深/类型。mpv 的 audio-params.format 名。
+  // 输出采样格式字符串 → 更可读的位深/类型。
+  //
+  // mpv/FFmpeg 的 audio-params.format 名是 `s16`、`s16p`、`fltp` 这类
+  // 紧凑写法，不是 media_kit 曾用的长名称，所以这里按前缀映射。
   String _bitDepth(String format) {
     final f = format.toLowerCase();
-    if (f.contains('float') || f.contains('floatingpoint')) return '浮点';
+    if (f.startsWith('flt') || f.startsWith('dbl') || f.contains('float')) {
+      return '浮点';
+    }
+    if (f.startsWith('s64')) return '64 位';
+    if (f.startsWith('s32')) return '32 位';
+    if (f.startsWith('s16')) return '16 位';
+    if (f.startsWith('u8') || f.startsWith('s8')) return '8 位';
     if (f.contains('24')) return '24 位';
-    if (f.contains('32')) return '32 位';
-    if (f.contains('16')) return '16 位';
-    if (f.contains('8')) return '8 位';
     return format.toUpperCase();
   }
 

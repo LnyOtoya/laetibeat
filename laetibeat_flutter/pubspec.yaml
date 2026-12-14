@@ -45,18 +45,18 @@ dependencies:
   material_color_utilities: ^0.13.0
   m3e_core: 1.1.5
   motor: ^1.1.0
-  media_kit: ^1.2.6
-  media_kit_libs_linux: ^1.2.1
-  media_kit_libs_android_audio: ^1.3.8
-  dbus: ^0.8.0
   flutter_lyric: ^4.1.0
   shared_preferences: ^2.5.6
   path_provider: ^2.1.6
   flutter_secure_storage: ^11.2.0
   uuid: ^4.6.0
-  just_audio: ^0.10.6
   audio_service: ^0.18.19
+  # Linux MPRIS implementation of audio_service. Its dbus dependency replaces
+  # our former direct `dbus` dependency, which was only used by the removed
+  # custom MPRIS implementation.
+  audio_service_mpris: ^0.2.1
   audio_session: ^0.2.4
+  mpv_audio_kit: ^0.8.1
   refresh_rate: ^2.0.1
   flutter_launcher_icons: ^0.14.4
   flutter_localizations:

@@ -3,10 +3,20 @@
 > 评估日期：2026-12-10
 > 评估范围：`laetibeat_flutter/lib/widgets/player/`、`laetibeat_flutter/lib/core/playback/`、`laetibeat_flutter/lib/app/bootstrap.dart`、Android/iOS 平台配置，以及 `mpv_audio_kit 0.8.1` 的公开 API/文档
 > 评估方式：仅阅读代码与文档，未修改任何业务代码。凡不能从代码或公开文档直接确认的结论，均标注「需要进一步验证」。
+>
+> **实施结果（2026-12-14）**：本评估给出的“暂不替换”建议已被产品决策覆盖，实际采用了文中方案 B / 路线 A 的完整版本：
+>
+> - 全平台统一 `MpvAudioBackend`（`mpv_audio_kit`），删除 `MediaKitBackend` 与 `JustAudioBackend`；
+> - `audio_service` 继续独占系统媒体会话，桌面新增 `audio_service_mpris` 暴露 MPRIS；mpv 自带 `MediaSession` 保持关闭；
+> - 新增 `AudioFocusService` 用 `audio_session` 补齐焦点、打断、duck 与耳机拔出；
+> - 评估中提到的三个现存问题均已修复：桌面音量刻度、码率单位、iOS `UIBackgroundModes`；
+> - Android 真机已验证：划掉 App 后后台继续播放、自动切换下一首正常；Linux MPRIS 与桌面完整播放链路待 Spotify 桌面 UI 完成后手测。
+>
+> 下文保留评估当时的原始分析，用于追溯风险判断；其中“现状”章节描述的是迁移前的代码结构。
 
 ---
 
-## 0. 结论摘要
+## 0. 结论摘要（历史，已被实施结果覆盖）
 
 1. **当前不建议替换播放引擎；尤其不建议“只替换移动端”。**
    - Android 端现有 `audio_service` 会把 FlutterEngine 放进 `FlutterEngineCache`，Activity 销毁时不销毁引擎（`AudioServiceFragmentActivity.shouldDestroyEngineWithHost() == false`），所以项目已验证的“划掉 App 后继续播放”成立。
@@ -30,7 +40,7 @@
 
 ---
 
-## 1. 现状：播放层由谁负责
+## 1. 现状：播放层由谁负责（迁移前结构）
 
 ### 1.1 分层结构
 
@@ -655,9 +665,9 @@ media_kit 1.2.6 的 `Player.setVolume` 文档明确写 “Defaults to `100.0`”
 | `laetibeat_flutter/lib/core/playback/online_audio_https_proxy.dart` | HTTPS-only 代理、Range/headers/重定向 |
 | `laetibeat_flutter/lib/core/playback/playback_fade_controller.dart` | 淡入淡出 |
 | `laetibeat_flutter/lib/widgets/player/player_provider.dart` | 队列、URL 解析、LX 后备、统计、fade 编排 |
-| `laetibeat_flutter/lib/app/bootstrap.dart` | 按平台注入后端、Android AudioService 初始化 |
-| `laetibeat_flutter/lib/widgets/integration/linux_mpris.dart` | 未接线的 MPRIS2 实现 |
-| `laetibeat_flutter/lib/core/services/media_session_service.dart` | 媒体集成抽象（当前 Noop） |
+| `laetibeat_flutter/lib/app/bootstrap.dart` | 全平台注入 `MpvAudioBackend`、初始化 `AudioService` 与 `AudioFocusService` |
+| `laetibeat_flutter/lib/core/playback/audio_focus_service.dart` | `audio_session` 焦点 / 打断 / duck / 耳机拔出 |
+| `laetibeat_flutter/lib/core/playback/laetibeat_audio_handler.dart` | `audio_service` 媒体会话桥接（Android 通知、Linux MPRIS） |
 | `laetibeat_flutter/android/app/src/main/AndroidManifest.xml` | 前台服务/媒体按钮/权限 |
 | `laetibeat_flutter/android/app/src/main/kotlin/com/otimeum/laetibeat/MainActivity.kt` | `AudioServiceActivity` + 通知权限 |
 | `laetibeat_core/src/scanner.rs` | 本地扫描支持的扩展名（mp3/flac/m4a/wav） |
@@ -689,6 +699,8 @@ await player.setVolume(80);                 // 0..100
 await player.setAudioEffects([...]);        // FFmpeg EQ/DSP
 ```
 
-### 9.3 结论一句话
+### 9.3 结论一句话（历史）
 
 **现在换，收益是“未来跨平台”，代价是“把已验证的 Android 后台/通知链路重做一遍”，不划算；先补 MPRIS、iOS 后台、音量/码率这些真实缺口，等触发条件出现再迁移。**
+
+> 2026-12-14 更新：迁移已完成。实际结果表明该风险可控——保留 `audio_service` 独占媒体会话并移除 mpv 自带的 `MpvMediaSessionService` 后，Android 划掉 App 后仍可后台播放并自动切歌。

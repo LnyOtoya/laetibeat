@@ -1,0 +1,269 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
+
+import '../../widgets/player/playback_backend.dart';
+import 'audio_effects.dart';
+import 'online_audio_https_proxy.dart';
+
+/// 全平台播放后端：mpv_audio_kit（libmpv + FFmpeg）。
+///
+/// 系统媒体会话由 `audio_service` 独占，因此这里**不调用**
+/// `Player.setMediaSession`。音频焦点由 [AudioFocusService] 通过
+/// `audio_session` 补齐。
+class MpvAudioBackend
+    implements
+        PlaybackBackend,
+        AudioEffectsController,
+        UserPauseSource,
+        AudioDuckController {
+  MpvAudioBackend() {
+    // 幂等：首次真正初始化原生 libmpv。
+    mpv.MpvAudioKit.ensureInitialized();
+    _player = mpv.Player(
+      configuration: const mpv.PlayerConfiguration(
+        autoPlay: false,
+        // 音乐播放器语义：每次 open 都从头播，绝不静默续播。
+        resumePlayback: false,
+      ),
+    );
+    unawaited(_applyEqualizer());
+  }
+
+  static const List<double> _equalizerFrequencies = <double>[
+    60,
+    230,
+    910,
+    3600,
+    14000,
+  ];
+
+  late final mpv.Player _player;
+  final OnlineAudioHttpsProxy _audioProxy = OnlineAudioHttpsProxy();
+  final StreamController<void> _userPauseRequests =
+      StreamController<void>.broadcast();
+  String? _activeProxyUrl;
+  double _volume = 1.0;
+  double _duckFactor = 1.0;
+
+  bool _equalizerEnabled = false;
+  List<double> _equalizerGains = List<double>.filled(
+    _equalizerFrequencies.length,
+    0,
+  );
+  Future<void> _effectWriteTail = Future<void>.value();
+
+  @override
+  Stream<Duration> get positionStream => _player.stream.position;
+
+  @override
+  Stream<Duration> get durationStream =>
+      _player.stream.duration.where((d) => d > Duration.zero);
+
+  /// `playWhenReady` 是播放/暂停意图；`playing` 只是实际出声状态，
+  /// seek/缓冲期间会瞬抖，不能用于 UI、通知和 scrobble。
+  @override
+  Stream<bool> get playingStream => _player.stream.playWhenReady;
+
+  @override
+  Stream<void> get completedStream =>
+      _player.stream.completed.where((done) => done).map((_) {});
+
+  @override
+  Stream<PlaybackPhase> get phaseStream =>
+      _player.stream.playbackState.map(_mapPhase);
+
+  @override
+  Stream<Duration> get bufferedPositionStream => _player.stream.buffer;
+
+  /// 只把真正的播放失败上报给上层。
+  ///
+  /// mpv 的 `error` 流同时包含 [mpv.LogError]（解码器/音频输出的
+  /// 信息性错误，多数不影响继续播放）和 [mpv.EndFileError]（文件装载或
+  /// 播放失败）。后者才是需要触发重试/切歌的事件。
+  @override
+  Stream<String> get errorStream => _player.stream.error
+      .where((error) => error is mpv.EndFileError)
+      .map((error) => error.message);
+
+  @override
+  Stream<AudioDeviceInfo> get audioDeviceStream => _player.stream.audioDevice
+      .map((device) => AudioDeviceInfo(device.name, device.description));
+
+  @override
+  Stream<List<AudioDeviceInfo>> get audioDevicesStream =>
+      _player.stream.audioDevices.map(
+        (devices) => devices
+            .map((device) => AudioDeviceInfo(device.name, device.description))
+            .toList(growable: false),
+      );
+
+  @override
+  Stream<AudioParamsInfo> get audioParamsStream =>
+      _player.stream.audioParams.map((params) {
+        final value = params.format?.mpvValue;
+        return AudioParamsInfo(
+          format: value == null || value == 'no' ? null : value,
+          sampleRate: params.sampleRate,
+          channelCount: params.channelCount,
+        );
+      });
+
+  /// mpv 的 `audio-bitrate` 单位是 bps；上层接口与 UI 都按 Kbps 使用。
+  @override
+  Stream<double?> get audioBitrateStream => _player.stream.audioBitrate.map(
+    (bitsPerSecond) => bitsPerSecond == null ? null : bitsPerSecond / 1000,
+  );
+
+  @override
+  Future<void> setAudioDevice(String id) =>
+      _player.setAudioDevice(mpv.Device(name: id, description: ''));
+
+  @override
+  Future<void> open(PlaybackTrack track, {bool play = true}) async {
+    final proxyUrl = track.enforceHttps
+        ? await _audioProxy.register(track.uri, headers: track.headers)
+        : null;
+    try {
+      await _player.open(
+        mpv.Media(
+          proxyUrl ?? track.uri,
+          httpHeaders: proxyUrl == null && track.headers.isNotEmpty
+              ? track.headers
+              : null,
+        ),
+        play: play,
+      );
+    } on Object {
+      _audioProxy.release(proxyUrl);
+      rethrow;
+    }
+    final previousProxyUrl = _activeProxyUrl;
+    _activeProxyUrl = proxyUrl;
+    _audioProxy.release(previousProxyUrl);
+
+    // 滤波器链跨文件保留，但部分平台在首次 load 前写入会失败；
+    // 装载成功后补一次，保证设置页的增益立即生效。
+    unawaited(_applyEqualizer());
+  }
+
+  @override
+  Future<void> play() => _player.play();
+
+  /// 用户主动暂停时通知焦点服务；系统打断造成的暂停不会走到这里。
+  @override
+  Stream<void> get userPauseRequests => _userPauseRequests.stream;
+
+  @override
+  void onPauseRequested() {
+    if (!_userPauseRequests.isClosed) {
+      _userPauseRequests.add(null);
+    }
+  }
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> seek(Duration position) => _player.seek(position);
+
+  /// 上层音量是 0..1；mpv 的 `volume` 是 0..100（100 为 unity）。
+  @override
+  Future<void> setVolume(double volume) {
+    _volume = volume.clamp(0.0, 1.0);
+    return _applyVolume();
+  }
+
+  @override
+  Future<void> setDuckFactor(double factor) {
+    _duckFactor = factor.clamp(0.0, 1.0);
+    return _applyVolume();
+  }
+
+  Future<void> _applyVolume() => _player.setVolume(_volume * _duckFactor * 100);
+
+  @override
+  Future<void> stop() async {
+    onPauseRequested();
+    try {
+      await _player.stop();
+    } finally {
+      _audioProxy.release(_activeProxyUrl);
+      _activeProxyUrl = null;
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    try {
+      await _player.dispose();
+    } finally {
+      _activeProxyUrl = null;
+      await _userPauseRequests.close();
+      await _audioProxy.close();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 均衡器：mpv 的 FFmpeg `equalizer` 滤波器
+  // -------------------------------------------------------------------------
+
+  @override
+  Future<List<EqualizerBandInfo>> getEqualizerBands() async {
+    return _equalizerFrequencies
+        .map((frequency) => EqualizerBandInfo(centerFrequencyHz: frequency))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<void> setEqualizerEnabled(bool enabled) async {
+    _equalizerEnabled = enabled;
+    await _applyEqualizer();
+  }
+
+  @override
+  Future<void> setEqualizerBandGain(int index, double gain) async {
+    if (index < 0 || index >= _equalizerGains.length) return;
+    final gains = List<double>.of(_equalizerGains);
+    gains[index] = gain.clamp(-12.0, 12.0);
+    _equalizerGains = gains;
+    await _applyEqualizer();
+  }
+
+  Future<void> _applyEqualizer() {
+    // 构造当时的快照；滤波器写入串行化，避免构造/open/设置页三者竞争
+    // 导致后一次写入被前一次覆盖。
+    final effects = <mpv.AudioEffect>[
+      if (_equalizerEnabled)
+        for (var i = 0; i < _equalizerFrequencies.length; i++)
+          mpv.EqualizerEffect(
+            frequency: _equalizerFrequencies[i],
+            gain: _equalizerGains[i],
+            width: 1.0,
+            widthType: mpv.EqualizerWidthType.q,
+          ),
+    ];
+    final operation = _effectWriteTail.then(
+      (_) => _player.setAudioEffects(effects),
+    );
+    _effectWriteTail = operation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('应用均衡器失败: $error');
+      },
+    );
+    return _effectWriteTail;
+  }
+
+  static PlaybackPhase _mapPhase(mpv.MpvPlaybackState state) {
+    return switch (state) {
+      mpv.MpvPlaybackState.idle => PlaybackPhase.idle,
+      mpv.MpvPlaybackState.loading => PlaybackPhase.loading,
+      mpv.MpvPlaybackState.buffering => PlaybackPhase.buffering,
+      mpv.MpvPlaybackState.playing => PlaybackPhase.ready,
+      mpv.MpvPlaybackState.paused => PlaybackPhase.ready,
+      mpv.MpvPlaybackState.completed => PlaybackPhase.completed,
+    };
+  }
+}

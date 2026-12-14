@@ -1,6 +1,6 @@
 # Laetibeat Architecture
 
-> 最后更新：2026-12-12
+> 最后更新：2026-12-14
 > 当前版本：`main` @ `v1.5.3`。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
@@ -12,6 +12,7 @@ native                已合并 PR #1，保留历史
 gomusic               go-music-api 回退线，冻结
 api                   旧网易云 Node API 历史，冻结
 mode-navigation / ui-skin-architecture / feature 分支  已合并并保留
+feature/mpv-audio-kit  全平台播放引擎迁移到 mpv_audio_kit（进行中，未合入）
 ```
 
 最近发布：`v1.0.0`（2026-11-26）至 `v1.5.3`（2026-12-11）。
@@ -113,13 +114,14 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 常听列表读取 `play_events.metadata_json` 的标题、歌手、专辑、封面与时长，支持点击后以当前列表为队列播放；周柱状图使用 `primary` / `tertiary` 高饱和取色。
 - 官方 `listen/realtime` 与 `listen/report` 不再作为本周 / 本月数据源。
 
-### 播放与 Android 系统媒体
+### 播放与系统媒体会话
 
-- 桌面端使用 `MediaKitBackend`；移动端使用 `JustAudioBackend`。
-- Android 通过 `audio_service` 初始化 `LaetibeatAudioHandler`，将播放器状态、队列、系统媒体控制和通知媒体项连接到系统媒体会话。
-- 通知封面复用曲目封面来源解析；在线音源封面仍使用 HTTPS 目标地址。曲目身份或引擎时长变化时会刷新对应媒体项。
-- `JustAudioBackend` 监听 `audio_session` 中断；中断期间的用户暂停会取消自动恢复意图，显式播放则会保留恢复意图。
-- `MediaSessionService` 当前仍是独立的 Noop 抽象，不负责 Android `audio_service` 集成。
+- 桌面与移动端统一使用 `lib/core/playback/mpv_audio_backend.dart`（`MpvAudioBackend`，基于 `mpv_audio_kit` / libmpv + FFmpeg）；不再按平台切换引擎。
+- 系统媒体会话统一由 `audio_service` 独占：Android 为前台服务 + 常驻通知，Linux 通过 `audio_service_mpris` 暴露 MPRIS。`MpvAudioBackend` 不调用 `Player.setMediaSession`，Android Manifest 用 `tools:node="remove"` 移除 mpv 自带的 `MpvMediaSessionService`。
+- `LaetibeatAudioHandler` 把 `playerProvider` 的状态、队列和媒体项桥接到 `audio_service`；通知封面复用曲目封面来源解析，在线音源封面仍使用 HTTPS 目标地址。曲目身份或引擎时长变化时会刷新对应媒体项。
+- `lib/core/playback/audio_focus_service.dart` 用 `audio_session` 处理音频焦点、电话/其他应用打断、系统 duck 与耳机拔出。后端通过 `UserPauseSource` 上报“用户主动暂停”，因此打断结束后只在“因打断而暂停”时自动恢复。
+- `playWhenReady` 表示播放意图，`stream.completed` 表示单曲结束；`errorStream` 只上报 `EndFileError`，避免 informational `LogError` 触发误切歌。
+- 均衡器由 mpv/FFmpeg 实现五段 EQ，设置页通过 `AudioEffectsController` 应用；不再使用 just_audio 的 `AndroidEqualizer`。
 
 ### 移动端导航
 
@@ -246,7 +248,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - cargo 构建两个 host
 - 安装到 `bundle/lib/laetibeat_qq_host` / `laetibeat_netease_host`
 - `ModeHostController` 从 `Platform.resolvedExecutable` 推导路径
-- `linux/runner/CMakeLists.txt` 将 `gcc_s` 放在 `flutter` 之前，并启用 `--no-as-needed`，避免 LuaJIT 把 `_Unwind_RaiseException` 绑定到 Flutter 的 unwinder，导致 media_kit / libmpv 的 Lua 脚本异常处理时 SIGSEGV
+- `linux/runner/CMakeLists.txt` 将 `gcc_s` 放在 `flutter` 之前，并启用 `--no-as-needed`，避免 LuaJIT 把 `_Unwind_RaiseException` 绑定到 Flutter 的 unwinder，导致 libmpv 的 Lua 脚本异常处理时 SIGSEGV
 - `linux/runner/my_application.cc` 关闭 GTK 窗口装饰，注册 `laetibeat/window` MethodChannel，处理最小化 / 最大化 / 关闭 / 标题栏拖拽
 
 ### Host 生命周期
