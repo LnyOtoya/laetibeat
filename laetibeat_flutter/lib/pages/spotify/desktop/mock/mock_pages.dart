@@ -197,88 +197,119 @@ class _MockSearchPageState extends State<MockSearchPage> {
     final resultTracks = tracks.isEmpty ? mockTracks.take(6).toList() : tracks;
     return ColoredBox(
       color: SpotifyTokens.backgroundBase,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        children: <Widget>[
-          Row(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // Match ytspot: a narrow main view stacks the top result above the
+          // songs instead of squeezing track titles to a few letters.
+          final stackTop = constraints.maxWidth < 760;
+          final topSection = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('搜索结果', style: theme.textTheme.headlineMedium),
-              const Spacer(),
-              for (var index = 0; index < 4; index++) ...<Widget>[
-                if (index > 0) const SizedBox(width: 8),
-                _MockChip(
-                  label: const <String>['全部', '单曲', '歌单', '艺术家'][index],
-                  selected: _filter == index,
-                  onTap: () => setState(() => _filter = index),
-                ),
-              ],
+              Text('最佳结果', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              _MockTopResult(
+                item: collections.first,
+                onTap: () => widget.onOpen(collections.first),
+                onPlay: () => widget.onPlay(collections.first),
+              ),
             ],
-          ),
-          const SizedBox(height: 24),
-          if (_filter != 1)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text('最佳结果', style: theme.textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      _MockTopResult(
-                        item: collections.first,
-                        onTap: () => widget.onOpen(collections.first),
-                        onPlay: () => widget.onPlay(collections.first),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_filter != 2 && _filter != 3) ...<Widget>[
-                  const SizedBox(width: 24),
+          );
+          final songsSection = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text('歌曲', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              MockTrackTable(
+                tracks: resultTracks.take(4).toList(growable: false),
+                currentId: widget.currentTrackId,
+                showHeader: false,
+                showAlbum: false,
+                onPlay: (index) {},
+              ),
+            ],
+          );
+          final showSongs = _filter != 2 && _filter != 3;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Text('搜索结果', style: theme.textTheme.headlineMedium),
+                  const SizedBox(width: 16),
                   Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Text('歌曲', style: theme.textTheme.titleLarge),
-                        const SizedBox(height: 8),
-                        MockTrackTable(
-                          tracks: resultTracks.take(4).toList(growable: false),
-                          currentId: widget.currentTrackId,
-                          showHeader: false,
-                          showAlbum: false,
-                          onPlay: (index) {},
-                        ),
-                      ],
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      child: Row(
+                        children: <Widget>[
+                          for (var index = 0; index < 4; index++) ...<Widget>[
+                            if (index > 0) const SizedBox(width: 8),
+                            _MockChip(
+                              label: const <String>[
+                                '全部',
+                                '单曲',
+                                '歌单',
+                                '艺术家',
+                              ][index],
+                              selected: _filter == index,
+                              onTap: () => setState(() => _filter = index),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
-              ],
-            ),
-          const SizedBox(height: 24),
-          Text('歌单', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 260,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: collections.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (BuildContext context, int index) {
-                final item = collections[index];
-                return SizedBox(
-                  width: 180,
-                  child: MockCardTile(
-                    collection: item,
-                    onTap: () => widget.onOpen(item),
-                    onPlay: () => widget.onPlay(item),
+              ),
+              const SizedBox(height: 24),
+              if (_filter != 1)
+                if (stackTop)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      topSection,
+                      if (showSongs) ...<Widget>[
+                        const SizedBox(height: 24),
+                        songsSection,
+                      ],
+                    ],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(flex: 2, child: topSection),
+                      if (showSongs) ...<Widget>[
+                        const SizedBox(width: 24),
+                        Expanded(flex: 3, child: songsSection),
+                      ],
+                    ],
                   ),
-                );
-              },
-            ),
-          ),
-        ],
+              const SizedBox(height: 24),
+              Text('歌单', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 260,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: collections.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (BuildContext context, int index) {
+                    final item = collections[index];
+                    return SizedBox(
+                      width: 180,
+                      child: MockCardTile(
+                        collection: item,
+                        onTap: () => widget.onOpen(item),
+                        onPlay: () => widget.onPlay(item),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

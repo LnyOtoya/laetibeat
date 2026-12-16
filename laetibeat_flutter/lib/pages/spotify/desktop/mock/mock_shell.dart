@@ -32,6 +32,8 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   MockCollection? _collection;
   String _searchQuery = '';
   bool _leftCollapsed = false;
+  bool _leftInitialized = false;
+  double? _lastWindowWidth;
   bool _rightVisible = true;
   double _leftWidth = 280;
   double? _rightWidth;
@@ -62,6 +64,20 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         setState(() => _position += const Duration(seconds: 1));
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final width = MediaQuery.sizeOf(context).width;
+    if (!_leftInitialized) {
+      _leftInitialized = true;
+      _leftCollapsed = width <= 1100;
+    } else if (_lastWindowWidth != null &&
+        (_lastWindowWidth! > 1100) != (width > 1100)) {
+      _leftCollapsed = !_leftCollapsed;
+    }
+    _lastWindowWidth = width;
   }
 
   @override
@@ -223,31 +239,57 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                     child: LayoutBuilder(
                       builder:
                           (BuildContext context, BoxConstraints constraints) {
-                            final collapsed =
-                                _leftCollapsed || constraints.maxWidth < 860;
-                            final showRight =
-                                _rightVisible && constraints.maxWidth >= 980;
+                            final collapsed = _leftCollapsed;
                             final leftBase = collapsed
-                                ? 72.0
-                                : _leftWidth.clamp(280.0, 400.0);
-                            final rightLimit =
-                                (constraints.maxWidth -
-                                        leftBase -
-                                        (showRight ? 400.0 : 0.0) -
-                                        32.0)
-                                    .clamp(280.0, 420.0);
-                            final rightWidth =
-                                (_rightWidth ?? (constraints.maxWidth * .24))
-                                    .clamp(280.0, rightLimit);
-                            final leftLimit =
-                                (constraints.maxWidth -
-                                        (showRight ? rightWidth : 0.0) -
-                                        400.0 -
-                                        32.0)
-                                    .clamp(280.0, 400.0);
+                                ? SpotifyTokens.sidebarCollapsedWidth
+                                : _leftWidth.clamp(
+                                    SpotifyTokens.sidebarWidth,
+                                    400.0,
+                                  );
+                            // Side panels yield before the main view drops below
+                            // SpotifyTokens.mainMinWidth.
+                            const overhead =
+                                SpotifyTokens.panelGap * 4; // padding + 2 resizers + gap
+                            final canShowRight =
+                                constraints.maxWidth -
+                                    overhead -
+                                    leftBase -
+                                    SpotifyTokens.mainMinWidth >=
+                                SpotifyTokens.rightPanelMinWidth;
+                            final showRight =
+                                _rightVisible && canShowRight;
+                            final rightLimit = (constraints.maxWidth -
+                                    leftBase -
+                                    (showRight
+                                        ? SpotifyTokens.mainMinWidth
+                                        : 0) -
+                                    overhead)
+                                .clamp(
+                                  SpotifyTokens.rightPanelMinWidth,
+                                  SpotifyTokens.rightPanelMaxWidth,
+                                );
+                            final rightWidth = showRight
+                                ? (_rightWidth ??
+                                          (constraints.maxWidth * .24))
+                                      .clamp(
+                                        SpotifyTokens.rightPanelMinWidth,
+                                        rightLimit,
+                                      )
+                                : 0.0;
+                            final leftLimit = (constraints.maxWidth -
+                                    (showRight ? rightWidth : 0.0) -
+                                    SpotifyTokens.mainMinWidth -
+                                    overhead)
+                                .clamp(
+                                  SpotifyTokens.sidebarWidth,
+                                  400.0,
+                                );
                             final leftWidth = collapsed
-                                ? 72.0
-                                : leftBase.clamp(280.0, leftLimit);
+                                ? SpotifyTokens.sidebarCollapsedWidth
+                                : leftBase.clamp(
+                                    SpotifyTokens.sidebarWidth,
+                                    leftLimit,
+                                  );
                             return Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -258,6 +300,9 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                   SizedBox(
                                     width: leftWidth,
                                     child: _MockLibrary(
+                                      key: const ValueKey<String>(
+                                        'spotify-mock-library-panel',
+                                      ),
                                       collapsed: collapsed,
                                       onToggle: () => setState(
                                         () => _leftCollapsed = !_leftCollapsed,
@@ -267,14 +312,21 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                   ),
                                   if (!collapsed)
                                     _MockResizer(
+                                      key: const ValueKey<String>(
+                                        'spotify-mock-resizer-left',
+                                      ),
                                       onDrag: (delta) {
                                         final next = _leftWidth + delta;
                                         if (next < 200) {
-                                          setState(() => _leftCollapsed = true);
+                                          setState(() {
+                                            _leftCollapsed = true;
+                                            _leftWidth =
+                                                SpotifyTokens.sidebarWidth;
+                                          });
                                         } else {
                                           setState(
                                             () => _leftWidth = next.clamp(
-                                              280.0,
+                                              SpotifyTokens.sidebarWidth,
                                               400.0,
                                             ),
                                           );
@@ -285,17 +337,26 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                     const SizedBox(width: 8),
                                   Expanded(
                                     child: _MockMainPanel(
+                                      key: const ValueKey<String>(
+                                        'spotify-mock-main-panel',
+                                      ),
                                       child: _buildMainContent(),
                                     ),
                                   ),
                                   if (showRight) ...<Widget>[
                                     _MockResizer(
+                                      key: const ValueKey<String>(
+                                        'spotify-mock-resizer-right',
+                                      ),
                                       onDrag: (delta) => setState(
                                         () => _rightWidth = (rightWidth - delta)
                                             .clamp(280.0, rightLimit),
                                       ),
                                     ),
                                     SizedBox(
+                                      key: const ValueKey<String>(
+                                        'spotify-mock-right-panel',
+                                      ),
                                       width: rightWidth,
                                       child: _MockRightPanel(
                                         panel: _panel,
@@ -456,7 +517,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
 }
 
 class _MockResizer extends StatefulWidget {
-  const _MockResizer({required this.onDrag});
+  const _MockResizer({super.key, required this.onDrag});
 
   final ValueChanged<double> onDrag;
 
@@ -806,6 +867,7 @@ class _HomeButton extends StatelessWidget {
 
 class _MockLibrary extends StatefulWidget {
   const _MockLibrary({
+    super.key,
     required this.collapsed,
     required this.onToggle,
     required this.onOpen,
@@ -1323,7 +1385,7 @@ class _MockLibraryRowState extends State<_MockLibraryRow> {
 }
 
 class _MockMainPanel extends StatelessWidget {
-  const _MockMainPanel({required this.child});
+  const _MockMainPanel({super.key, required this.child});
 
   final Widget child;
 
