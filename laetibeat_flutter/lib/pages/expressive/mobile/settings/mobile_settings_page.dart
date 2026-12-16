@@ -18,6 +18,8 @@ import 'mobile_settings_section.dart';
 import 'sources/mobile_source_settings_page.dart';
 import 'storage/mobile_storage_settings_page.dart';
 import '../../../../widgets/settings/appearance_color_pickers.dart';
+import '../../../../widgets/settings/settings_categories.dart';
+import '../../../../widgets/settings/settings_provider.dart';
 
 /// 移动端设置页面。
 class MobileSettingsPage extends ConsumerWidget {
@@ -44,167 +46,136 @@ class MobileSettingsPage extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: <Widget>[
-            MobileSettingsSection(
-              title: '个性化',
-              onTap: (index) => _openSettings(context, index),
-              children: <Widget>[
-                MobileSettingsRow(
-                  title: l10n.settingsAppearance,
-                  supportingText:
-                      '${themeModeLabel(l10n, themeMode)} · ${colorSourceLabel(colorSource, l10n)}',
-                  leading: _SettingsLeadingAvatar(
-                    icon: M3EIcons.palette,
-                    kind: M3EShapeKind.cookie4Sided,
-                    color: scheme.primaryContainer,
-                    onColor: scheme.onPrimaryContainer,
-                  ),
+            for (var g = 0; g < mobileSettingsGroups.length; g++) ...[
+              if (g > 0) const SizedBox(height: 24),
+              MobileSettingsSection(
+                title: mobileSettingsGroups[g].title.label(l10n),
+                onTap: (index) => _openSettings(
+                  context,
+                  mobileSettingsGroups[g].categories[index],
                 ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            MobileSettingsSection(
-              title: '播放',
-              onTap: (index) => _openSettings(context, index + 1),
-              children: <Widget>[
-                MobileSettingsRow(
-                  title: l10n.settingsPlaybackAudio,
-                  supportingText: l10n.settingsPlaybackAudioSupporting,
-                  leading: _SettingsLeadingAvatar(
-                    icon: M3EIcons.graphic_eq,
-                    kind: M3EShapeKind.cookie12Sided,
-                    color: scheme.secondaryContainer,
-                    onColor: scheme.onSecondaryContainer,
-                  ),
-                ),
-                MobileSettingsRow(
-                  title: l10n.settingsContent,
-                  supportingText: l10n.settingsContentSupporting,
-                  leading: _SettingsLeadingAvatar(
-                    icon: M3EIcons.library_music,
-                    kind: M3EShapeKind.square,
-                    color: scheme.tertiaryContainer,
-                    onColor: scheme.onTertiaryContainer,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            MobileSettingsSection(
-              title: '数据与账号',
-              onTap: (index) => _openSettings(context, index + 3),
-              children: <Widget>[
-                MobileSettingsRow(
-                  title: l10n.settingsSourcesAccounts,
-                  supportingText: '当前音源：${mode.label}',
-                  leading: _SettingsLeadingAvatar(
-                    icon: M3EIcons.cloud,
-                    kind: M3EShapeKind.cookie6Sided,
-                    color: scheme.primaryContainer,
-                    onColor: scheme.onPrimaryContainer,
-                  ),
-                ),
-                MobileSettingsRow(
-                  title: l10n.settingsStorage,
-                  supportingText: l10n.settingsStorageSupporting,
-                  leading: _SettingsLeadingAvatar(
-                    icon: M3EIcons.storage,
-                    kind: M3EShapeKind.square,
-                    color: scheme.surfaceContainerHighest,
-                    onColor: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            MobileSettingsSection(
-              title: '系统',
-              onTap: (_) => _openSettings(context, 5),
-              children: <Widget>[
-                MobileSettingsRow(
-                  title: l10n.settingsAbout,
-                  supportingText: version == null || version.isEmpty
-                      ? l10n.settingsAboutSupporting
-                      : 'Laetibeat $version',
-                  leading: _SettingsLeadingAvatar(
-                    icon: M3EIcons.info,
-                    kind: M3EShapeKind.circle,
-                    color: scheme.secondaryContainer,
-                    onColor: scheme.onSecondaryContainer,
-                  ),
-                ),
-              ],
-            ),
+                children: <Widget>[
+                  for (final category in mobileSettingsGroups[g].categories)
+                    MobileSettingsRow(
+                      title: category.label(l10n),
+                      supportingText: _supportingText(
+                        l10n,
+                        category,
+                        mode: mode,
+                        themeMode: themeMode,
+                        colorSource: colorSource,
+                        version: version,
+                      ),
+                      leading: _SettingsLeadingAvatar(
+                        category: category,
+                        color: _avatarColor(scheme, category),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  void _openSettings(BuildContext context, int index) {
-    switch (index) {
-      case 0:
+  String _supportingText(
+    AppLocalizations l10n,
+    SettingsCategory category, {
+    required AppMode mode,
+    required AppThemeMode themeMode,
+    required AppColorSource colorSource,
+    required String? version,
+  }) {
+    return switch (category) {
+      SettingsCategory.appearance =>
+        '${themeModeLabel(l10n, themeMode)} · ${colorSourceLabel(colorSource, l10n)}',
+      SettingsCategory.sources => '当前音源：${mode.label}',
+      SettingsCategory.about =>
+        version == null || version.isEmpty
+            ? l10n.settingsAboutSupporting
+            : 'Laetibeat $version',
+      _ => category.supportingText(l10n),
+    };
+  }
+
+  Color _avatarColor(M3EColorScheme scheme, SettingsCategory category) {
+    return switch (category) {
+      SettingsCategory.appearance => scheme.primaryContainer,
+      SettingsCategory.playerAudio => scheme.secondaryContainer,
+      SettingsCategory.content => scheme.tertiaryContainer,
+      SettingsCategory.sources => scheme.primaryContainer,
+      SettingsCategory.storage => scheme.surfaceContainerHighest,
+      SettingsCategory.about => scheme.secondaryContainer,
+    };
+  }
+
+  void _openSettings(BuildContext context, SettingsCategory category) {
+    switch (category) {
+      case SettingsCategory.appearance:
         pushMobileRootPage(
           context,
           const MobileAppearanceSettingsPage(),
           name: MobileRoutes.appearanceSettings,
         );
-      case 1:
+      case SettingsCategory.playerAudio:
         pushMobileRootPage(
           context,
           const MobileAudioSettingsPage(),
           name: MobileRoutes.audioSettings,
         );
-      case 2:
+      case SettingsCategory.content:
         pushMobileRootPage(
           context,
           const MobileContentSettingsPage(),
           name: MobileRoutes.contentSettings,
         );
-      case 3:
+      case SettingsCategory.sources:
         pushMobileRootPage(
           context,
           const MobileSourceSettingsPage(),
           name: MobileRoutes.sourceSettings,
         );
-      case 4:
+      case SettingsCategory.storage:
         pushMobileRootPage(
           context,
           const MobileStorageSettingsPage(),
           name: MobileRoutes.storageSettings,
         );
-      case 5:
+      case SettingsCategory.about:
         pushMobileRootPage(
           context,
           const MobileAboutSettingsPage(),
           name: MobileRoutes.aboutSettings,
         );
-      default:
-        break;
     }
   }
 }
 
 class _SettingsLeadingAvatar extends StatelessWidget {
-  const _SettingsLeadingAvatar({
-    required this.icon,
-    required this.kind,
-    required this.color,
-    required this.onColor,
-  });
+  const _SettingsLeadingAvatar({required this.category, required this.color});
 
-  final IconData icon;
-  final M3EShapeKind kind;
+  final SettingsCategory category;
   final Color color;
-  final Color onColor;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = M3ETheme.of(context).colorScheme;
+    final onColor = switch (category) {
+      SettingsCategory.appearance ||
+      SettingsCategory.sources => scheme.onPrimaryContainer,
+      SettingsCategory.playerAudio ||
+      SettingsCategory.about => scheme.onSecondaryContainer,
+      SettingsCategory.content => scheme.onTertiaryContainer,
+      SettingsCategory.storage => scheme.onSurfaceVariant,
+    };
     return M3EShapeContainer(
-      kind: kind,
+      kind: category.mobileShape,
       width: 40,
       height: 40,
       color: color,
-      child: Icon(icon, size: 20, color: onColor),
+      child: Icon(category.icon, size: 20, color: onColor),
     );
   }
 }

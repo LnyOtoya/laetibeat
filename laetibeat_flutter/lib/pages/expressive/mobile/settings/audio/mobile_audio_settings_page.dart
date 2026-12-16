@@ -6,6 +6,7 @@ import '../../../../../skins/expressive/design/components/navigation/app_page_ba
 import '../../../../../l10n/generated/app_localizations.dart';
 import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
+import '../../../../../widgets/settings/audio_settings_controls.dart';
 import '../mobile_settings_section.dart';
 
 /// 移动端“播放器与音频”设置页。
@@ -63,7 +64,7 @@ class MobileAudioSettingsPage extends ConsumerWidget {
                       children: [
                         for (var i = 0; i < settings.gains.length; i++)
                           Expanded(
-                            child: _EqualizerBandSlider(
+                            child: EqualizerBandSlider(
                               frequency: settings.frequencies[i],
                               gain: settings.gains[i],
                               enabled: settings.enabled,
@@ -117,18 +118,20 @@ class MobileAudioSettingsPage extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
               child: Column(
                 children: [
-                  _FadeSlider(
+                  FadeSettingsSlider(
                     label: l10n.fadeIn,
                     seconds: fade.fadeInSeconds,
                     enabled: fade.enabled,
+                    compact: true,
                     onChanged: (value) => ref
                         .read(fadeSettingsProvider.notifier)
                         .setFadeInSeconds(value),
                   ),
-                  _FadeSlider(
+                  FadeSettingsSlider(
                     label: l10n.fadeOut,
                     seconds: fade.fadeOutSeconds,
                     enabled: fade.enabled,
+                    compact: true,
                     onChanged: (value) => ref
                         .read(fadeSettingsProvider.notifier)
                         .setFadeOutSeconds(value),
@@ -136,131 +139,6 @@ class MobileAudioSettingsPage extends ConsumerWidget {
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EqualizerBandSlider extends StatelessWidget {
-  const _EqualizerBandSlider({
-    required this.frequency,
-    required this.gain,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final double frequency;
-  final double gain;
-  final bool enabled;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = M3ETheme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Column(
-      children: [
-        Text(
-          _formatGain(gain),
-          style: theme.typeScale.labelSmall.copyWith(
-            color: enabled ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Expanded(
-          child: M3ESlider.verticalCentered(
-            value: gain,
-            min: kEqualizerMinGain,
-            max: kEqualizerMaxGain,
-            divisions: 24,
-            size: M3ESliderSize.s,
-            enabled: enabled,
-            haptic: M3EHapticFeedback.light,
-            onChanged: enabled ? onChanged : null,
-            semanticLabel: '$frequency Hz',
-            semanticFormatterCallback: (value) => '${_formatGain(value)} dB',
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _formatFrequency(frequency),
-          style: theme.typeScale.labelSmall.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-
-  static String _formatGain(double value) {
-    final rounded = value.toStringAsFixed(0);
-    return value > 0 ? '+$rounded' : rounded;
-  }
-
-  static String _formatFrequency(double value) {
-    if (value >= 1000) {
-      final k = value / 1000;
-      return '${k.toStringAsFixed(k == k.roundToDouble() ? 0 : 1)}k';
-    }
-    return '${value.round()}';
-  }
-}
-
-class _FadeSlider extends StatelessWidget {
-  const _FadeSlider({
-    required this.label,
-    required this.seconds,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double seconds;
-  final bool enabled;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = M3ETheme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: theme.typeScale.titleSmall.copyWith(
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              Text(
-                '${seconds.toStringAsFixed(1)} s',
-                style: theme.typeScale.labelMedium.copyWith(
-                  color: enabled ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          M3ESlider(
-            value: seconds,
-            min: 0,
-            max: kFadeMaxSeconds,
-            divisions: 20,
-            size: M3ESliderSize.s,
-            enabled: enabled,
-            haptic: M3EHapticFeedback.light,
-            onChanged: enabled ? onChanged : null,
-            semanticLabel: label,
-            semanticFormatterCallback: (value) =>
-                '${value.toStringAsFixed(1)} s',
           ),
         ],
       ),

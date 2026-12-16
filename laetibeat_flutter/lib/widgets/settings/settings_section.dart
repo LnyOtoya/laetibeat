@@ -3,6 +3,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../animations.dart';
 import '../../shared/layout/app_bottom_inset.dart';
+import '../../l10n/generated/app_localizations.dart';
+import 'settings_categories.dart';
 import 'settings_provider.dart';
 
 //设置页分类列表
@@ -15,28 +17,11 @@ class SettingsSection extends ConsumerWidget {
   // 移动端子页面已经有 AppBar 标题，可关闭列表内部标题
   final bool showTitle;
 
-  //分组假数据
-  static const List<_CategoryGroup> _groups = <_CategoryGroup>[
-    _CategoryGroup('用户界面', <_CategoryItem>[
-      _CategoryItem(SettingsCategory.appearance, M3EIcons.palette, '外观'),
-    ]),
-    _CategoryGroup('播放器与内容', <_CategoryItem>[
-      _CategoryItem(SettingsCategory.playerAudio, M3EIcons.equalizer, '播放器与音频'),
-      _CategoryItem(SettingsCategory.content, M3EIcons.library_music, '内容'),
-    ]),
-    _CategoryGroup('数据与账号', <_CategoryItem>[
-      _CategoryItem(SettingsCategory.sources, M3EIcons.cloud, '音源与账号'),
-      _CategoryItem(SettingsCategory.storage, M3EIcons.storage, '储存'),
-    ]),
-    _CategoryGroup('系统与关于', <_CategoryItem>[
-      _CategoryItem(SettingsCategory.about, M3EIcons.info, '关于'),
-    ]),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
     final selected = ref.watch(settingsCategoryProvider);
 
@@ -59,39 +44,39 @@ class SettingsSection extends ConsumerWidget {
               children: [
                 //标题
                 if (showTitle) ...[
-                  Text('设置', style: theme.typeScale.titleLarge),
+                  Text(l10n.settingsTitle, style: theme.typeScale.titleLarge),
                   SizedBox(height: theme.spacing.lg),
                 ],
                 //分组:标题+组内汉堡样式卡片列表
-                for (int g = 0; g < _groups.length; g++) ...[
+                for (int g = 0; g < desktopSettingsGroups.length; g++) ...[
                   if (g > 0) SizedBox(height: theme.spacing.lg),
                   Text(
-                    _groups[g].title,
+                    desktopSettingsGroups[g].title.label(l10n),
                     style: theme.typeScale.labelMedium.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                   SizedBox(height: theme.spacing.sm),
                   M3EList(
-                    itemCount: _groups[g].items.length,
+                    itemCount: desktopSettingsGroups[g].categories.length,
                     onTap: (i) {
-                      final category = _groups[g].items[i].category;
+                      final category = desktopSettingsGroups[g].categories[i];
                       ref
                           .read(settingsCategoryProvider.notifier)
                           .select(category);
                       onSelected?.call(category);
                     },
                     itemBuilder: (context, i) {
-                      final item = _groups[g].items[i];
+                      final category = desktopSettingsGroups[g].categories[i];
                       return M3EListItem(
-                        headline: item.label,
+                        headline: category.label(l10n),
                         leading: M3EShapeContainer.square(
                           width: theme.spacing.xxl * 1.5,
                           height: theme.spacing.xxl * 1.5,
                           color: scheme.secondaryContainer,
-                          child: Icon(item.icon),
+                          child: Icon(category.icon),
                         ),
-                        selected: selected == item.category,
+                        selected: selected == category,
                       );
                     },
                   ),
@@ -103,21 +88,4 @@ class SettingsSection extends ConsumerWidget {
       ),
     );
   }
-}
-
-//分组
-class _CategoryGroup {
-  final String title;
-  final List<_CategoryItem> items;
-
-  const _CategoryGroup(this.title, this.items);
-}
-
-//分类条目
-class _CategoryItem {
-  final SettingsCategory category;
-  final IconData icon;
-  final String label;
-
-  const _CategoryItem(this.category, this.icon, this.label);
 }

@@ -1,14 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/src/rust/api/library.dart' as rust_library;
-import 'package:laetibeat/features/library/cover_cache.dart';
-import 'package:laetibeat/features/player/cover_provider.dart';
-import 'package:laetibeat/features/online/lx_search_provider.dart';
+import 'package:laetibeat/features/settings/cache_actions.dart';
 import 'package:laetibeat/features/settings/cache_usage_service.dart';
-import 'package:laetibeat/features/library/music_library_provider.dart';
-import 'package:laetibeat/features/settings/persistence.dart';
-import 'package:laetibeat/features/library/subsonic_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -198,18 +192,8 @@ class _CacheBodyState extends ConsumerState<_CacheBody>
   }
 
   Future<void> _applyTotalLimit(int mb) async {
-    await ref.read(cacheLimitsProvider.notifier).setTotalMb(mb);
-    await _applyCurrentLimits();
-  }
-
-  Future<void> _applyCurrentLimits() async {
     try {
-      await applyCacheLimitsToCovers(
-        limits: ref.read(cacheLimitsProvider),
-        localCovers: ref.read(coverProvider),
-        remoteCovers: ref.read(remoteCoverSourceProvider),
-        lxCovers: ref.read(lxCoverSourceProvider),
-      );
+      await ref.read(cacheActionsProvider).setTotalMb(mb);
     } catch (error) {
       debugPrint('应用缓存上限失败: $error');
     }
@@ -217,24 +201,8 @@ class _CacheBodyState extends ConsumerState<_CacheBody>
 
   Future<void> _clearAll(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final servers =
-        ref.read(subsonicServersProvider).value ??
-        const <SubsonicServerConfig>[];
     try {
-      await rust_library.clearLyricsCache();
-      await remoteCoverDiskCache.clearAll();
-      await lxCoverDiskCache.clearAll();
-      await ref.read(librarySnapshotStoreProvider).clear();
-      for (final server in servers) {
-        await rust_library.clearRemoteLibrary(sourceId: server.id);
-      }
-      ref.invalidate(coverProvider);
-      ref.invalidate(remoteCoverSourceProvider);
-      ref.invalidate(lxCoverSourceProvider);
-      ref.invalidate(lxSearchProvider);
-      ref.invalidate(musicLibraryProvider);
-      // Invalidate 会创建新的缓存实例；重新套用用户配置的总上限。
-      await _applyCurrentLimits();
+      await ref.read(cacheActionsProvider).clearAllCaches();
       await _refresh();
       if (context.mounted) _showMessage(context, l10n.cacheCleared);
     } catch (error) {

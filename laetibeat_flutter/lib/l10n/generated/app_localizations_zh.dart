@@ -351,6 +351,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTitle => '设置';
 
   @override
+  String get settingsGroupInterface => '用户界面';
+
+  @override
+  String get settingsGroupPlayerContent => '播放器与内容';
+
+  @override
+  String get settingsGroupPersonalization => '个性化';
+
+  @override
+  String get settingsGroupPlayback => '播放';
+
+  @override
+  String get settingsGroupDataAccounts => '数据与账号';
+
+  @override
+  String get settingsGroupSystemAbout => '系统与关于';
+
+  @override
+  String get settingsGroupSystem => '系统';
+
+  @override
   String get settingsAppearance => '外观';
 
   @override
@@ -376,6 +397,32 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStorage => '存储与缓存';
+
+  @override
+  String get cacheCurrent => '当前缓存';
+
+  @override
+  String get cacheLocalLabel => '本地缓存';
+
+  @override
+  String get cacheSubsonicLabel => 'Subsonic 缓存';
+
+  @override
+  String get cacheLxLabel => 'LX 缓存';
+
+  @override
+  String get cacheUnlimited => '不限制';
+
+  @override
+  String get cacheClean => '清理缓存';
+
+  @override
+  String get cacheRescan => '重新扫描';
+
+  @override
+  String cacheClearFailed(String error) {
+    return '清理失败：$error';
+  }
 
   @override
   String get cacheManagement => '缓存管理';
@@ -495,10 +542,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get equalizerReset => '重置均衡器';
 
   @override
+  String get audioProcessing => '音频处理';
+
+  @override
+  String get equalizerDesktopUnsupported => '桌面端当前音频后端暂不支持均衡器';
+
+  @override
+  String get audioOutput => '音频输出';
+
+  @override
+  String get audioOutputSystemDefault => '使用系统默认输出设备';
+
+  @override
   String get fadeInOut => '淡入淡出';
 
   @override
   String get fadeInOutSupporting => '曲目结束前渐出，新曲起播时渐入';
+
+  @override
+  String get fadeInOutToggleSupporting => '切歌和暂停时平滑调整音量';
 
   @override
   String get fadeIn => '淡入';
