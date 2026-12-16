@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../features/online/online_image.dart';
 import '../../../../features/player/cover_provider.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
 /// 桌面 Spotify 皮肤的封面组件。
 ///

@@ -18,7 +18,7 @@ import '../pages/spotify_search_page.dart';
 import '../pages/spotify_settings_page.dart';
 import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
 /// Spotify 桌面壳：TopBar + 左侧 Library + 主内容 + Now Playing + PlayerBar。
 class SpotifyShell extends ConsumerStatefulWidget {

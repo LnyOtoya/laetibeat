@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import 'mock_data.dart';
 import 'mock_widgets.dart';

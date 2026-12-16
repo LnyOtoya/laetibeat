@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/services/window_service.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import 'mock_data.dart';
 import 'mock_pages.dart';
 import 'mock_widgets.dart';

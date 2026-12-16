@@ -5,7 +5,7 @@ import '../../../../src/rust/api/online.dart' as rust_online;
 import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../features/player/player_provider.dart';
 import '../../../../features/online/online_provider.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_track_row.dart';
 

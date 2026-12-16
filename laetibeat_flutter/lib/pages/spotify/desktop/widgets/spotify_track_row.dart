@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../features/player/player_provider.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import 'spotify_cover.dart';
 
 class SpotifyTrackRow extends ConsumerStatefulWidget {

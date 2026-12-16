@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'spotify_tokens.dart';
+import '../tokens/spotify_tokens.dart';
 
 /// Spotify 桌面皮肤固定的深色主题。
 ///

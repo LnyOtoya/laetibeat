@@ -1,7 +1,7 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../design/design.dart';
-import '../../../app/app_form_factor.dart';
+import '../design.dart';
+import '../../../../app/app_form_factor.dart';
 
 /// App-wide theme factory.
 ///

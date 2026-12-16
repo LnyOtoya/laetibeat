@@ -8,7 +8,7 @@ import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../features/player/lyric_provider.dart';
 import '../../../../features/player/player_provider.dart';
 import '../../../../features/settings/lyrics_settings.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_cover.dart';
 
 class SpotifyFullscreenPage extends ConsumerStatefulWidget {

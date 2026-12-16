@@ -10,7 +10,7 @@ import 'spotify_collection_page.dart';
 import 'spotify_local_home_view.dart';
 import 'spotify_subsonic_home_view.dart';
 import 'spotify_top_list_page.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_media.dart';
 
 /// Spotify 桌面首页：真实 provider 数据接入。

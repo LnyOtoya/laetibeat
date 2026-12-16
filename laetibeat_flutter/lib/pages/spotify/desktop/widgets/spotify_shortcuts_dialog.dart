@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
 Future<void> showSpotifyShortcutsDialog(BuildContext context) {
   return showDialog<void>(

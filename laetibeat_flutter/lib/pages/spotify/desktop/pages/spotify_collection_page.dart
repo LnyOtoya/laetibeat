@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../features/player/player_provider.dart';
 import '../../../../features/online/online_provider.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_track_row.dart';
 

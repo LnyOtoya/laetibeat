@@ -10,7 +10,7 @@ import '../../../../features/library/music_library_provider.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/settings/persistence.dart';
 import '../../../../features/library/subsonic_provider.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_media.dart';
 import '../widgets/spotify_track_row.dart';
 import 'spotify_collection_page.dart';

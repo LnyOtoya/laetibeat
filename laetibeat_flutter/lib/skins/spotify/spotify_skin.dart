@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/skin/app_skin.dart';
 import '../../pages/spotify/desktop/mock/mock_shell.dart';
-import 'spotify_theme.dart';
+import 'design/theme/spotify_theme.dart';
 
 /// Spotify 皮肤（当前实现为桌面端预览）。
 ///

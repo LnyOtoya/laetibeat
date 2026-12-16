@@ -8,7 +8,7 @@ import '../../../../features/settings/mode_host.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/online/online_settings.dart';
 import 'spotify_login_page.dart';
-import '../../../../skins/spotify/spotify_tokens.dart';
+import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
 class SpotifySettingsPage extends ConsumerStatefulWidget {
   const SpotifySettingsPage({super.key});
