@@ -1,10 +1,34 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:laetibeat/app/app.dart';
 import 'package:laetibeat/app/skin/app_skin.dart';
 import 'package:laetibeat/app/skin/app_skin_provider.dart';
 import 'package:laetibeat/app/skin/app_skin_registry.dart';
 import 'package:laetibeat/features/settings/persistence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _TestSkin implements AppSkin {
+  const _TestSkin(this.id);
+
+  @override
+  final AppSkinId id;
+
+  @override
+  Widget buildRoot(BuildContext context, WidgetRef ref) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Text('${id.name}-root'),
+    );
+  }
+}
+
+class _TestSkinRegistry extends AppSkinRegistry {
+  const _TestSkinRegistry();
+
+  @override
+  AppSkin skinFor(AppSkinId id) => _TestSkin(id);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,4 +90,33 @@ void main() {
     expect(container.read(appSkinProvider), AppSkinId.spotify);
     expect(prefs.getString(kAppSkinKey), AppSkinId.spotify.name);
   });
+
+  testWidgets(
+    'LaetibeatApp renders default expressive root and switches skin',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          appSkinRegistryProvider.overrideWithValue(const _TestSkinRegistry()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const LaetibeatApp(),
+        ),
+      );
+      expect(find.text('expressive-root'), findsOneWidget);
+
+      await container.read(appSkinProvider.notifier).setSkin(AppSkinId.spotify);
+      await tester.pump();
+
+      expect(find.text('expressive-root'), findsNothing);
+      expect(find.text('spotify-root'), findsOneWidget);
+    },
+  );
 }
