@@ -10,6 +10,7 @@ import '../../../../../features/settings/download_settings.dart';
 import '../../../../../features/settings/lyrics_settings.dart';
 import '../../../../../features/library/music_library_provider.dart';
 import '../mobile_settings_section.dart';
+import '../../../../../widgets/settings/content_settings_pickers.dart';
 
 /// 内容设置子页面。
 class MobileContentSettingsPage extends ConsumerWidget {
@@ -41,11 +42,11 @@ class MobileContentSettingsPage extends ConsumerWidget {
               onTap: (int index) {
                 switch (index) {
                   case 0:
-                    _showLyricsSources(context, ref);
+                    showLyricsSourcesPicker(context, ref);
                   case 1:
                     _showLyricsPriority(context, ref);
                   case 2:
-                    _showLyricsDisplayMode(context, ref);
+                    showLyricsDisplayModePicker(context, ref);
                 }
               },
               children: [
@@ -63,7 +64,7 @@ class MobileContentSettingsPage extends ConsumerWidget {
                 ),
                 MobileSettingsRow(
                   title: l10n.lyricsDisplayMode,
-                  supportingText: _lyricsDisplayModeLabel(
+                  supportingText: lyricsDisplayModeLabel(
                     l10n,
                     lyricsDisplayMode,
                   ),
@@ -78,9 +79,9 @@ class MobileContentSettingsPage extends ConsumerWidget {
               onTap: (int index) {
                 switch (index) {
                   case 0:
-                    _pickSongSource(context, ref);
+                    showSongSourcePicker(context, ref);
                   case 1:
-                    _pickSongSort(context, ref);
+                    showSongSortPicker(context, ref);
                 }
               },
               children: [
@@ -187,69 +188,6 @@ class MobileContentSettingsPage extends ConsumerWidget {
     await ref.read(musicLibraryProvider.notifier).pickDirectory();
   }
 
-  Future<void> _pickSongSource(BuildContext context, WidgetRef ref) async {
-    final current = ref.read(defaultSongSourceProvider);
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: AppLocalizations.of(context).songSource,
-      options: SongSources.all,
-      initialSelection: <String>[current],
-      icon: const Icon(M3EIcons.library_music),
-    );
-    if (!context.mounted || picked == null || picked.isEmpty) return;
-    ref.read(defaultSongSourceProvider.notifier).setSource(picked.first);
-  }
-
-  Future<void> _pickSongSort(BuildContext context, WidgetRef ref) async {
-    final current = ref.read(defaultSongSortProvider);
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: AppLocalizations.of(context).songSort,
-      options: SongSortModes.all,
-      initialSelection: <String>[current],
-      icon: const Icon(M3EIcons.sort),
-    );
-    if (!context.mounted || picked == null || picked.isEmpty) return;
-    ref.read(defaultSongSortProvider.notifier).setMode(picked.first);
-  }
-
-  Future<void> _showLyricsSources(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context);
-    final settings = ref.read(lyricsSettingsProvider);
-    final optionSources = <String, LyricsSourceId>{
-      _sourceLabel(l10n, LyricsSourceId.tags, includingServer: true):
-          LyricsSourceId.tags,
-      _sourceLabel(l10n, LyricsSourceId.lrclib): LyricsSourceId.lrclib,
-      _sourceLabel(l10n, LyricsSourceId.liriqo): LyricsSourceId.liriqo,
-    };
-    final options = optionSources.keys.toList(growable: false);
-    final initialSelection = <String>[
-      for (final source in settings.order)
-        if (settings.isEnabled(source))
-          _sourceLabel(
-            l10n,
-            source,
-            includingServer: source == LyricsSourceId.tags,
-          ),
-    ];
-
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: l10n.lyricsSource,
-      options: options,
-      multiSelect: true,
-      initialSelection: initialSelection,
-      icon: const Icon(M3EIcons.lyrics),
-    );
-    if (picked == null) return;
-
-    final enabled = <LyricsSourceId>{
-      for (final value in picked)
-        if (optionSources[value] != null) optionSources[value]!,
-    };
-    await ref.read(lyricsSettingsProvider.notifier).setEnabled(enabled);
-  }
-
   Future<void> _showLyricsPriority(BuildContext context, WidgetRef ref) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -265,69 +203,6 @@ class MobileContentSettingsPage extends ConsumerWidget {
       },
     );
   }
-
-  Future<void> _showLyricsDisplayMode(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final l10n = AppLocalizations.of(context);
-    final options = <LyricsDisplayMode, String>{
-      LyricsDisplayMode.originalOnly: l10n.lyricsDisplayOriginalOnly,
-      LyricsDisplayMode.translationOnly: l10n.lyricsDisplayTranslationOnly,
-      LyricsDisplayMode.originalTranslation:
-          l10n.lyricsDisplayOriginalTranslation,
-      LyricsDisplayMode.originalRomanization:
-          l10n.lyricsDisplayOriginalRomanization,
-      LyricsDisplayMode.translationRomanization:
-          l10n.lyricsDisplayTranslationRomanization,
-    };
-    final current = ref.read(lyricsDisplayModeProvider);
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: l10n.lyricsDisplayMode,
-      options: options.values.toList(growable: false),
-      initialSelection: <String>[options[current]!],
-      icon: const Icon(M3EIcons.lyrics),
-    );
-    if (!context.mounted || picked == null || picked.isEmpty) return;
-    LyricsDisplayMode? selected;
-    for (final entry in options.entries) {
-      if (entry.value == picked.first) {
-        selected = entry.key;
-        break;
-      }
-    }
-    if (selected == null) return;
-    await ref.read(lyricsDisplayModeProvider.notifier).setMode(selected);
-  }
-}
-
-String _lyricsDisplayModeLabel(AppLocalizations l10n, LyricsDisplayMode mode) {
-  return switch (mode) {
-    LyricsDisplayMode.originalOnly => l10n.lyricsDisplayOriginalOnly,
-    LyricsDisplayMode.translationOnly => l10n.lyricsDisplayTranslationOnly,
-    LyricsDisplayMode.originalTranslation =>
-      l10n.lyricsDisplayOriginalTranslation,
-    LyricsDisplayMode.originalRomanization =>
-      l10n.lyricsDisplayOriginalRomanization,
-    LyricsDisplayMode.translationRomanization =>
-      l10n.lyricsDisplayTranslationRomanization,
-  };
-}
-
-String _sourceLabel(
-  AppLocalizations l10n,
-  LyricsSourceId source, {
-  bool includingServer = false,
-}) {
-  return switch (source) {
-    LyricsSourceId.tags =>
-      includingServer
-          ? l10n.lyricsSourceTagsIncludingServer
-          : l10n.lyricsSourceTags,
-    LyricsSourceId.lrclib => l10n.lyricsSourceLrclib,
-    LyricsSourceId.liriqo => l10n.lyricsSourceLiriqo,
-  };
 }
 
 class _LyricsPrioritySheet extends StatefulWidget {
@@ -416,7 +291,7 @@ class _LyricsPrioritySheetState extends State<_LyricsPrioritySheet> {
                 itemBuilder: (BuildContext context, int index) {
                   final source = _order[index];
                   return M3EListItem(
-                    headline: _sourceLabel(
+                    headline: lyricsSourceLabel(
                       l10n,
                       source,
                       includingServer: source == LyricsSourceId.tags,

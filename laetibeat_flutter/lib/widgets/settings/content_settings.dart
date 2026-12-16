@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../features/settings/download_settings.dart';
 import '../../features/settings/lyrics_settings.dart';
+import 'content_settings_pickers.dart';
 import 'settings_pane.dart';
 import '../../features/settings/song_sort_settings.dart';
 import '../../features/settings/song_source_settings.dart';
@@ -10,6 +11,7 @@ import '../../features/library/music_library_provider.dart';
 import '../../features/library/remote_sync_provider.dart';
 import 'subsonic_connection_sheet.dart';
 import '../../features/library/subsonic_provider.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 //内容设置:音乐来源
 class ContentSettings extends ConsumerWidget {
@@ -19,6 +21,7 @@ class ContentSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
     final musicState = ref.watch(musicLibraryProvider).value;
     final directory = musicState?.directory;
     final servers =
@@ -30,7 +33,7 @@ class ContentSettings extends ConsumerWidget {
     final lyricsSettings = ref.watch(lyricsSettingsProvider);
     final enabledLyrics = lyricsSettings.order
         .where(lyricsSettings.isEnabled)
-        .map(_lyricsSourceName)
+        .map((source) => lyricsSourceLabel(l10n, source))
         .join(' → ');
     final songSource = ref.watch(defaultSongSourceProvider);
     final songSort = ref.watch(defaultSongSortProvider);
@@ -233,14 +236,14 @@ class ContentSettings extends ConsumerWidget {
               label: '歌词来源',
               icon: M3EIcons.lyrics,
               supportingText: enabledLyrics,
-              onTap: () => _pickLyricsSources(context, ref),
+              onTap: () => showLyricsSourcesPicker(context, ref),
             ),
             SizedBox(height: theme.spacing.md),
             item(
               label: '歌词显示',
               icon: M3EIcons.translate,
-              supportingText: _lyricsDisplayModeLabel(lyricsDisplayMode),
-              onTap: () => _pickLyricsDisplayMode(context, ref),
+              supportingText: lyricsDisplayModeLabel(l10n, lyricsDisplayMode),
+              onTap: () => showLyricsDisplayModePicker(context, ref),
             ),
           ],
         ),
@@ -252,14 +255,14 @@ class ContentSettings extends ConsumerWidget {
               label: '默认歌曲来源',
               icon: M3EIcons.library_music,
               supportingText: songSource,
-              onTap: () => _pickSongSource(context, ref),
+              onTap: () => showSongSourcePicker(context, ref),
             ),
             SizedBox(height: theme.spacing.md),
             item(
               label: '默认歌曲排序',
               icon: M3EIcons.sort,
               supportingText: songSort,
-              onTap: () => _pickSongSort(context, ref),
+              onTap: () => showSongSortPicker(context, ref),
             ),
           ],
         ),
@@ -339,97 +342,6 @@ class ContentSettings extends ConsumerWidget {
       ],
     );
   }
-
-  Future<void> _pickLyricsSources(BuildContext context, WidgetRef ref) async {
-    final settings = ref.read(lyricsSettingsProvider);
-    final options = <String, LyricsSourceId>{
-      for (final source in LyricsSourceId.values)
-        _lyricsSourceName(source): source,
-    };
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: '歌词来源',
-      options: options.keys.toList(growable: false),
-      multiSelect: true,
-      initialSelection: <String>[
-        for (final source in settings.order)
-          if (settings.isEnabled(source)) _lyricsSourceName(source),
-      ],
-      icon: const Icon(M3EIcons.lyrics),
-    );
-    if (picked == null) return;
-    final enabled = <LyricsSourceId>{
-      for (final value in picked)
-        if (options[value] != null) options[value]!,
-    };
-    await ref.read(lyricsSettingsProvider.notifier).setEnabled(enabled);
-  }
-
-  Future<void> _pickLyricsDisplayMode(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final options = <String, LyricsDisplayMode>{
-      for (final mode in LyricsDisplayMode.values)
-        _lyricsDisplayModeLabel(mode): mode,
-    };
-    final current = ref.read(lyricsDisplayModeProvider);
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: '歌词显示',
-      options: options.keys.toList(growable: false),
-      initialSelection: <String>[_lyricsDisplayModeLabel(current)],
-      icon: const Icon(M3EIcons.translate),
-    );
-    if (picked == null || picked.isEmpty) return;
-    final mode = options[picked.first];
-    if (mode == null) return;
-    await ref.read(lyricsDisplayModeProvider.notifier).setMode(mode);
-  }
-
-  Future<void> _pickSongSource(BuildContext context, WidgetRef ref) async {
-    final current = ref.read(defaultSongSourceProvider);
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: '默认歌曲来源',
-      options: SongSources.all,
-      initialSelection: <String>[current],
-      icon: const Icon(M3EIcons.library_music),
-    );
-    if (picked == null || picked.isEmpty) return;
-    ref.read(defaultSongSourceProvider.notifier).setSource(picked.first);
-  }
-
-  Future<void> _pickSongSort(BuildContext context, WidgetRef ref) async {
-    final current = ref.read(defaultSongSortProvider);
-    final picked = await M3EDialog.showSelectionScreen(
-      context,
-      title: '默认歌曲排序',
-      options: SongSortModes.all,
-      initialSelection: <String>[current],
-      icon: const Icon(M3EIcons.sort),
-    );
-    if (picked == null || picked.isEmpty) return;
-    ref.read(defaultSongSortProvider.notifier).setMode(picked.first);
-  }
-}
-
-String _lyricsSourceName(LyricsSourceId source) {
-  return switch (source) {
-    LyricsSourceId.tags => '标签 / 本地歌词',
-    LyricsSourceId.lrclib => 'LRCLIB',
-    LyricsSourceId.liriqo => 'LiriQo',
-  };
-}
-
-String _lyricsDisplayModeLabel(LyricsDisplayMode mode) {
-  return switch (mode) {
-    LyricsDisplayMode.originalOnly => '仅原词',
-    LyricsDisplayMode.translationOnly => '仅翻译',
-    LyricsDisplayMode.originalTranslation => '原词 + 翻译',
-    LyricsDisplayMode.originalRomanization => '原词 + 罗马音',
-    LyricsDisplayMode.translationRomanization => '翻译 + 罗马音',
-  };
 }
 
 String _formatDateTime(DateTime dt) {

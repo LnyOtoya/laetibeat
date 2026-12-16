@@ -71,36 +71,6 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
         .select(AppLanguage.values[index]);
   }
 
-  Future<void> _pickColorPaletteStyle(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final style = await showColorPaletteStylePicker(
-      context,
-      initial: ref.read(colorPaletteStyleProvider),
-    );
-    if (!context.mounted || style == null) return;
-    await ref.read(colorPaletteStyleProvider.notifier).setStyle(style);
-  }
-
-  Future<void> _pickColorSource(BuildContext context, WidgetRef ref) async {
-    final source = await showColorSourcePicker(
-      context,
-      initial: ref.read(appColorSourceProvider),
-    );
-    if (!context.mounted || source == null) return;
-    await ref.read(appColorSourceProvider.notifier).select(source);
-  }
-
-  Future<void> _pickThemeIntensity(BuildContext context, WidgetRef ref) async {
-    final intensity = await showThemeIntensityPicker(
-      context,
-      initial: ref.read(appThemeIntensityProvider),
-    );
-    if (!context.mounted || intensity == null) return;
-    await ref.read(appThemeIntensityProvider.notifier).select(intensity);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
@@ -186,11 +156,11 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
               onTap: (int index) {
                 switch (index) {
                   case 0:
-                    _pickColorPaletteStyle(context, ref);
+                    pickColorPaletteStyle(context, ref);
                   case 1:
-                    _pickColorSource(context, ref);
+                    pickColorSource(context, ref);
                   case 2:
-                    _pickThemeIntensity(context, ref);
+                    pickThemeIntensity(context, ref);
                   case 3:
                     ref.read(amoledThemeProvider.notifier).setEnabled(!amoled);
                 }

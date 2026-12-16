@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
+import 'package:laetibeat/skins/expressive/design/theme/color_palette_settings.dart';
 import 'package:laetibeat/skins/expressive/design/theme/material_you_color.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -40,4 +42,13 @@ Future<AppColorPaletteStyle?> showColorPaletteStylePicker(
   if (!context.mounted || picked == null || picked.isEmpty) return null;
   final index = labels.indexOf(picked.first);
   return index < 0 ? null : styles[index];
+}
+
+Future<void> pickColorPaletteStyle(BuildContext context, WidgetRef ref) async {
+  final style = await showColorPaletteStylePicker(
+    context,
+    initial: ref.read(colorPaletteStyleProvider),
+  );
+  if (!context.mounted || style == null) return;
+  await ref.read(colorPaletteStyleProvider.notifier).setStyle(style);
 }

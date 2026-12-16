@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../features/settings/appearance_color_settings.dart';
+import '../../features/settings/theme_mode.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 String colorSourceLabel(AppColorSource source, AppLocalizations l10n) {
@@ -57,4 +59,30 @@ Future<AppThemeIntensity?> showThemeIntensityPicker(
   if (!context.mounted || picked == null || picked.isEmpty) return null;
   final index = options.indexOf(picked.first);
   return index < 0 ? null : AppThemeIntensity.values[index];
+}
+
+String themeModeLabel(AppLocalizations l10n, AppThemeMode mode) {
+  return switch (mode) {
+    AppThemeMode.light => l10n.themeLight,
+    AppThemeMode.dark => l10n.themeDark,
+    AppThemeMode.system => l10n.themeSystem,
+  };
+}
+
+Future<void> pickColorSource(BuildContext context, WidgetRef ref) async {
+  final source = await showColorSourcePicker(
+    context,
+    initial: ref.read(appColorSourceProvider),
+  );
+  if (!context.mounted || source == null) return;
+  await ref.read(appColorSourceProvider.notifier).select(source);
+}
+
+Future<void> pickThemeIntensity(BuildContext context, WidgetRef ref) async {
+  final intensity = await showThemeIntensityPicker(
+    context,
+    initial: ref.read(appThemeIntensityProvider),
+  );
+  if (!context.mounted || intensity == null) return;
+  await ref.read(appThemeIntensityProvider.notifier).select(intensity);
 }

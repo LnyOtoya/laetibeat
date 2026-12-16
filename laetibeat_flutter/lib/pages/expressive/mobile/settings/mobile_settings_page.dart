@@ -32,7 +32,6 @@ class MobileSettingsPage extends ConsumerWidget {
     final colorSource = ref.watch(appColorSourceProvider);
     final mode = ref.watch(appModeProvider);
     final version = ref.watch(appVersionLabelProvider).value;
-    final themeModeLabel = _themeModeLabel(l10n, themeMode);
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -52,7 +51,7 @@ class MobileSettingsPage extends ConsumerWidget {
                 MobileSettingsRow(
                   title: l10n.settingsAppearance,
                   supportingText:
-                      '$themeModeLabel · ${colorSourceLabel(colorSource, l10n)}',
+                      '${themeModeLabel(l10n, themeMode)} · ${colorSourceLabel(colorSource, l10n)}',
                   leading: _SettingsLeadingAvatar(
                     icon: M3EIcons.palette,
                     kind: M3EShapeKind.cookie4Sided,
@@ -182,14 +181,6 @@ class MobileSettingsPage extends ConsumerWidget {
       default:
         break;
     }
-  }
-
-  static String _themeModeLabel(AppLocalizations l10n, AppThemeMode mode) {
-    return switch (mode) {
-      AppThemeMode.light => l10n.themeLight,
-      AppThemeMode.dark => l10n.themeDark,
-      AppThemeMode.system => l10n.themeSystem,
-    };
   }
 }
 
