@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/features/settings/appearance_color_settings.dart';
-import 'package:laetibeat/features/settings/color_palette_settings.dart';
+import 'package:laetibeat/skins/expressive/design/theme/color_palette_settings.dart';
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';

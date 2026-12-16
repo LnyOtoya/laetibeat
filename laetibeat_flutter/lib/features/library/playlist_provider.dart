@@ -6,7 +6,6 @@ import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 import 'package:laetibeat/features/online/lx_search_provider.dart';
 import 'package:laetibeat/features/online/lx_track.dart';
 import 'package:laetibeat/features/library/remote_browser_provider.dart';
-import 'package:laetibeat/features/library/music_library_provider.dart';
 
 /// 本地歌单列表。
 final localPlaylistsProvider =
@@ -72,14 +71,11 @@ List<rust_playlists.UiPlaylistTrackInput> playlistInputsFromLxDetail(
 /// 本地条目优先使用当前扫描结果，文件不存在时返回 null；远端条目使用
 /// 歌单里保存的快照构造 UiTrack，播放解析仍由 source/sourceId/trackId 完成。
 List<rust.UiTrack?> resolveLocalPlaylistTracks(
-  WidgetRef ref,
+  List<rust.UiTrack> currentLocalTracks,
   rust_playlists.UiLocalPlaylistDetail detail,
 ) {
   final localTracks = <String, rust.UiTrack>{
-    for (final track
-        in ref.watch(musicLibraryProvider).value?.tracks ??
-            const <rust.UiTrack>[])
-      track.id: track,
+    for (final track in currentLocalTracks) track.id: track,
   };
   return [
     for (final item in detail.items)

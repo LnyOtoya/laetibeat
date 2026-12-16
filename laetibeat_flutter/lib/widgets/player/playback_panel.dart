@@ -12,8 +12,8 @@ import '../../animations.dart';
 import '../../skins/expressive/design/theme/artwork_scheme_cache.dart';
 import '../../skins/expressive/design/theme/material_you_color.dart';
 import '../../features/settings/appearance_color_settings.dart';
-import '../../features/settings/color_palette_settings.dart';
-import '../../features/settings/cover_shape_settings.dart';
+import '../../skins/expressive/design/theme/color_palette_settings.dart';
+import '../../skins/expressive/design/theme/cover_shape_settings.dart';
 import '../../features/library/favorites_provider.dart';
 import '../../features/library/music_library_provider.dart';
 import '../../features/player/cover_provider.dart';
@@ -586,13 +586,13 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     setState(() => _favoriteBusy = true);
     try {
       if (track.source == 'netease') {
-        await toggleNeteaseSongFavorite(ref, _favoriteTrackId(track));
+        await ref
+            .read(libraryFavoriteActionsProvider)
+            .toggleNeteaseSong(_favoriteTrackId(track));
       } else {
-        await toggleSubsonicSongFavorite(
-          ref,
-          track.sourceId,
-          _favoriteTrackId(track),
-        );
+        await ref
+            .read(libraryFavoriteActionsProvider)
+            .toggleSubsonicSong(track.sourceId, _favoriteTrackId(track));
       }
     } catch (error) {
       if (!context.mounted) return;

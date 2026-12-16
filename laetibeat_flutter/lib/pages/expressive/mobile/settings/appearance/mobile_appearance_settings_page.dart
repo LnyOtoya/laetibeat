@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/features/settings/cover_shape_settings.dart';
+import 'package:laetibeat/skins/expressive/design/theme/cover_shape_settings.dart';
 import 'package:laetibeat/features/settings/display_settings.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +9,7 @@ import '../../../../../app/skin/app_skin.dart';
 import '../../../../../app/skin/app_skin_provider.dart';
 import '../../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../../features/settings/appearance_color_settings.dart';
-import '../../../../../features/settings/color_palette_settings.dart';
+import '../../../../../skins/expressive/design/theme/color_palette_settings.dart';
 import '../../../../../features/settings/theme_mode.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
 import '../mobile_settings_section.dart';

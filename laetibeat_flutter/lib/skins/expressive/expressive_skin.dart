@@ -13,7 +13,7 @@ import '../../pages/expressive/mobile/mobile_app.dart';
 import '../../pages/expressive/mobile/mobile_navigation.dart';
 import '../../widgets/player/player_error_listener.dart';
 import '../../features/settings/appearance_color_settings.dart';
-import '../../features/settings/color_palette_settings.dart';
+import 'design/theme/color_palette_settings.dart';
 import '../../features/settings/theme_mode.dart';
 
 /// 当前默认主题：Material 3 Expressive。

@@ -32,4 +32,14 @@ void main() {
     expect(isSinglePaneWidth(kSinglePaneBreakpoint), isFalse);
     expect(isSinglePaneWidth(1200), isFalse);
   });
+
+  test('window size classes use canonical Material 3 breakpoints', () {
+    expect(AppBreakpoints.fromWidth(599), AppSizeClass.compact);
+    expect(AppBreakpoints.fromWidth(600), AppSizeClass.medium);
+    expect(AppBreakpoints.fromWidth(839), AppSizeClass.medium);
+    expect(AppBreakpoints.fromWidth(840), AppSizeClass.expanded);
+    expect(AppBreakpoints.fromWidth(1199), AppSizeClass.expanded);
+    expect(AppBreakpoints.fromWidth(1200), AppSizeClass.large);
+    expect(AppBreakpoints.fromWidth(1600), AppSizeClass.extraLarge);
+  });
 }

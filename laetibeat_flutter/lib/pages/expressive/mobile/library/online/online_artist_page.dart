@@ -96,11 +96,9 @@ class _OnlineArtistDetailPageState
     if (_followBusy) return;
     setState(() => _followBusy = true);
     try {
-      await onlineSetArtistFollow(
-        ref,
-        artistId: _artistId,
-        followed: !info.followed,
-      );
+      await ref
+          .read(onlineActionsProvider)
+          .setArtistFollow(artistId: _artistId, followed: !info.followed);
       ref.invalidate(onlineArtistFollowInfoProvider(_artistId));
       ref.invalidate(onlineArtistDetailProvider(_artistId));
     } catch (error) {

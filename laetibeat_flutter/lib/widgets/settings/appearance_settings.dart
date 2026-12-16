@@ -6,7 +6,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../app/skin/app_skin.dart';
 import '../../app/skin/app_skin_provider.dart';
 import '../../features/settings/appearance_color_settings.dart';
-import '../../features/settings/color_palette_settings.dart';
+import '../../skins/expressive/design/theme/color_palette_settings.dart';
 import 'settings_pane.dart';
 import '../../features/settings/theme_mode.dart';
 import 'appearance_color_pickers.dart';

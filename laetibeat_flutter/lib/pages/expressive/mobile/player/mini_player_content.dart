@@ -9,7 +9,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../features/player/cover_provider.dart';
 import '../../../../widgets/player/playback_panel.dart';
 import '../../../../features/player/player_provider.dart';
-import '../../../../features/settings/cover_shape_settings.dart';
+import '../../../../skins/expressive/design/theme/cover_shape_settings.dart';
 
 /// MiniPlayer 的视觉内容。
 ///

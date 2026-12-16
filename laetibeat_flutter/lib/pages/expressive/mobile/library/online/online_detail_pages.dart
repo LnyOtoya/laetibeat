@@ -17,7 +17,7 @@ import '../../../../../shared/layout/app_bottom_inset.dart';
 import '../../../../../features/player/player_provider.dart';
 import '../../../../../features/library/favorites_provider.dart';
 import '../../../../../features/settings/appearance_color_settings.dart';
-import '../../../../../features/settings/color_palette_settings.dart';
+import '../../../../../skins/expressive/design/theme/color_palette_settings.dart';
 import '../../../../../features/online/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../playlists/playlist_dialogs.dart';
@@ -109,7 +109,9 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
           ? () => unawaited(
               _runFavoriteAction(
                 context,
-                () => toggleNeteasePlaylistFavorite(ref, playlist.id),
+                () => ref
+                    .read(libraryFavoriteActionsProvider)
+                    .toggleNeteasePlaylist(playlist.id),
               ),
             )
           : null,
@@ -198,7 +200,9 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
           ? () => unawaited(
               _runFavoriteAction(
                 context,
-                () => toggleNeteaseAlbumFavorite(ref, album.id),
+                () => ref
+                    .read(libraryFavoriteActionsProvider)
+                    .toggleNeteaseAlbum(album.id),
               ),
             )
           : null,
@@ -486,7 +490,7 @@ class _OnlinePlaylistCollectionPageState
   }
 
   Future<void> _refresh() async {
-    await onlineClearCache(ref);
+    await ref.read(onlineActionsProvider).clearCache();
     ref.invalidate(onlineCreatedPlaylistsPageProvider);
     ref.invalidate(onlineCollectedPlaylistsPageProvider);
     if (!mounted) return;
@@ -758,7 +762,7 @@ class _OnlineAlbumCollectionPageState
   }
 
   Future<void> _refresh() async {
-    await onlineClearCache(ref);
+    await ref.read(onlineActionsProvider).clearCache();
     ref.invalidate(onlineCollectedAlbumsPageProvider);
     if (!mounted) return;
     setState(() {
@@ -1692,13 +1696,14 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
         );
         if (!mounted || user == null) return;
         try {
-          await onlineSharePrivateResource(
-            ref,
-            userId: user.id,
-            type: resourceType,
-            id: resourceId,
-            message: '分享$label：${widget.title}',
-          );
+          await ref
+              .read(onlineActionsProvider)
+              .sharePrivateResource(
+                userId: user.id,
+                type: resourceType,
+                id: resourceId,
+                message: '分享$label：${widget.title}',
+              );
           if (mounted) _showUndoSnack('已发送给 ${user.nickname}');
         } catch (error) {
           if (mounted) _showUndoSnack('发送失败：$error');
@@ -1844,7 +1849,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   }
 
   Future<void> _refreshTracks() async {
-    await onlineClearCache(ref);
+    await ref.read(onlineActionsProvider).clearCache();
     ref.invalidate(onlinePlaylistTracksPageProvider);
     ref.invalidate(onlineAlbumTracksPageProvider);
     ref.invalidate(onlineLikedPlaylistProvider);
@@ -1954,12 +1959,13 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     if (tracks.isEmpty) return;
     try {
       for (final track in tracks) {
-        await onlineSetNeteasePlaylistTrack(
-          ref,
-          playlistId: widget.playlistId!,
-          trackId: _favoriteTrackId(track.id),
-          add: false,
-        );
+        await ref
+            .read(onlineActionsProvider)
+            .setNeteasePlaylistTrack(
+              playlistId: widget.playlistId!,
+              trackId: _favoriteTrackId(track.id),
+              add: false,
+            );
       }
       if (!mounted) return;
       setState(() {
@@ -2020,18 +2026,18 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     final name = await showPlaylistNameDialog(context);
     if (name == null || name.trim().isEmpty || !mounted) return;
     await _runSelectionSave((trackIds) async {
-      await onlineCreateNeteasePlaylist(
-        ref,
-        name: name.trim(),
-        trackIds: trackIds,
-      );
+      await ref
+          .read(onlineActionsProvider)
+          .createNeteasePlaylist(name: name.trim(), trackIds: trackIds);
     }, '已新建歌单并加入 ${_selectedTrackIds.length} 首歌曲');
   }
 
   Future<void> _saveSelectionToLiked() async {
     await _runSelectionSave((trackIds) async {
       for (final trackId in trackIds) {
-        await setNeteaseSongFavorite(ref, trackId, liked: true);
+        await ref
+            .read(libraryFavoriteActionsProvider)
+            .setNeteaseSong(trackId, liked: true);
       }
     }, '已加入我喜欢的音乐');
   }
@@ -2041,12 +2047,13 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   ) async {
     await _runSelectionSave((trackIds) async {
       for (final trackId in trackIds) {
-        await onlineSetNeteasePlaylistTrack(
-          ref,
-          playlistId: playlist.id,
-          trackId: trackId,
-          add: true,
-        );
+        await ref
+            .read(onlineActionsProvider)
+            .setNeteasePlaylistTrack(
+              playlistId: playlist.id,
+              trackId: trackId,
+              add: true,
+            );
       }
     }, '已加入《${playlist.name}》');
   }
@@ -2451,12 +2458,13 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     }
 
     try {
-      await onlineSetNeteasePlaylistTrack(
-        ref,
-        playlistId: widget.playlistId!,
-        trackId: track.id,
-        add: false,
-      );
+      await ref
+          .read(onlineActionsProvider)
+          .setNeteasePlaylistTrack(
+            playlistId: widget.playlistId!,
+            trackId: track.id,
+            add: false,
+          );
       if (!mounted) return false;
       setState(() => _items.removeAt(index));
       _showUndoSnack(
@@ -2490,7 +2498,9 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     if (!_canFavorite) return;
     try {
       final favoriteId = _favoriteTrackId(track.id);
-      await setNeteaseSongFavorite(ref, favoriteId, liked: liked);
+      await ref
+          .read(libraryFavoriteActionsProvider)
+          .setNeteaseSong(favoriteId, liked: liked);
       if (!mounted) return;
       setState(() => _favoriteOverrides[favoriteId] = liked);
       if (allowUndo) {
@@ -2512,12 +2522,13 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   Future<void> _restoreTrack(rust.UiTrack track, int index) async {
     if (!_canModifyPlaylist) return;
     try {
-      await onlineSetNeteasePlaylistTrack(
-        ref,
-        playlistId: widget.playlistId!,
-        trackId: track.id,
-        add: true,
-      );
+      await ref
+          .read(onlineActionsProvider)
+          .setNeteasePlaylistTrack(
+            playlistId: widget.playlistId!,
+            trackId: track.id,
+            add: true,
+          );
       if (!mounted) return;
       setState(() {
         if (!_items.any((item) => item.id == track.id)) {
@@ -4330,8 +4341,9 @@ class _OnlineDetailHero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = M3ETheme.of(context).colorScheme;
     final height = math.min(MediaQuery.sizeOf(context).width, 420.0);
+    final imageConfig = ref.watch(onlineImageConfigProvider);
     final value = coverUrl?.trim() ?? '';
-    final proxyUrl = value.isEmpty ? null : onlineImageProxyUrl(ref, value);
+    final proxyUrl = value.isEmpty ? null : imageConfig.proxyUrl(value);
     final fallback = ColoredBox(
       color: scheme.surfaceContainerHighest,
       child: Center(
@@ -4365,7 +4377,7 @@ class _OnlineDetailHero extends ConsumerWidget {
                 ? fallback
                 : Image.network(
                     proxyUrl,
-                    headers: onlineImageRequestHeaders(ref),
+                    headers: imageConfig.headers,
                     fit: BoxFit.cover,
                     cacheWidth: 900,
                     errorBuilder:

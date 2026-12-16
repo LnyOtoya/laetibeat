@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../skins/expressive/design/design.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../features/settings/appearance_color_settings.dart';
-import '../../features/settings/color_palette_settings.dart';
+import '../../skins/expressive/design/theme/color_palette_settings.dart';
 import '../../features/player/cover_provider.dart';
 import '../../features/player/player_provider.dart';
 

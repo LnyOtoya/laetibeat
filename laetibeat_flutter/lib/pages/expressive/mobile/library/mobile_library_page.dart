@@ -22,7 +22,7 @@ import 'online/online_widgets.dart';
 import '../stats/online_listen_footprint_page.dart';
 
 Future<void> _refreshOnlineLibrary(WidgetRef ref) async {
-  await onlineClearCache(ref);
+  await ref.read(onlineActionsProvider).clearCache();
   ref.invalidate(onlineUserProfileProvider);
   ref.invalidate(onlineLikedPlaylistProvider);
   ref.invalidate(onlineCreatedPlaylistsPageProvider);
@@ -270,7 +270,8 @@ class MobileLibraryPage extends ConsumerWidget {
               child: libraryList,
             )
           : m3e_core.M3EPullToRefreshIndicator(
-              onRefresh: () => refreshLibrarySources(ref),
+              onRefresh: () =>
+                  ref.read(libraryRefreshServiceProvider).refresh(),
               onError: (Object error, StackTrace stack) {
                 ScaffoldMessenger.of(
                   context,

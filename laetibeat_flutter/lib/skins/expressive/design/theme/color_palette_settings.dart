@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/skins/expressive/design/theme/material_you_color.dart';
-
-import 'persistence.dart';
+import '../../../../features/settings/persistence.dart';
+import 'material_you_color.dart';
 
 const String kColorPaletteStyleKey = 'appearance.color_palette_style';
 

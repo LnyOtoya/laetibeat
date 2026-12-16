@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import 'app_breakpoints.dart';
+import '../../../../app/app_size.dart';
 import 'app_spacing_tokens.dart';
 
 /// Layout tokens for page-level alignment.

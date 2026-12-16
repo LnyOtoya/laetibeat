@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import 'persistence.dart';
+import '../../../../features/settings/persistence.dart';
 
 const String kCoverShapeKey = 'appearance.cover_shape';
 const String kSearchCoverShapeKey = 'appearance.search_cover_shape';

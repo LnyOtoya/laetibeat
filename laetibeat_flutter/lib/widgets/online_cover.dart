@@ -32,8 +32,9 @@ class OnlineCover extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = M3ETheme.of(context).colorScheme;
+    final imageConfig = ref.watch(onlineImageConfigProvider);
     final value = url?.trim() ?? '';
-    final proxyUrl = value.isEmpty ? null : onlineImageProxyUrl(ref, value);
+    final proxyUrl = value.isEmpty ? null : imageConfig.proxyUrl(value);
     return ClipRRect(
       borderRadius: borderRadius ?? AppRadii.smAll,
       child: SizedBox.square(
@@ -42,7 +43,7 @@ class OnlineCover extends ConsumerWidget {
             ? _coverPlaceholder(scheme, size)
             : Image.network(
                 proxyUrl,
-                headers: onlineImageRequestHeaders(ref),
+                headers: imageConfig.headers,
                 cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
                     .round(),
                 fit: BoxFit.cover,

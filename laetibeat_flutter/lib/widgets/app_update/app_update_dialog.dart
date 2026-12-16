@@ -13,7 +13,7 @@ Future<void> maybeCheckAppUpdate(BuildContext context, WidgetRef ref) async {
   if (Platform.environment['FLUTTER_TEST'] == 'true') return;
   _startupChecked = true;
   try {
-    final info = await fetchAppUpdate(ref);
+    final info = await ref.read(appUpdateServiceProvider).fetch();
     if (info == null || !context.mounted) return;
     await showAppUpdateDialog(context, info);
   } catch (error) {
@@ -23,7 +23,7 @@ Future<void> maybeCheckAppUpdate(BuildContext context, WidgetRef ref) async {
 
 Future<void> checkAppUpdateManually(BuildContext context, WidgetRef ref) async {
   try {
-    final info = await fetchAppUpdate(ref);
+    final info = await ref.read(appUpdateServiceProvider).fetch();
     if (!context.mounted) return;
     if (info == null) {
       await M3EDialog.show<void>(

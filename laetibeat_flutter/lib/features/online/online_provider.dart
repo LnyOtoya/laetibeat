@@ -9,9 +9,76 @@ import 'online_settings.dart';
 
 const int onlineSearchPageSize = 10;
 
+/// 在线模式写操作统一入口。UI 通过 Notifier/Provider 调用，
+/// 业务函数本身只依赖 Riverpod 的 Ref，不依赖 WidgetRef。
+class OnlineActions {
+  const OnlineActions(this._ref);
+
+  final Ref _ref;
+
+  Future<void> clearCache() => onlineClearCache(_ref);
+
+  Future<void> setArtistFollow({
+    required String artistId,
+    required bool followed,
+  }) {
+    return onlineSetArtistFollow(_ref, artistId: artistId, followed: followed);
+  }
+
+  Future<void> setUserFollow({required String userId, required bool followed}) {
+    return onlineSetUserFollow(_ref, userId: userId, followed: followed);
+  }
+
+  Future<void> sharePrivateResource({
+    required String userId,
+    required String type,
+    required String id,
+    String message = '',
+  }) {
+    return onlineSharePrivateResource(
+      _ref,
+      userId: userId,
+      type: type,
+      id: id,
+      message: message,
+    );
+  }
+
+  Future<void> sendPrivateMessage({
+    required String userId,
+    required String message,
+  }) {
+    return onlineSendPrivateMessage(_ref, userId: userId, message: message);
+  }
+
+  Future<void> setNeteasePlaylistTrack({
+    required String playlistId,
+    required String trackId,
+    required bool add,
+  }) {
+    return onlineSetNeteasePlaylistTrack(
+      _ref,
+      playlistId: playlistId,
+      trackId: trackId,
+      add: add,
+    );
+  }
+
+  Future<String> createNeteasePlaylist({
+    required String name,
+    required List<String> trackIds,
+  }) {
+    return onlineCreateNeteasePlaylist(_ref, name: name, trackIds: trackIds);
+  }
+}
+
+final onlineActionsProvider = Provider<OnlineActions>(
+  (ref) => OnlineActions(ref),
+);
+
 /// Manual refresh only: clear the host's persisted response cache so the
 /// following provider invalidations hit upstream instead of returning cache.
-Future<void> onlineClearCache(WidgetRef ref) async {
+Future<void> onlineClearCache(Ref ref) async {
   final baseUrl = ref.read(onlineBaseUrlProvider);
   if (baseUrl.isEmpty) return;
   final token = await ref.read(onlineTokenProvider.future);
@@ -1453,7 +1520,7 @@ Future<Map<String, dynamic>> _onlineGetData(
 /// This intentionally stays on the existing host API instead of adding another
 /// FRB surface for a single mutation.
 Future<void> _onlinePostFollowMutation(
-  WidgetRef ref,
+  Ref ref,
   String path,
   Map<String, String> query,
 ) async {
@@ -1486,7 +1553,7 @@ Future<void> _onlinePostFollowMutation(
 }
 
 Future<void> onlineSetArtistFollow(
-  WidgetRef ref, {
+  Ref ref, {
   required String artistId,
   required bool followed,
 }) async {
@@ -1499,7 +1566,7 @@ Future<void> onlineSetArtistFollow(
 }
 
 Future<void> onlineSetUserFollow(
-  WidgetRef ref, {
+  Ref ref, {
   required String userId,
   required bool followed,
 }) async {
@@ -1512,7 +1579,7 @@ Future<void> onlineSetUserFollow(
 }
 
 Future<void> onlineSharePrivateResource(
-  WidgetRef ref, {
+  Ref ref, {
   required String userId,
   required String type,
   required String id,
@@ -1528,7 +1595,7 @@ Future<void> onlineSharePrivateResource(
 }
 
 Future<void> onlineSendPrivateMessage(
-  WidgetRef ref, {
+  Ref ref, {
   required String userId,
   required String message,
 }) async {
@@ -1540,7 +1607,7 @@ Future<void> onlineSendPrivateMessage(
 }
 
 Future<void> onlineSetNeteasePlaylistTrack(
-  WidgetRef ref, {
+  Ref ref, {
   required String playlistId,
   required String trackId,
   required bool add,
@@ -1580,7 +1647,7 @@ Future<void> onlineSetNeteasePlaylistTrack(
 }
 
 Future<String> onlineCreateNeteasePlaylist(
-  WidgetRef ref, {
+  Ref ref, {
   required String name,
   required List<String> trackIds,
 }) async {

@@ -65,13 +65,14 @@ class SpotifyCover extends ConsumerWidget {
           );
     }
 
+    final imageConfig = ref.watch(onlineImageConfigProvider);
     final value = url?.trim() ?? '';
     if (value.isEmpty) return _placeholder();
-    final proxyUrl = onlineImageProxyUrl(ref, value);
+    final proxyUrl = imageConfig.proxyUrl(value);
     if (proxyUrl == null) return _placeholder();
     return Image.network(
       proxyUrl,
-      headers: onlineImageRequestHeaders(ref),
+      headers: imageConfig.headers,
       cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => _placeholder(),

@@ -292,7 +292,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
     if (index < 0 || index >= _artists.items.length) return false;
     final artist = _artists.items[index];
     try {
-      await onlineSetArtistFollow(ref, artistId: artist.id, followed: false);
+      await ref
+          .read(onlineActionsProvider)
+          .setArtistFollow(artistId: artist.id, followed: false);
       if (!mounted) return false;
       setState(() {
         _artists.items.removeAt(index);
@@ -311,7 +313,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
 
   Future<void> _restoreArtist(OnlineArtist artist, int index) async {
     try {
-      await onlineSetArtistFollow(ref, artistId: artist.id, followed: true);
+      await ref
+          .read(onlineActionsProvider)
+          .setArtistFollow(artistId: artist.id, followed: true);
       if (!mounted) return;
       setState(() {
         if (!_artists.items.any((item) => item.id == artist.id)) {
@@ -328,7 +332,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
     if (index < 0 || index >= _users.items.length) return false;
     final user = _users.items[index];
     try {
-      await onlineSetUserFollow(ref, userId: user.id, followed: false);
+      await ref
+          .read(onlineActionsProvider)
+          .setUserFollow(userId: user.id, followed: false);
       if (!mounted) return false;
       setState(() => _users.items.removeAt(index));
       _showUndo('已取消关注 ${user.nickname}', () => _restoreUser(user, index));
@@ -341,7 +347,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
 
   Future<void> _restoreUser(OnlineFollowUser user, int index) async {
     try {
-      await onlineSetUserFollow(ref, userId: user.id, followed: true);
+      await ref
+          .read(onlineActionsProvider)
+          .setUserFollow(userId: user.id, followed: true);
       if (!mounted) return;
       setState(() {
         if (!_users.items.any((item) => item.id == user.id)) {

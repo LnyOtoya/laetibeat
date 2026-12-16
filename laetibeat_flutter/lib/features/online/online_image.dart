@@ -41,17 +41,38 @@ final onlineCoverColorProvider = FutureProvider.family<Color?, String>((
   }
 });
 
-/// 网易云图片 CDN 会对 Dart 默认 HTTP 客户端返回 403。
-/// 封面统一走本机 host 的 reqwest 图片代理，避免同一批图片部分失败。
-String? onlineImageProxyUrl(WidgetRef ref, String url) {
-  final baseUrl = ref.watch(onlineBaseUrlProvider);
-  final token = ref.watch(onlineTokenProvider).value;
-  if (baseUrl.isEmpty || token == null || token.isEmpty) return null;
-  return '$baseUrl/api/v1/image?url=${Uri.encodeComponent(url)}';
+/// 在线图片代理所需的 baseUrl 与 token。
+///
+/// 业务层只负责计算，UI 直接 watch 这个配置并构造图片请求，避免业务模块
+/// 反向依赖 WidgetRef。
+class OnlineImageConfig {
+  const OnlineImageConfig({required this.baseUrl, required this.token});
+
+  final String baseUrl;
+  final String? token;
+
+  /// 网易云图片 CDN 会对 Dart 默认 HTTP 客户端返回 403。
+  /// 封面统一走本机 host 的 reqwest 图片代理，避免同一批图片部分失败。
+  String? proxyUrl(String url) {
+    final currentToken = token;
+    if (baseUrl.isEmpty || currentToken == null || currentToken.isEmpty) {
+      return null;
+    }
+    return '$baseUrl/api/v1/image?url=${Uri.encodeComponent(url)}';
+  }
+
+  Map<String, String> get headers {
+    final currentToken = token;
+    if (currentToken == null || currentToken.isEmpty) {
+      return const <String, String>{};
+    }
+    return <String, String>{'Authorization': 'Bearer $currentToken'};
+  }
 }
 
-Map<String, String> onlineImageRequestHeaders(WidgetRef ref) {
-  final token = ref.watch(onlineTokenProvider).value;
-  if (token == null || token.isEmpty) return const <String, String>{};
-  return <String, String>{'Authorization': 'Bearer $token'};
-}
+final onlineImageConfigProvider = Provider<OnlineImageConfig>((ref) {
+  return OnlineImageConfig(
+    baseUrl: ref.watch(onlineBaseUrlProvider),
+    token: ref.watch(onlineTokenProvider).value,
+  );
+});

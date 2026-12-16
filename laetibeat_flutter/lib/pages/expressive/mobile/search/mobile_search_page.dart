@@ -11,7 +11,7 @@ import 'package:laetibeat/features/online/lx_track.dart';
 import 'package:laetibeat/features/player/player_provider.dart';
 import 'package:laetibeat/features/library/playlist_provider.dart';
 import 'package:laetibeat/features/library/remote_browser_provider.dart';
-import 'package:laetibeat/features/settings/cover_shape_settings.dart';
+import 'package:laetibeat/skins/expressive/design/theme/cover_shape_settings.dart';
 import 'package:laetibeat/features/library/music_library_provider.dart';
 import 'package:laetibeat/features/online/online_provider.dart';
 import 'package:laetibeat/features/settings/persistence.dart';

@@ -43,11 +43,9 @@ class _OnlineUserDetailPageState extends ConsumerState<OnlineUserDetailPage> {
     if (_followBusy) return;
     setState(() => _followBusy = true);
     try {
-      await onlineSetUserFollow(
-        ref,
-        userId: widget.uid,
-        followed: !user.followed,
-      );
+      await ref
+          .read(onlineActionsProvider)
+          .setUserFollow(userId: widget.uid, followed: !user.followed);
       ref.invalidate(onlineUserDetailProvider(widget.uid));
     } catch (error) {
       if (!mounted) return;
@@ -435,7 +433,9 @@ class _OnlineUserChatPageState extends ConsumerState<OnlineUserChatPage> {
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      await onlineSendPrivateMessage(ref, userId: widget.uid, message: text);
+      await ref
+          .read(onlineActionsProvider)
+          .sendPrivateMessage(userId: widget.uid, message: text);
       _controller.clear();
       ref.invalidate(onlinePrivateHistoryProvider(widget.uid));
       await Future<void>.delayed(const Duration(milliseconds: 100));

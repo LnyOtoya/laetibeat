@@ -4,6 +4,7 @@ import 'package:laetibeat/src/rust/api/playlists.dart' as rust_playlists;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/features/player/cover_provider.dart';
 import 'package:laetibeat/features/player/player_provider.dart';
+import 'package:laetibeat/features/library/music_library_provider.dart';
 import 'package:laetibeat/features/library/playlist_provider.dart';
 import 'package:laetibeat/features/library/favorites_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -212,7 +213,10 @@ class _LocalPlaylistDetailPageState
           );
         }
         final playlist = detail.playlist;
-        final resolved = resolveLocalPlaylistTracks(ref, detail);
+        final localTracks =
+            ref.watch(musicLibraryProvider).value?.tracks ??
+            const <rust.UiTrack>[];
+        final resolved = resolveLocalPlaylistTracks(localTracks, detail);
         final playable = <rust.UiTrack>[];
         final playableIndexByItem = <int, int>{};
         for (var index = 0; index < resolved.length; index += 1) {

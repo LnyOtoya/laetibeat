@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/skins/expressive/design/theme/material_you_color.dart';
-import 'package:laetibeat/features/settings/color_palette_settings.dart';
+import 'package:laetibeat/skins/expressive/design/theme/color_palette_settings.dart';
 import 'package:laetibeat/features/settings/persistence.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';

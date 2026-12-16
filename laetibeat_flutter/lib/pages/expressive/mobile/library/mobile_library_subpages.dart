@@ -111,7 +111,7 @@ class MobileLibrarySongsPage extends ConsumerWidget {
     return _MobileLibrarySubpage(
       title: title ?? AppLocalizations.of(context).libraryAllSongs,
       onSort: showSongSortSheet,
-      onRefresh: () => refreshLibrarySources(ref),
+      onRefresh: () => ref.read(libraryRefreshServiceProvider).refresh(),
       childBuilder: (_) => content,
     );
   }
@@ -137,7 +137,7 @@ class MobileLibraryAlbumsPage extends ConsumerWidget {
     return _MobileLibrarySubpage(
       title: AppLocalizations.of(context).libraryAlbums,
       showLayout: true,
-      onRefresh: () => refreshLibrarySources(ref),
+      onRefresh: () => ref.read(libraryRefreshServiceProvider).refresh(),
       childBuilder: (bool isGrid) =>
           _withSourceFilter(sourceFilter, AlbumsLibraryView(isGrid: isGrid)),
     );
@@ -155,7 +155,7 @@ class MobileLibraryArtistsPage extends ConsumerWidget {
     return _MobileLibrarySubpage(
       title: AppLocalizations.of(context).libraryArtists,
       showLayout: true,
-      onRefresh: () => refreshLibrarySources(ref),
+      onRefresh: () => ref.read(libraryRefreshServiceProvider).refresh(),
       childBuilder: (bool isGrid) =>
           _withSourceFilter(sourceFilter, ArtistsLibraryView(isGrid: isGrid)),
     );
@@ -173,7 +173,7 @@ class MobileLibraryPlaylistsPage extends ConsumerWidget {
     return _MobileLibrarySubpage(
       title: AppLocalizations.of(context).libraryPlaylists,
       showLayout: true,
-      onRefresh: () => refreshLibrarySources(ref),
+      onRefresh: () => ref.read(libraryRefreshServiceProvider).refresh(),
       childBuilder: (bool isGrid) =>
           _withSourceFilter(sourceFilter, PlaylistsLibraryView(isGrid: isGrid)),
     );

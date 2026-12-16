@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../features/online/online_provider.dart';
-import '../../../../features/online/online_settings.dart';
 import '../library/online/online_detail_pages.dart';
 import '../library/playlists/playlist_dialogs.dart';
 
@@ -60,17 +58,12 @@ class _OnlineDailyPageState extends ConsumerState<OnlineDailyPage> {
     setState(() => _creating = true);
     _showMessage('正在创建歌单…');
     try {
-      final baseUrl = ref.read(onlineBaseUrlProvider);
-      if (baseUrl.isEmpty) {
-        throw StateError('当前模式 sidecar 未启动');
-      }
-      final token = await ref.read(onlineTokenProvider.future);
-      await rust_online.onlineCreateNeteasePlaylist(
-        baseUrl: baseUrl,
-        token: token,
-        name: playlistName,
-        trackIds: tracks.map(onlinePlatformId).toList(growable: false),
-      );
+      await ref
+          .read(onlineActionsProvider)
+          .createNeteasePlaylist(
+            name: playlistName,
+            trackIds: tracks.map(onlinePlatformId).toList(growable: false),
+          );
       ref.invalidate(onlineCreatedPlaylistsPageProvider);
       ref.invalidate(onlineUserPlaylistsProvider);
       if (!mounted) return;

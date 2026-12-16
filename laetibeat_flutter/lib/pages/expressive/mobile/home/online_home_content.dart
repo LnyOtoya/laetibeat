@@ -50,7 +50,11 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     final statuses = ref.watch(onlinePlatformStatusesProvider);
 
     return statuses.when(
-      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
+      loading: () => const Center(
+        child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
+        ),
+      ),
       error: (Object error, StackTrace? stack) => _Unavailable(
         bottomInset: bottomInset,
         message: '无法获取登录状态：$error',
@@ -71,7 +75,11 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
         final feed = ref.watch(onlineHomeFeedProvider((source: source)));
 
         return feed.when(
-          loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
+          loading: () => const Center(
+            child: M3ELoadingIndicator(
+              variant: M3ELoadingIndicatorVariant.contained,
+            ),
+          ),
           error: (Object error, StackTrace? stack) {
             // Cookie 过期时 host 会返回 401；直接回到登录提示，不展示错误页。
             if (error.toString().contains('需要登录在线音源')) {
@@ -178,7 +186,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
   }
 
   Future<void> _refresh() async {
-    await onlineClearCache(ref);
+    await ref.read(onlineActionsProvider).clearCache();
     ref.invalidate(onlineHomeFeedProvider);
     ref.invalidate(onlineRadarPlaylistsProvider);
     ref.invalidate(onlinePersonalFmPreviewProvider);
@@ -189,7 +197,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
   }
 
   Future<void> _refreshFeed() async {
-    await onlineClearCache(ref);
+    await ref.read(onlineActionsProvider).clearCache();
     ref.invalidate(onlineHomeFeedProvider);
     ref.invalidate(onlineRadarPlaylistsProvider);
     ref.invalidate(onlinePersonalFmPreviewProvider);
@@ -1136,7 +1144,7 @@ class _PrivateFmRadioSectionState
   }
 
   Future<void> _refresh() async {
-    await onlineClearCache(ref);
+    await ref.read(onlineActionsProvider).clearCache();
     ref.invalidate(_privateFmModeSongsProvider(_selection));
   }
 
@@ -1674,7 +1682,7 @@ class _SeedRecommendationSectionState
   _SeedRecommendationMode _mode = _SeedRecommendationMode.heart;
 
   Future<void> _refresh() async {
-    await onlineClearCache(ref);
+    await ref.read(onlineActionsProvider).clearCache();
     ref.invalidate(_seedRecommendationProvider(_mode));
   }
 
@@ -2130,8 +2138,9 @@ class _PrivateFmCover extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = M3ETheme.of(context).colorScheme;
+    final imageConfig = ref.watch(onlineImageConfigProvider);
     final value = url?.trim() ?? '';
-    final proxyUrl = value.isEmpty ? null : onlineImageProxyUrl(ref, value);
+    final proxyUrl = value.isEmpty ? null : imageConfig.proxyUrl(value);
     final placeholder = ColoredBox(
       color: scheme.secondaryContainer,
       child: Center(
@@ -2149,7 +2158,7 @@ class _PrivateFmCover extends ConsumerWidget {
           ? placeholder
           : Image.network(
               proxyUrl,
-              headers: onlineImageRequestHeaders(ref),
+              headers: imageConfig.headers,
               cacheWidth: 512,
               fit: BoxFit.cover,
               errorBuilder:

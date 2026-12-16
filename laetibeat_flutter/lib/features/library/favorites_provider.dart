@@ -146,68 +146,70 @@ final subsonicStarredSongIdsProvider =
       return ids.toSet();
     });
 
-Future<void> setNeteaseSongFavorite(
-  WidgetRef ref,
-  String trackId, {
-  required bool liked,
-}) async {
-  await ref
-      .read(onlineNeteaseLikedSongIdsProvider.notifier)
-      .setLiked(trackId, liked: liked);
+/// 收藏写操作统一入口，UI 通过 `ref.read(libraryFavoriteActionsProvider)` 调用。
+class LibraryFavoriteActions {
+  const LibraryFavoriteActions(this._ref);
+
+  final Ref _ref;
+
+  Future<void> setNeteaseSong(String trackId, {required bool liked}) {
+    return _ref
+        .read(onlineNeteaseLikedSongIdsProvider.notifier)
+        .setLiked(trackId, liked: liked);
+  }
+
+  Future<void> toggleNeteaseSong(String trackId) async {
+    final ids = await _ref.read(onlineNeteaseLikedSongIdsProvider.future);
+    await setNeteaseSong(trackId, liked: !ids.contains(trackId));
+  }
+
+  Future<void> toggleSubsonicSong(String sourceId, String trackId) async {
+    final ids = await _ref.read(
+      subsonicStarredSongIdsProvider(sourceId).future,
+    );
+    await rust_subsonic.subsonicSetSongStarred(
+      sourceId: sourceId,
+      trackId: trackId,
+      starred: !ids.contains(trackId),
+    );
+    _ref.invalidate(subsonicStarredSongIdsProvider(sourceId));
+  }
+
+  Future<void> toggleNeteasePlaylist(String playlistId) async {
+    final provider = onlineNeteasePlaylistFavoriteProvider(playlistId);
+    final favoriteFuture = _ref.read(provider.future);
+    final baseUrl = _ref.read(onlineBaseUrlProvider);
+    final tokenFuture = _ref.read(onlineTokenProvider.future);
+    final isFavorite = await favoriteFuture;
+    final token = await tokenFuture;
+    await rust_online.onlineSetNeteasePlaylistFavorite(
+      baseUrl: baseUrl,
+      token: token,
+      playlistId: playlistId,
+      collected: !isFavorite,
+    );
+    _ref.invalidate(provider);
+    _ref.invalidate(onlineCollectedPlaylistsPageProvider);
+  }
+
+  Future<void> toggleNeteaseAlbum(String albumId) async {
+    final provider = onlineNeteaseAlbumFavoriteProvider(albumId);
+    final favoriteFuture = _ref.read(provider.future);
+    final baseUrl = _ref.read(onlineBaseUrlProvider);
+    final tokenFuture = _ref.read(onlineTokenProvider.future);
+    final isFavorite = await favoriteFuture;
+    final token = await tokenFuture;
+    await rust_online.onlineSetNeteaseAlbumFavorite(
+      baseUrl: baseUrl,
+      token: token,
+      albumId: albumId,
+      collected: !isFavorite,
+    );
+    _ref.invalidate(provider);
+    _ref.invalidate(onlineCollectedAlbumsPageProvider);
+  }
 }
 
-Future<void> toggleNeteaseSongFavorite(WidgetRef ref, String trackId) async {
-  final ids = await ref.read(onlineNeteaseLikedSongIdsProvider.future);
-  await setNeteaseSongFavorite(ref, trackId, liked: !ids.contains(trackId));
-}
-
-Future<void> toggleSubsonicSongFavorite(
-  WidgetRef ref,
-  String sourceId,
-  String trackId,
-) async {
-  final ids = await ref.read(subsonicStarredSongIdsProvider(sourceId).future);
-  await rust_subsonic.subsonicSetSongStarred(
-    sourceId: sourceId,
-    trackId: trackId,
-    starred: !ids.contains(trackId),
-  );
-  ref.invalidate(subsonicStarredSongIdsProvider(sourceId));
-}
-
-Future<void> toggleNeteasePlaylistFavorite(
-  WidgetRef ref,
-  String playlistId,
-) async {
-  final provider = onlineNeteasePlaylistFavoriteProvider(playlistId);
-  final favoriteFuture = ref.read(provider.future);
-  final baseUrl = ref.read(onlineBaseUrlProvider);
-  final tokenFuture = ref.read(onlineTokenProvider.future);
-  final isFavorite = await favoriteFuture;
-  final token = await tokenFuture;
-  await rust_online.onlineSetNeteasePlaylistFavorite(
-    baseUrl: baseUrl,
-    token: token,
-    playlistId: playlistId,
-    collected: !isFavorite,
-  );
-  ref.invalidate(provider);
-  ref.invalidate(onlineCollectedPlaylistsPageProvider);
-}
-
-Future<void> toggleNeteaseAlbumFavorite(WidgetRef ref, String albumId) async {
-  final provider = onlineNeteaseAlbumFavoriteProvider(albumId);
-  final favoriteFuture = ref.read(provider.future);
-  final baseUrl = ref.read(onlineBaseUrlProvider);
-  final tokenFuture = ref.read(onlineTokenProvider.future);
-  final isFavorite = await favoriteFuture;
-  final token = await tokenFuture;
-  await rust_online.onlineSetNeteaseAlbumFavorite(
-    baseUrl: baseUrl,
-    token: token,
-    albumId: albumId,
-    collected: !isFavorite,
-  );
-  ref.invalidate(provider);
-  ref.invalidate(onlineCollectedAlbumsPageProvider);
-}
+final libraryFavoriteActionsProvider = Provider<LibraryFavoriteActions>(
+  (ref) => LibraryFavoriteActions(ref),
+);

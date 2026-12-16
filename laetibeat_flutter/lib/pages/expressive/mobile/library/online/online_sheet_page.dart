@@ -99,7 +99,8 @@ class _SheetImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final proxyUrl = onlineImageProxyUrl(ref, url);
+    final imageConfig = ref.watch(onlineImageConfigProvider);
+    final proxyUrl = imageConfig.proxyUrl(url);
     if (proxyUrl == null) {
       return ColoredBox(
         color: scheme.surfaceContainerHigh,
@@ -114,12 +115,16 @@ class _SheetImage extends ConsumerWidget {
       maxScale: 4,
       child: Image.network(
         proxyUrl,
-        headers: onlineImageRequestHeaders(ref),
+        headers: imageConfig.headers,
         fit: BoxFit.contain,
         loadingBuilder:
             (BuildContext context, Widget child, ImageChunkEvent? progress) {
               if (progress == null) return child;
-              return const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained));
+              return const Center(
+                child: M3ELoadingIndicator(
+                  variant: M3ELoadingIndicatorVariant.contained,
+                ),
+              );
             },
         errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
           return ColoredBox(

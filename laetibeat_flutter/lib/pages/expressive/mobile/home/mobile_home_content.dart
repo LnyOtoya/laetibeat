@@ -156,7 +156,7 @@ class MobileHomeContent extends ConsumerWidget {
       ],
     );
     return m3e_core.M3EPullToRefreshIndicator(
-      onRefresh: () => refreshLibrarySources(ref),
+      onRefresh: () => ref.read(libraryRefreshServiceProvider).refresh(),
       onError: (Object error, StackTrace stack) {
         ScaffoldMessenger.of(
           context,

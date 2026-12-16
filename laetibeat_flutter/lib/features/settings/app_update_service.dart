@@ -24,52 +24,67 @@ class AppUpdateInfo {
   final String? apkUrl;
 }
 
-Future<AppUpdateInfo?> fetchAppUpdate(WidgetRef ref) async {
-  final package = await ref.read(packageInfoProvider.future);
-  final current = _normalizeVersion(package.version);
-  final client = HttpClient();
-  try {
-    final request = await client
-        .getUrl(Uri.parse(_releaseApi))
-        .timeout(const Duration(seconds: 8));
-    request.headers.set(
-      HttpHeaders.userAgentHeader,
-      'Laetibeat/${package.version}',
-    );
-    request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
-    final response = await request.close().timeout(const Duration(seconds: 8));
-    if (response.statusCode != HttpStatus.ok) return null;
-    final body = await utf8.decoder.bind(response).join();
-    final json = jsonDecode(body);
-    if (json is! Map) return null;
-    final tag = (json['tag_name'] as String? ?? '').trim();
-    final latest = _normalizeVersion(tag);
-    if (!_isNewer(latest, current)) return null;
-    final assets = json['assets'];
-    final assetList = assets is List ? assets : const <dynamic>[];
-    final variant = _abiAssetName();
-    String? apkUrl;
-    if (variant != null) {
-      for (final asset in assetList) {
-        if (asset is! Map) continue;
-        final name = asset['name'] as String? ?? '';
-        final url = asset['browser_download_url'] as String? ?? '';
-        if (name.endsWith('-$variant.apk') && url.isNotEmpty) {
-          apkUrl = url;
-          break;
+class AppUpdateService {
+  const AppUpdateService(this._ref);
+
+  final Ref _ref;
+
+  Future<AppUpdateInfo?> fetch() async {
+    final package = await _ref.read(packageInfoProvider.future);
+    final current = _normalizeVersion(package.version);
+    final client = HttpClient();
+    try {
+      final request = await client
+          .getUrl(Uri.parse(_releaseApi))
+          .timeout(const Duration(seconds: 8));
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'Laetibeat/${package.version}',
+      );
+      request.headers.set(
+        HttpHeaders.acceptHeader,
+        'application/vnd.github+json',
+      );
+      final response = await request.close().timeout(
+        const Duration(seconds: 8),
+      );
+      if (response.statusCode != HttpStatus.ok) return null;
+      final body = await utf8.decoder.bind(response).join();
+      final json = jsonDecode(body);
+      if (json is! Map) return null;
+      final tag = (json['tag_name'] as String? ?? '').trim();
+      final latest = _normalizeVersion(tag);
+      if (!_isNewer(latest, current)) return null;
+      final assets = json['assets'];
+      final assetList = assets is List ? assets : const <dynamic>[];
+      final variant = _abiAssetName();
+      String? apkUrl;
+      if (variant != null) {
+        for (final asset in assetList) {
+          if (asset is! Map) continue;
+          final name = asset['name'] as String? ?? '';
+          final url = asset['browser_download_url'] as String? ?? '';
+          if (name.endsWith('-$variant.apk') && url.isNotEmpty) {
+            apkUrl = url;
+            break;
+          }
         }
       }
+      return AppUpdateInfo(
+        version: latest,
+        releaseUrl: json['html_url'] as String? ?? '',
+        notes: (json['body'] as String? ?? '').trim(),
+        apkUrl: apkUrl,
+      );
+    } finally {
+      client.close(force: true);
     }
-    return AppUpdateInfo(
-      version: latest,
-      releaseUrl: json['html_url'] as String? ?? '',
-      notes: (json['body'] as String? ?? '').trim(),
-      apkUrl: apkUrl,
-    );
-  } finally {
-    client.close(force: true);
   }
 }
+
+final appUpdateServiceProvider = Provider<AppUpdateService>(
+  (ref) => AppUpdateService(ref),
+);
 
 Future<void> openAppUpdate(AppUpdateInfo info) async {
   final target = Uri.tryParse(info.apkUrl ?? info.releaseUrl);
@@ -101,9 +116,7 @@ bool _isNewer(String latest, String current) {
 List<int> _versionParts(String value) {
   return value
       .split('.')
-      .map(
-        (part) => int.tryParse(part.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
-      )
+      .map((part) => int.tryParse(part.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
       .toList(growable: false);
 }
 
