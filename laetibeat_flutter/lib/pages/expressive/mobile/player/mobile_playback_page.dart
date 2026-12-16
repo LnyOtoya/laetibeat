@@ -4,6 +4,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../../features/player/cover_provider.dart';
 import '../../../../widgets/player/playback_panel.dart';
+import '../library/online/online_song_wiki_page.dart';
+import '../mobile_navigation.dart';
+import '../routes.dart';
 
 /// Shared-element tag for the mini player → full player artwork transition.
 const String mobileNowPlayingCoverHeroTag = 'mobile_now_playing_cover';
@@ -31,6 +34,11 @@ class MobilePlaybackPage extends ConsumerWidget {
             fullscreen: true,
             heroTag: embedded ? null : mobileNowPlayingCoverHeroTag,
             onOpenQueue: onOpenQueue,
+            onOpenSongWiki: (track) => pushMobileRootPage(
+              inner,
+              OnlineSongWikiPage(track: track),
+              name: MobileRoutes.songWiki,
+            ),
           );
           if (embedded) return panel;
 

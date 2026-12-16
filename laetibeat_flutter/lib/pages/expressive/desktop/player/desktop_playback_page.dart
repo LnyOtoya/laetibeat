@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../../features/player/cover_provider.dart';
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../mobile/library/online/online_song_wiki_page.dart';
 import '../../../../widgets/player/playback_panel.dart';
 
 /// 桌面端全屏播放页：居中限宽 + 左上角关闭按钮。
@@ -36,7 +38,11 @@ class DesktopPlaybackPage extends ConsumerWidget {
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 560),
-                          child: const PlaybackPanel(fullscreen: true),
+                          child: PlaybackPanel(
+                            fullscreen: true,
+                            onOpenSongWiki: (rust.UiTrack track) =>
+                                _openSongWiki(inner, track),
+                          ),
                         ),
                       ),
                     ),
@@ -47,6 +53,12 @@ class DesktopPlaybackPage extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+
+  void _openSongWiki(BuildContext context, rust.UiTrack track) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => OnlineSongWikiPage(track: track)),
     );
   }
 }

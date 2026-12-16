@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../../../animations.dart';
 import '../../../../features/player/cover_provider.dart';
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../mobile/library/online/online_song_wiki_page.dart';
 import '../../../../widgets/player/playback_panel.dart';
 import 'desktop_playback_page.dart';
 import 'device_panel.dart';
@@ -90,6 +92,8 @@ class PlayerRightPaneState extends ConsumerState<PlayerRightPane> {
                                         ),
                                       );
                                     },
+                                    onOpenSongWiki: (rust.UiTrack track) =>
+                                        _openSongWiki(context, track),
                                   ),
                             ),
                           ),
@@ -106,6 +110,12 @@ class PlayerRightPaneState extends ConsumerState<PlayerRightPane> {
         //下容器: 设备/输出面板,自带表面
         const DevicePanel(),
       ],
+    );
+  }
+
+  void _openSongWiki(BuildContext context, rust.UiTrack track) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => OnlineSongWikiPage(track: track)),
     );
   }
 }

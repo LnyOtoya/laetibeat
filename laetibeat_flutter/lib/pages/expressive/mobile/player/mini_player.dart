@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../features/player/player_provider.dart';
 import '../mobile_navigation.dart';
-import 'mini_player_content.dart';
+import '../../../../widgets/player/mini_player_shelf.dart';
 import 'player_surface.dart';
 
 /// 移动端全局迷你播放器。

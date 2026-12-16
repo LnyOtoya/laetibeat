@@ -9,7 +9,7 @@ import '../../../../features/player/cover_provider.dart';
 import '../../../../widgets/player/playback_panel.dart';
 import '../../../../widgets/player/queue_panel.dart';
 import '../mobile_navigation.dart';
-import 'mini_player_content.dart';
+import '../../../../widgets/player/mini_player_shelf.dart';
 import 'mobile_playback_page.dart';
 import '../routes.dart';
 
@@ -301,7 +301,6 @@ class _PlayerSurfacePageState extends ConsumerState<PlayerSurfacePage> {
                 child: PopScope(
                   canPop: !controller.isQueueOpen,
                   onPopInvokedWithResult: (bool didPop, Object? result) {
-
                     debugPrint(
                       '[PlayerSurface] didPop=$didPop, '
                       'progress=${controller.progress}',

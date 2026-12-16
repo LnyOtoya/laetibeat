@@ -22,9 +22,6 @@ import 'squish_button_row.dart';
 import 'lyrics_search_dialog.dart';
 import 'lyrics_view.dart';
 import 'queue_panel.dart';
-import '../../pages/expressive/mobile/library/online/online_song_wiki_page.dart';
-import '../../pages/expressive/mobile/mobile_navigation.dart';
-import '../../pages/expressive/mobile/routes.dart';
 
 //共享播放面板:三个区域(来源区/播放显示区/控制区)
 //主页/搜索/音乐库右侧默认显示;全屏页复用同一面板
@@ -35,6 +32,7 @@ class PlaybackPanel extends ConsumerStatefulWidget {
     this.onOpenFullscreen,
     this.heroTag,
     this.onOpenQueue,
+    this.onOpenSongWiki,
   });
 
   //是否处于全屏布局
@@ -48,6 +46,9 @@ class PlaybackPanel extends ConsumerStatefulWidget {
 
   /// Mobile full-screen player 注入：打开第三队列 detent。
   final VoidCallback? onOpenQueue;
+
+  /// 由平台页面注入歌曲百科导航，共享面板不直接依赖移动端路由。
+  final ValueChanged<rust.UiTrack>? onOpenSongWiki;
 
   @override
   ConsumerState<PlaybackPanel> createState() => _PlaybackPanelState();
@@ -921,14 +922,12 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
       position: M3EMenuAnchorPosition.bottomEnd,
       entries: [
         M3EMenuEntry(label: l10n.addToQueue),
-        if (track != null && track.source == 'netease')
+        if (track != null &&
+            track.source == 'netease' &&
+            widget.onOpenSongWiki != null)
           M3EMenuEntry(
             label: '歌曲百科',
-            onPressed: () => pushMobileRootPage(
-              context,
-              OnlineSongWikiPage(track: track),
-              name: MobileRoutes.songWiki,
-            ),
+            onPressed: () => widget.onOpenSongWiki!(track),
           ),
         M3EMenuEntry(
           label: l10n.searchLyrics,

@@ -4,12 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../skins/expressive/design/design.dart';
-import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../features/player/cover_provider.dart';
-import '../../../../widgets/player/playback_panel.dart';
-import '../../../../features/player/player_provider.dart';
-import '../../../../skins/expressive/design/theme/cover_shape_settings.dart';
+import '../../skins/expressive/design/design.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../../features/player/cover_provider.dart';
+import 'playback_panel.dart';
+import '../../features/player/player_provider.dart';
+import '../../skins/expressive/design/theme/cover_shape_settings.dart';
 
 /// MiniPlayer 的视觉内容。
 ///

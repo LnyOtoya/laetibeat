@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../../features/player/player_provider.dart';
-import '../../mobile/player/mini_player_content.dart';
+import '../../../../widgets/player/mini_player_shelf.dart';
 
 /// 桌面底部 MiniPlayer：播放器 Dock 隐藏时接管播放控制。
 class DesktopMiniPlayer extends ConsumerWidget {
