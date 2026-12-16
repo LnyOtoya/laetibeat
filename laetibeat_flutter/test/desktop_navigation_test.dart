@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/app/app_mode.dart';
-import 'package:laetibeat/pages/desktop/desktop_navigation.dart';
+import 'package:laetibeat/pages/expressive/desktop/desktop_navigation.dart';
 
 void main() {
   test('netease desktop sidebar keeps playback queue out of navigation', () {

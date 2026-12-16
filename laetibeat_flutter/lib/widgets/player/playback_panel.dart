@@ -22,9 +22,9 @@ import 'squish_button_row.dart';
 import 'lyrics_search_dialog.dart';
 import 'lyrics_view.dart';
 import 'queue_panel.dart';
-import '../../pages/mobile/library/online/online_song_wiki_page.dart';
-import '../../pages/mobile/mobile_navigation.dart';
-import '../../pages/mobile/routes.dart';
+import '../../pages/expressive/mobile/library/online/online_song_wiki_page.dart';
+import '../../pages/expressive/mobile/mobile_navigation.dart';
+import '../../pages/expressive/mobile/routes.dart';
 
 //共享播放面板:三个区域(来源区/播放显示区/控制区)
 //主页/搜索/音乐库右侧默认显示;全屏页复用同一面板

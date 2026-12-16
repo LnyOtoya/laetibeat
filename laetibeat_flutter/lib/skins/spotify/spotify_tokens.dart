@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Spotify desktop 皮肤的设计 token。
 ///
-/// 只用于 `SpotifyDesktopSkin`。移动端继续使用 `lib/design/` 下的
+/// 只用于 `SpotifySkin`。移动端继续使用 `lib/skins/expressive/design/` 下的
 /// Material 3 Expressive token，两套体系不要互相引用。
 abstract final class SpotifyTokens {
   // Colors

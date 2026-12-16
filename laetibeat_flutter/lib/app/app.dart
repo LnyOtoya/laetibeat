@@ -16,7 +16,7 @@ class LaetibeatApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final formFactor = ref.watch(appFormFactorProvider);
     final skinId = formFactor == AppFormFactor.desktop
-        ? AppSkinId.spotifyDesktop
+        ? AppSkinId.spotify
         : AppSkinId.expressive;
     final skin = ref.watch(appSkinRegistryProvider).skinFor(skinId);
     return KeyedSubtree(

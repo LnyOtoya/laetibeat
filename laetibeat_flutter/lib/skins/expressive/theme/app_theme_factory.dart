@@ -6,7 +6,7 @@ import '../../../app/app_form_factor.dart';
 /// App-wide theme factory.
 ///
 /// The actual tokens, typography, Material You color scheme and component
-/// primitives live under `lib/design/`. This class only maps the form factor
+/// primitives live under `lib/skins/expressive/design/`. This class only maps the form factor
 /// to a density and the desktop navigation rail geometry.
 class AppThemeFactory {
   const AppThemeFactory._();

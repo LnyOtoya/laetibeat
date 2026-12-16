@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../skins/expressive/expressive_skin.dart';
-import '../../skins/spotify/desktop/spotify_desktop_skin.dart';
+import '../../skins/spotify/spotify_skin.dart';
 import 'app_skin.dart';
 
 /// AppSkinId 到具体皮肤实现的注册表。
@@ -13,7 +13,7 @@ class AppSkinRegistry {
   AppSkin skinFor(AppSkinId id) {
     return switch (id) {
       AppSkinId.expressive => const ExpressiveSkin(),
-      AppSkinId.spotifyDesktop => const SpotifyDesktopSkin(),
+      AppSkinId.spotify => const SpotifySkin(),
     };
   }
 }

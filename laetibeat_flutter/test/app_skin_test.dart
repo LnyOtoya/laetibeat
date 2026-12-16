@@ -26,7 +26,7 @@ void main() {
 
   test('unknown persisted skin falls back to expressive', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
-      kAppSkinKey: 'spotify',
+      kAppSkinKey: 'unknown-skin',
     });
     final prefs = await SharedPreferences.getInstance();
 
