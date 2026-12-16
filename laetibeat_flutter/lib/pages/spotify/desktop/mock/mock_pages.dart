@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/skin/app_skin.dart';
+import '../../../../app/skin/app_skin_provider.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import 'mock_data.dart';
@@ -852,6 +855,8 @@ class _MockSettingsPageState extends State<MockSettingsPage> {
           children: <Widget>[
             Text('设置', style: theme.textTheme.headlineMedium),
             const SizedBox(height: 32),
+            const _MockSkinSection(),
+            const SizedBox(height: 32),
             _SettingsSection(
               title: '音源与账号',
               children: <Widget>[
@@ -1005,6 +1010,29 @@ class _MockSettingsPageState extends State<MockSettingsPage> {
           ],
         );
       },
+    );
+  }
+}
+
+class _MockSkinSection extends ConsumerWidget {
+  const _MockSkinSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(appSkinProvider);
+    return _SettingsSection(
+      title: '主题',
+      children: <Widget>[
+        for (final option in AppSkinId.values)
+          _SettingsRow(
+            title: option.label,
+            subtitle: current == option ? '当前主题' : option.description,
+            trailing: current == option
+                ? const Icon(Icons.check, color: SpotifyTokens.green)
+                : null,
+            onTap: () => ref.read(appSkinProvider.notifier).setSkin(option),
+          ),
+      ],
     );
   }
 }

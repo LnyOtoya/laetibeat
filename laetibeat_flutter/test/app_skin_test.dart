@@ -35,4 +35,35 @@ void main() {
       AppSkinId.expressive,
     );
   });
+
+  test('loads persisted spotify skin', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      kAppSkinKey: AppSkinId.spotify.name,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    expect(container.read(appSkinProvider), AppSkinId.spotify);
+    expect(
+      container.read(appSkinRegistryProvider).skinFor(AppSkinId.spotify).id,
+      AppSkinId.spotify,
+    );
+  });
+
+  test('setSkin updates state and persists selection', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(appSkinProvider.notifier).setSkin(AppSkinId.spotify);
+
+    expect(container.read(appSkinProvider), AppSkinId.spotify);
+    expect(prefs.getString(kAppSkinKey), AppSkinId.spotify.name);
+  });
 }

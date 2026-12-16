@@ -234,6 +234,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Switch between light and dark, or follow the system default';
 
   @override
+  String get skinSettingsTitle => 'Interface theme';
+
+  @override
+  String get skinExpressive => 'Material 3 Expressive';
+
+  @override
+  String get skinExpressiveSupporting => 'Default theme';
+
+  @override
+  String get skinSpotify => 'Spotify';
+
+  @override
+  String get skinSpotifySupporting => 'Preview theme';
+
+  @override
   String get colorPaletteGroup => 'Color';
 
   @override

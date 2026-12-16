@@ -5,6 +5,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../app/app_locale.dart';
+import '../../../../../app/skin/app_skin.dart';
+import '../../../../../app/skin/app_skin_provider.dart';
 import '../../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../../features/settings/appearance_color_settings.dart';
 import '../../../../../features/settings/color_palette_settings.dart';
@@ -14,6 +16,7 @@ import '../mobile_settings_section.dart';
 import 'cover_shape_dialog.dart';
 import '../../../../../widgets/settings/appearance_color_pickers.dart';
 import '../../../../../widgets/settings/color_palette_picker.dart';
+import '../../../../../widgets/settings/skin_settings.dart';
 
 /// 移动端外观设置子页面。
 class MobileAppearanceSettingsPage extends ConsumerWidget {
@@ -103,6 +106,7 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
     final theme = M3ETheme.of(context);
     final l10n = AppLocalizations.of(context);
     final highRefreshRate = ref.watch(highRefreshRateProvider);
+    final skin = ref.watch(appSkinProvider);
     final themeMode = ref.watch(appThemeModeProvider);
     final appLanguage = ref.watch(appLanguageProvider);
     final colorPaletteStyle = ref.watch(colorPaletteStyleProvider);
@@ -121,6 +125,24 @@ class MobileAppearanceSettingsPage extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
+            MobileSettingsSection(
+              title: l10n.skinSettingsTitle,
+              onTap: (index) => ref
+                  .read(appSkinProvider.notifier)
+                  .setSkin(AppSkinId.values[index]),
+              children: [
+                for (final option in AppSkinId.values)
+                  MobileSettingsRow(
+                    title: skinLabel(l10n, option),
+                    supportingText: skinSupportingText(l10n, option),
+                    leading: Icon(skinIcon(option)),
+                    trailing: skin == option
+                        ? Icon(M3EIcons.check, color: theme.colorScheme.primary)
+                        : null,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
             M3ECard(
               variant: M3ECardVariant.filled,
               color: theme.colorScheme.surfaceContainer,

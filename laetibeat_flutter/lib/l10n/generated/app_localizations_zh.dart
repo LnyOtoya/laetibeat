@@ -228,6 +228,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appThemeSupporting => '浅色、深色之间切换，或者跟随系统默认';
 
   @override
+  String get skinSettingsTitle => '界面主题';
+
+  @override
+  String get skinExpressive => 'Material 3 Expressive';
+
+  @override
+  String get skinExpressiveSupporting => '默认主题';
+
+  @override
+  String get skinSpotify => 'Spotify';
+
+  @override
+  String get skinSpotifySupporting => '预览主题';
+
+  @override
   String get colorPaletteGroup => '配色';
 
   @override

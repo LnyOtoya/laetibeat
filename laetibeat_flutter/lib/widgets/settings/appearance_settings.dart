@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../app/skin/app_skin.dart';
+import '../../app/skin/app_skin_provider.dart';
 import '../../features/settings/appearance_color_settings.dart';
 import '../../features/settings/color_palette_settings.dart';
 import 'settings_pane.dart';
 import '../../features/settings/theme_mode.dart';
 import 'appearance_color_pickers.dart';
 import 'color_palette_picker.dart';
+import 'skin_settings.dart';
 
 //外观设置
 class AppearanceSettings extends ConsumerWidget {
@@ -19,6 +22,7 @@ class AppearanceSettings extends ConsumerWidget {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
+    final skin = ref.watch(appSkinProvider);
     final paletteStyle = ref.watch(colorPaletteStyleProvider);
     final colorSource = ref.watch(appColorSourceProvider);
     final intensity = ref.watch(appThemeIntensityProvider);
@@ -47,6 +51,37 @@ class AppearanceSettings extends ConsumerWidget {
                 color: scheme.secondaryContainer,
                 child: const Icon(M3EIcons.format_paint),
               ),
+            );
+          },
+        ),
+        SizedBox(height: theme.spacing.lg),
+        Text(
+          l10n.skinSettingsTitle,
+          style: theme.typeScale.labelMedium.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        SizedBox(height: theme.spacing.sm),
+        M3EList(
+          itemCount: AppSkinId.values.length,
+          onTap: (index) => ref
+              .read(appSkinProvider.notifier)
+              .setSkin(AppSkinId.values[index]),
+          itemBuilder: (context, index) {
+            final option = AppSkinId.values[index];
+            return M3EListItem(
+              headline: skinLabel(l10n, option),
+              supportingText: skinSupportingText(l10n, option),
+              leading: M3EShapeContainer.square(
+                width: theme.spacing.xxl * 1.5,
+                height: theme.spacing.xxl * 1.5,
+                color: scheme.secondaryContainer,
+                child: Icon(skinIcon(option)),
+              ),
+              selected: skin == option,
+              trailing: skin == option
+                  ? Icon(M3EIcons.check, color: scheme.primary)
+                  : null,
             );
           },
         ),

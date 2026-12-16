@@ -512,6 +512,36 @@ abstract class AppLocalizations {
   /// **'Switch between light and dark, or follow the system default'**
   String get appThemeSupporting;
 
+  /// No description provided for @skinSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface theme'**
+  String get skinSettingsTitle;
+
+  /// No description provided for @skinExpressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Material 3 Expressive'**
+  String get skinExpressive;
+
+  /// No description provided for @skinExpressiveSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Default theme'**
+  String get skinExpressiveSupporting;
+
+  /// No description provided for @skinSpotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Spotify'**
+  String get skinSpotify;
+
+  /// No description provided for @skinSpotifySupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview theme'**
+  String get skinSpotifySupporting;
+
   /// No description provided for @colorPaletteGroup.
   ///
   /// In en, this message translates to:

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 ///
 /// 皮肤不只是颜色，而是一整套根 App、导航壳、页面和组件。
 /// 皮肤可以改变这些界面的呈现，但移动端路由栈和返回规则由共享导航层管理。
-/// 移动端默认 Material 3 Expressive，桌面端当前使用 Spotify 预览皮肤。
+/// 默认使用 Material 3 Expressive，可在设置中切换为 Spotify 预览皮肤。
 enum AppSkinId {
   expressive,
   spotify;
@@ -16,8 +16,8 @@ enum AppSkinId {
   };
 
   String get description => switch (this) {
-    AppSkinId.expressive => '当前移动端主题',
-    AppSkinId.spotify => '当前桌面端预览皮肤',
+    AppSkinId.expressive => '默认主题',
+    AppSkinId.spotify => '预览主题',
   };
 
   static AppSkinId fromName(String? value) {

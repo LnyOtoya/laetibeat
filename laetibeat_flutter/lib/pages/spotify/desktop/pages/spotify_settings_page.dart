@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_mode.dart';
+import '../../../../app/skin/app_skin.dart';
+import '../../../../app/skin/app_skin_provider.dart';
 import '../../../../src/rust/api/online.dart' as rust_online;
 import '../../../../features/settings/fade_settings.dart';
 import '../../../../features/settings/mode_host.dart';
@@ -140,6 +142,7 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final currentSkin = ref.watch(appSkinProvider);
     final mode = ref.watch(appModeProvider);
     final host = ref.watch(modeHostProvider);
     final statuses = ref.watch(onlinePlatformStatusesProvider);
@@ -157,6 +160,26 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
         children: <Widget>[
           Text('设置', style: theme.textTheme.headlineLarge),
           const SizedBox(height: 28),
+          _SettingsSection(
+            title: '主题',
+            children: <Widget>[
+              for (final option in AppSkinId.values)
+                _SettingsRow(
+                  title: option.label,
+                  subtitle: currentSkin == option ? '当前主题' : option.description,
+                  trailing: currentSkin == option
+                      ? const Icon(
+                          Icons.check_circle,
+                          color: SpotifyTokens.green,
+                          size: 20,
+                        )
+                      : null,
+                  onTap: () =>
+                      ref.read(appSkinProvider.notifier).setSkin(option),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
           _SettingsSection(
             title: '音源与账号',
             children: <Widget>[
