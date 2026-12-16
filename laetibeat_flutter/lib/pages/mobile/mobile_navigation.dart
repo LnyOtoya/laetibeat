@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_destination.dart';
 import '../../app/app_mode.dart';
-import '../../design/design.dart';
-import '../../widgets/player/player_provider.dart';
-import '../../widgets/settings/online_provider.dart';
+import '../../skins/expressive/design/design.dart';
+import '../../features/player/player_provider.dart';
+import '../../features/online/online_provider.dart';
 import 'library/online/online_detail_pages.dart';
 import 'library/online/online_widgets.dart';
 import 'routes.dart';

@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../settings/app_info_provider.dart';
+import 'app_info_provider.dart';
 
 const String _releaseApi =
     'https://api.github.com/repos/LnyOtoya/laetibeat/releases/latest';

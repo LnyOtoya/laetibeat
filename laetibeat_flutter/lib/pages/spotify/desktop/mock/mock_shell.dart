@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/services/window_service.dart';
+import '../../../../core/services/window_service.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
-import '../spotify_tokens.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 import 'mock_data.dart';
 import 'mock_pages.dart';
 import 'mock_widgets.dart';

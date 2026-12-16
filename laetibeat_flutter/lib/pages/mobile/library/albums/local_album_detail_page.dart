@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/player/player_provider.dart';
-import 'package:laetibeat/widgets/settings/favorites_provider.dart';
-import 'package:laetibeat/widgets/settings/music_library_provider.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
+import 'package:laetibeat/features/library/favorites_provider.dart';
+import 'package:laetibeat/features/library/music_library_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';

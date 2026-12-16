@@ -4,14 +4,14 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../src/rust/api/library.dart' as rust_library;
-import '../../../../widgets/cache/cover_cache.dart';
-import '../../../../widgets/player/cover_provider.dart';
-import '../../../../widgets/player/lx_search_provider.dart';
-import '../../../../widgets/settings/cache_usage_service.dart';
-import '../../../../widgets/settings/music_library_provider.dart';
-import '../../../../widgets/settings/persistence.dart';
+import '../../../../features/library/cover_cache.dart';
+import '../../../../features/player/cover_provider.dart';
+import '../../../../features/online/lx_search_provider.dart';
+import '../../../../features/settings/cache_usage_service.dart';
+import '../../../../features/library/music_library_provider.dart';
+import '../../../../features/settings/persistence.dart';
 import '../../../../widgets/settings/settings_pane.dart';
-import '../../../../widgets/settings/subsonic_provider.dart';
+import '../../../../features/library/subsonic_provider.dart';
 
 /// 桌面端缓存与储存设置。
 class DesktopStorageSettingsPage extends ConsumerWidget {

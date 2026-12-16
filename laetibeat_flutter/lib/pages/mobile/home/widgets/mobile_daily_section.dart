@@ -8,10 +8,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../../../widgets/player/cover_provider.dart';
-import '../../../../widgets/player/player_provider.dart';
+import '../../../../features/player/cover_provider.dart';
+import '../../../../features/player/player_provider.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/recommendation_provider.dart';
+import '../../../../features/home/recommendation_provider.dart';
 
 //为你推荐区块:本地 + 远端播放统计的专辑级推荐
 class MobileDailySection extends ConsumerStatefulWidget {

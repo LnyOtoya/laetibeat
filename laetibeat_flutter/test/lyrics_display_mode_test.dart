@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laetibeat/widgets/player/lyric_provider.dart';
-import 'package:laetibeat/widgets/settings/persistence.dart';
-import 'package:laetibeat/widgets/settings/lyrics_settings.dart';
+import 'package:laetibeat/features/player/lyric_provider.dart';
+import 'package:laetibeat/features/settings/persistence.dart';
+import 'package:laetibeat/features/settings/lyrics_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/app_mode.dart';
-import '../../../src/rust/api/online.dart' as rust_online;
-import '../../../src/rust/api/simple.dart' as rust;
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/remote_browser_provider.dart';
-import '../../../widgets/settings/music_library_provider.dart';
-import '../../../widgets/settings/online_provider.dart';
-import '../../../widgets/settings/persistence.dart';
-import '../../../widgets/settings/subsonic_provider.dart';
-import '../spotify_tokens.dart';
+import '../../../../app/app_mode.dart';
+import '../../../../src/rust/api/online.dart' as rust_online;
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/remote_browser_provider.dart';
+import '../../../../features/library/music_library_provider.dart';
+import '../../../../features/online/online_provider.dart';
+import '../../../../features/settings/persistence.dart';
+import '../../../../features/library/subsonic_provider.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 import '../widgets/spotify_media.dart';
 import '../widgets/spotify_track_row.dart';
 import 'spotify_collection_page.dart';

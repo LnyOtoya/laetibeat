@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../widgets/settings/persistence.dart';
+import '../../../features/settings/persistence.dart';
 import '../desktop_navigation.dart';
 
 const String _sidebarVisibleKey = 'desktop.sidebar.visible';

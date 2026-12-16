@@ -2,19 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
 import 'package:laetibeat/src/rust/api/playlists.dart' as rust_playlists;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/player/lx_search_provider.dart';
-import 'package:laetibeat/widgets/player/player_provider.dart';
-import 'package:laetibeat/widgets/playlist_provider.dart';
-import 'package:laetibeat/widgets/settings/favorites_provider.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
+import 'package:laetibeat/features/library/playlist_provider.dart';
+import 'package:laetibeat/features/library/favorites_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'playlist_cover.dart';
 import 'playlist_detail_scaffold.dart';
 import 'playlist_dialogs.dart';
+import '../../../../widgets/player/lx_playback_ui.dart';
 
 /// 本地歌单详情页。
 class LocalPlaylistDetailPage extends ConsumerStatefulWidget {

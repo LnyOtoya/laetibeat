@@ -3,14 +3,14 @@ import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/design.dart';
+import '../../../skins/expressive/design/design.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../src/rust/api/simple.dart' as rust;
 import '../../../src/rust/api/subsonic.dart' as rust_subsonic;
-import '../../../widgets/player/cover_provider.dart';
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/remote_browser_provider.dart';
-import '../../../widgets/settings/subsonic_provider.dart';
+import '../../../features/player/cover_provider.dart';
+import '../../../features/player/player_provider.dart';
+import '../../../features/library/remote_browser_provider.dart';
+import '../../../features/library/subsonic_provider.dart';
 
 /// Subsonic 私服音乐页，视觉对齐网易云「我喜欢的音乐」。
 class SubsonicSongsPage extends ConsumerStatefulWidget {

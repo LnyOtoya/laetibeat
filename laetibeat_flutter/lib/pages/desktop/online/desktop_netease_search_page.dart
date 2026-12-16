@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../src/rust/api/simple.dart' as rust;
 import '../../../widgets/online_cover.dart';
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/settings/online_provider.dart';
-import '../../../widgets/settings/persistence.dart';
+import '../../../features/player/player_provider.dart';
+import '../../../features/online/online_provider.dart';
+import '../../../features/settings/persistence.dart';
 import 'desktop_online_tracks_page.dart';
 
 enum _SearchCategory { songs, playlists, albums, artists }

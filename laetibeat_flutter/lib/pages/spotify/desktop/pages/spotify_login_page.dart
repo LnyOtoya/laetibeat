@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../src/rust/api/online.dart' as rust_online;
-import '../../../widgets/settings/online_provider.dart';
-import '../../../widgets/settings/online_settings.dart';
-import '../spotify_tokens.dart';
+import '../../../../src/rust/api/online.dart' as rust_online;
+import '../../../../features/online/online_provider.dart';
+import '../../../../features/online/online_settings.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 
 class SpotifyLoginPage extends ConsumerStatefulWidget {
   const SpotifyLoginPage({super.key, required this.source});

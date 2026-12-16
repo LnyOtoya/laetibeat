@@ -3,10 +3,10 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_mode.dart';
-import '../../../design/design.dart';
+import '../../../skins/expressive/design/design.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/layout/app_bottom_inset.dart';
-import '../../../widgets/player/playback_stats.dart';
+import '../../../features/player/playback_stats.dart';
 import '../mobile_navigation.dart';
 import 'online_listen_footprint_page.dart';
 import 'widgets/mobile_history_section.dart';

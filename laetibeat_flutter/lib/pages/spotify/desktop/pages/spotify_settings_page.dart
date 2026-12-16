@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/app_mode.dart';
-import '../../../src/rust/api/online.dart' as rust_online;
-import '../../../widgets/settings/fade_settings.dart';
-import '../../../widgets/settings/mode_host.dart';
-import '../../../widgets/settings/online_provider.dart';
-import '../../../widgets/settings/online_settings.dart';
+import '../../../../app/app_mode.dart';
+import '../../../../src/rust/api/online.dart' as rust_online;
+import '../../../../features/settings/fade_settings.dart';
+import '../../../../features/settings/mode_host.dart';
+import '../../../../features/online/online_provider.dart';
+import '../../../../features/online/online_settings.dart';
 import 'spotify_login_page.dart';
-import '../spotify_tokens.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 
 class SpotifySettingsPage extends ConsumerStatefulWidget {
   const SpotifySettingsPage({super.key});

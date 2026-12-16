@@ -4,7 +4,7 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:saf/saf.dart';
 
 import '../../core/services/directory_picker.dart';
-import 'persistence.dart';
+import '../settings/persistence.dart';
 
 //本地音乐库状态:记录选中的目录与扫描出的单曲/专辑/艺术家
 class MusicLibraryState {

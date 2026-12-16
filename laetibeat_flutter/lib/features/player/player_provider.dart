@@ -10,16 +10,16 @@ import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 import '../../core/playback/playback_fade_controller.dart';
 import '../../core/providers/playback_backend_provider.dart';
 import '../settings/persistence.dart';
-import '../settings/subsonic_provider.dart';
-import '../recommendation_provider.dart';
+import '../library/subsonic_provider.dart';
+import '../home/recommendation_provider.dart';
 import '../settings/fade_settings.dart';
 import '../settings/lx_settings.dart';
-import '../settings/online_provider.dart';
-import '../settings/online_settings.dart';
-import 'playback_backend.dart';
+import '../online/online_provider.dart';
+import '../online/online_settings.dart';
+import '../../core/playback/playback_backend.dart';
 import 'playback_session_tracker.dart';
-import 'lx_track.dart';
-import 'lx_search_provider.dart';
+import '../online/lx_track.dart';
+import '../online/lx_search_provider.dart';
 import 'playback_stats.dart';
 
 //播放状态:当前曲目/播放中/进度/来源/队列

@@ -10,8 +10,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_color_utilities/material_color_utilities.dart' as mcu;
 import 'package:material_ui/material_ui.dart';
 
-import '../../widgets/player/cover_provider.dart';
-import '../../widgets/settings/appearance_color_settings.dart';
+import '../../../../features/player/cover_provider.dart';
+import '../../../../features/settings/appearance_color_settings.dart';
 import 'artwork_scheme_cache.dart';
 import '../tokens/app_color_tokens.dart';
 import 'app_theme.dart';

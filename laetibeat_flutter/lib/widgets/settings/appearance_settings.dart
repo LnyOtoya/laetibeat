@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import 'appearance_color_settings.dart';
-import 'color_palette_settings.dart';
+import '../../features/settings/appearance_color_settings.dart';
+import '../../features/settings/color_palette_settings.dart';
 import 'settings_pane.dart';
-import 'settings_provider.dart';
+import '../../features/settings/theme_mode.dart';
+import 'appearance_color_pickers.dart';
+import 'color_palette_picker.dart';
 
 //外观设置
 class AppearanceSettings extends ConsumerWidget {

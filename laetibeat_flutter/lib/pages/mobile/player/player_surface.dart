@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/design.dart';
-import '../../../widgets/player/cover_provider.dart';
+import '../../../skins/expressive/design/design.dart';
+import '../../../features/player/cover_provider.dart';
 import '../../../widgets/player/playback_panel.dart';
 import '../../../widgets/player/queue_panel.dart';
 import '../mobile_navigation.dart';

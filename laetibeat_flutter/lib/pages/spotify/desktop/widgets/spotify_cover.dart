@@ -3,10 +3,10 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../src/rust/api/simple.dart' as rust;
-import '../../../widgets/online_cover.dart';
-import '../../../widgets/player/cover_provider.dart';
-import '../spotify_tokens.dart';
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../../../features/online/online_image.dart';
+import '../../../../features/player/cover_provider.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 
 /// 桌面 Spotify 皮肤的封面组件。
 ///

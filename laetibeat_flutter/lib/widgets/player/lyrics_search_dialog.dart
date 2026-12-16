@@ -6,7 +6,7 @@ import 'package:laetibeat/src/rust/api/lyrics.dart' as rust_lyrics;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 
 import '../../l10n/generated/app_localizations.dart';
-import 'lyric_provider.dart';
+import '../../features/player/lyric_provider.dart';
 
 /// 打开“搜索歌词”流程：输入歌名/艺术家 -> 选择结果 -> 应用到当前曲目。
 Future<void> showLyricsSearchDialog(

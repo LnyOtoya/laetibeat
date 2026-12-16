@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/library.dart' as rust_library;
 import 'package:laetibeat/src/rust/api/sync.dart' as rust_sync;
 
-import '../cache/cover_cache.dart';
-import '../recommendation_provider.dart';
-import '../remote_browser_provider.dart';
+import 'cover_cache.dart';
+import '../home/recommendation_provider.dart';
+import 'remote_browser_provider.dart';
 import 'subsonic_provider.dart';
 
 /// 远端同步阶段

@@ -3,10 +3,10 @@ import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
 import 'package:laetibeat/src/rust/api/playlists.dart' as rust_playlists;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
-import 'package:laetibeat/widgets/player/lx_search_provider.dart';
-import 'package:laetibeat/widgets/player/lx_track.dart';
-import 'package:laetibeat/widgets/remote_browser_provider.dart';
-import 'package:laetibeat/widgets/settings/music_library_provider.dart';
+import 'package:laetibeat/features/online/lx_search_provider.dart';
+import 'package:laetibeat/features/online/lx_track.dart';
+import 'package:laetibeat/features/library/remote_browser_provider.dart';
+import 'package:laetibeat/features/library/music_library_provider.dart';
 
 /// 本地歌单列表。
 final localPlaylistsProvider =

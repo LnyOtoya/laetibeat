@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/player/player_provider.dart';
-import 'package:laetibeat/widgets/playlist_provider.dart';
-import 'package:laetibeat/widgets/remote_browser_provider.dart';
-import 'package:laetibeat/widgets/settings/favorites_provider.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
+import 'package:laetibeat/features/library/playlist_provider.dart';
+import 'package:laetibeat/features/library/remote_browser_provider.dart';
+import 'package:laetibeat/features/library/favorites_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'playlist_detail_scaffold.dart';
 import 'playlist_dialogs.dart';

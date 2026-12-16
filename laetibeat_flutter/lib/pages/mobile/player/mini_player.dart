@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../widgets/player/player_provider.dart';
+import '../../../features/player/player_provider.dart';
 import '../mobile_navigation.dart';
 import 'mini_player_content.dart';
 import 'player_surface.dart';

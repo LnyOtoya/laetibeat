@@ -7,19 +7,20 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_mode.dart';
-import '../../../design/design.dart';
+import '../../../skins/expressive/design/design.dart';
 import '../../../shared/layout/app_bottom_inset.dart';
 import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../src/rust/api/simple.dart' as rust;
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/settings/online_provider.dart';
-import '../../../widgets/settings/online_settings.dart';
+import '../../../features/player/player_provider.dart';
+import '../../../features/online/online_provider.dart';
+import '../../../features/online/online_settings.dart';
 import '../library/online/online_detail_pages.dart';
 import '../library/online/online_widgets.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import '../settings/online/mobile_online_login_page.dart';
 import 'online_daily_page.dart';
+import '../../../features/online/online_image.dart';
 
 /// 在线模式首页：今日推荐、推荐歌单、私人 FM、雷达歌单、
 /// 为你推荐、个性化推荐、排行榜。

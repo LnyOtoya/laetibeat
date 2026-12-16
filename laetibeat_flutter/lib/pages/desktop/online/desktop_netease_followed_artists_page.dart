@@ -3,7 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../widgets/online_cover.dart';
-import '../../../widgets/settings/online_provider.dart';
+import '../../../features/online/online_provider.dart';
 import 'desktop_netease_artist_page.dart';
 
 /// 网易云桌面关注艺术家。

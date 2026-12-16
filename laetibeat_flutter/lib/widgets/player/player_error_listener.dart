@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import 'player_provider.dart';
+import '../../features/player/player_provider.dart';
 
 /// Shows playback failures as a SnackBar and offers a one-shot retry.
 /// It lives above the mobile/desktop shell so errors from background

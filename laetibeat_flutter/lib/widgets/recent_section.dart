@@ -4,9 +4,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 
 import '../animations.dart';
-import 'player/cover_provider.dart';
-import 'player/player_provider.dart';
-import 'settings/music_library_provider.dart';
+import '../features/player/cover_provider.dart';
+import '../features/player/player_provider.dart';
+import '../features/library/music_library_provider.dart';
 
 //最近添加的列表区块(按文件修改时间倒序取前 5 张专辑)
 class RecentSection extends ConsumerWidget {

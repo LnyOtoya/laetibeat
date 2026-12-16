@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../src/rust/api/simple.dart' as rust;
 import '../../../widgets/online_cover.dart';
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/settings/online_provider.dart';
+import '../../../features/player/player_provider.dart';
+import '../../../features/online/online_provider.dart';
 import 'desktop_online_tracks_page.dart';
 
 /// 网易云桌面艺术家详情。

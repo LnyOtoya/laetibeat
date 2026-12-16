@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_mode.dart';
-import 'mode_runtime.dart';
-import 'persistence.dart';
+import '../settings/mode_runtime.dart';
+import '../settings/persistence.dart';
 
 const String kOnlineAllowLxFallbackKey = 'online.allow_lx_fallback';
 const String kOnlineDefaultQualityKey = 'online.default_quality';

@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../src/rust/api/subsonic.dart' as rust_subsonic;
-import '../../../../widgets/player/cover_provider.dart';
-import '../../../../widgets/player/player_provider.dart';
-import '../../../../widgets/remote_browser_provider.dart';
+import '../../../../features/player/cover_provider.dart';
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/remote_browser_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
 import '../albums/album_detail_page.dart';

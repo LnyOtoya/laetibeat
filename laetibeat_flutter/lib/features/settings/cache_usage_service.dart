@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/library.dart' as rust_library;
 import 'package:path_provider/path_provider.dart';
 
-import '../cache/cover_cache.dart';
+import '../library/cover_cache.dart';
 import '../player/cover_provider.dart';
 import 'persistence.dart';
 

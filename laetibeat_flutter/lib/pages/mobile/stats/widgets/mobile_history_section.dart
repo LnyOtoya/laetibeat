@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../../../widgets/player/playback_stats.dart';
+import '../../../../features/player/playback_stats.dart';
 
 //首页播放记录摘要:今天/本周/本月的累计播放与收听时长
 class MobileHistorySection extends ConsumerStatefulWidget {

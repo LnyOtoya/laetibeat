@@ -6,8 +6,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 
 import '../animations.dart';
-import 'player/cover_provider.dart';
-import 'player/player_provider.dart';
+import '../features/player/cover_provider.dart';
+import '../features/player/player_provider.dart';
 
 //首页欢迎
 class WelcomeSection extends ConsumerStatefulWidget {

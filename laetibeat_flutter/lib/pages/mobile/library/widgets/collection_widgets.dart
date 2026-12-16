@@ -2,7 +2,7 @@ import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 import '../online/online_widgets.dart';
 
 /// A single playlist/album entry used by the shared collection browser.

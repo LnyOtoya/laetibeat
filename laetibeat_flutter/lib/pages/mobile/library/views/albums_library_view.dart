@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/remote_browser_provider.dart';
-import 'package:laetibeat/widgets/settings/music_library_provider.dart';
-import 'package:laetibeat/widgets/settings/subsonic_provider.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/library/remote_browser_provider.dart';
+import 'package:laetibeat/features/library/music_library_provider.dart';
+import 'package:laetibeat/features/library/subsonic_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +14,7 @@ import '../../mobile_navigation.dart';
 import '../../routes.dart';
 import '../albums/album_detail_page.dart';
 import '../albums/local_album_detail_page.dart';
-import '../library_source_filter.dart';
+import '../../../../features/library/library_source_filter.dart';
 import '../widgets/collection_widgets.dart';
 
 /// 专辑分类内容。统一本地 + OpenSubsonic，按来源筛选。

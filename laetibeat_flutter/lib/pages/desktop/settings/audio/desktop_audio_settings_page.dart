@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../../../widgets/settings/fade_settings.dart';
+import '../../../../features/settings/fade_settings.dart';
 import '../../../../widgets/settings/settings_pane.dart';
 
 /// 桌面端播放器与音频设置。

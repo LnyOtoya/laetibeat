@@ -1,15 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/widgets/settings/appearance_color_settings.dart';
-import 'package:laetibeat/widgets/settings/color_palette_settings.dart';
+import 'package:laetibeat/features/settings/appearance_color_settings.dart';
+import 'package:laetibeat/features/settings/color_palette_settings.dart';
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 import '../../../../shared/layout/app_bottom_inset.dart';
-import '../../../../widgets/player/cover_provider.dart';
+import '../../../../features/player/cover_provider.dart';
 
 final detailCoverColorProvider = FutureProvider.family<Color, Uint8List>(
   (ref, bytes) => dominantCoverColor(bytes),

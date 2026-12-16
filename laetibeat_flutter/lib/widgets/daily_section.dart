@@ -6,9 +6,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../animations.dart';
 import 'album_card.dart';
-import 'player/cover_provider.dart';
-import 'player/player_provider.dart';
-import 'recommendation_provider.dart';
+import '../features/player/cover_provider.dart';
+import '../features/player/player_provider.dart';
+import '../features/home/recommendation_provider.dart';
 
 //为你推荐区块:本地 + 远端播放统计的专辑级推荐
 class DailySection extends ConsumerStatefulWidget {

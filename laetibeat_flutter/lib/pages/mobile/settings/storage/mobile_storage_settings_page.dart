@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/library.dart' as rust_library;
-import 'package:laetibeat/widgets/cache/cover_cache.dart';
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/player/lx_search_provider.dart';
-import 'package:laetibeat/widgets/settings/cache_usage_service.dart';
-import 'package:laetibeat/widgets/settings/music_library_provider.dart';
-import 'package:laetibeat/widgets/settings/persistence.dart';
-import 'package:laetibeat/widgets/settings/subsonic_provider.dart';
+import 'package:laetibeat/features/library/cover_cache.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/online/lx_search_provider.dart';
+import 'package:laetibeat/features/settings/cache_usage_service.dart';
+import 'package:laetibeat/features/library/music_library_provider.dart';
+import 'package:laetibeat/features/settings/persistence.dart';
+import 'package:laetibeat/features/library/subsonic_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 class MobileStorageSettingsPage extends ConsumerWidget {

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/settings/cover_shape_settings.dart';
+import '../../../../widgets/settings/cover_shape_label.dart';
 
 Future<M3EShapeKind?> showCoverShapeDialog(
   BuildContext context, {

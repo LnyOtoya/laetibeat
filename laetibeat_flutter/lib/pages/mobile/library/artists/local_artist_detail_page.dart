@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../src/rust/api/simple.dart' as rust;
-import '../../../../widgets/player/cover_provider.dart';
-import '../../../../widgets/player/player_provider.dart';
-import '../../../../widgets/settings/music_library_provider.dart';
+import '../../../../features/player/cover_provider.dart';
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/music_library_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
 import '../albums/local_album_detail_page.dart';

@@ -3,17 +3,17 @@ import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
 import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
 import 'package:laetibeat/src/rust/api/playlists.dart' as rust_playlists;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/player/lx_track.dart';
-import 'package:laetibeat/widgets/player/player_provider.dart';
-import 'package:laetibeat/widgets/player/lx_search_provider.dart';
-import 'package:laetibeat/widgets/playlist_provider.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/online/lx_track.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
+import 'package:laetibeat/features/library/playlist_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 import '../widgets/library_source_badge.dart';
+import '../../../../widgets/player/lx_playback_ui.dart';
 
 class LxPlaylistPreviewPage extends ConsumerStatefulWidget {
   const LxPlaylistPreviewPage({

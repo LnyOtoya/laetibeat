@@ -3,7 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/settings/song_sort_settings.dart';
+import '../../../../features/settings/song_sort_settings.dart';
 
 /// 歌曲排序面板。
 ///

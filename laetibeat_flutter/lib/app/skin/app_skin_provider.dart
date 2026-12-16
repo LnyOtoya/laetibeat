@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../widgets/settings/persistence.dart';
+import '../../features/settings/persistence.dart';
 import 'app_skin.dart';
 
 const String kAppSkinKey = 'ui.skin';

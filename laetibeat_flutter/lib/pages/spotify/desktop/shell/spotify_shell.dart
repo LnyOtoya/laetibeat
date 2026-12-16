@@ -2,15 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/services/window_service.dart';
-import '../../../app/app_mode.dart';
-import '../../../src/rust/api/online.dart' as rust_online;
-import '../../../src/rust/api/simple.dart' as rust;
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/remote_browser_provider.dart';
-import '../../../widgets/settings/music_library_provider.dart';
-import '../../../widgets/settings/subsonic_provider.dart';
-import '../../../widgets/settings/online_provider.dart';
+import '../../../../core/services/window_service.dart';
+import '../../../../app/app_mode.dart';
+import '../../../../src/rust/api/online.dart' as rust_online;
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/remote_browser_provider.dart';
+import '../../../../features/library/music_library_provider.dart';
+import '../../../../features/library/subsonic_provider.dart';
+import '../../../../features/online/online_provider.dart';
 import '../pages/spotify_collection_page.dart';
 import '../pages/spotify_fullscreen_page.dart';
 import '../pages/spotify_home_view.dart';
@@ -18,7 +18,7 @@ import '../pages/spotify_search_page.dart';
 import '../pages/spotify_settings_page.dart';
 import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
-import '../spotify_tokens.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 
 /// Spotify 桌面壳：TopBar + 左侧 Library + 主内容 + Now Playing + PlayerBar。
 class SpotifyShell extends ConsumerStatefulWidget {

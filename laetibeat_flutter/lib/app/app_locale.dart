@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../widgets/settings/persistence.dart';
+import '../features/settings/persistence.dart';
 
 /// 应用语言。`system` 表示交给系统与 Flutter 的 localeResolution 处理。
 enum AppLanguage { system, zh, en }

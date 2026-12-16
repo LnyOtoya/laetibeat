@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../src/rust/api/online.dart' as rust_online;
 import '../../../widgets/online_cover.dart';
-import '../../../widgets/settings/online_provider.dart';
+import '../../../features/online/online_provider.dart';
 import 'desktop_online_tracks_page.dart';
 
 enum DesktopOnlineCollectionPageKind {

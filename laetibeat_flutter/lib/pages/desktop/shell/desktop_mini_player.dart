@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../../widgets/player/player_provider.dart';
+import '../../../features/player/player_provider.dart';
 import '../../mobile/player/mini_player_content.dart';
 
 /// 桌面底部 MiniPlayer：播放器 Dock 隐藏时接管播放控制。

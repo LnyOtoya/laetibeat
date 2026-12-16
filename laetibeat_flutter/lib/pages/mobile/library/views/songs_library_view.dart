@@ -2,17 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/player/player_provider.dart';
-import 'package:laetibeat/widgets/remote_browser_provider.dart';
-import 'package:laetibeat/widgets/settings/music_library_provider.dart';
-import 'package:laetibeat/widgets/settings/song_sort_settings.dart';
-import 'package:laetibeat/widgets/settings/subsonic_provider.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
+import 'package:laetibeat/features/library/remote_browser_provider.dart';
+import 'package:laetibeat/features/library/music_library_provider.dart';
+import 'package:laetibeat/features/settings/song_sort_settings.dart';
+import 'package:laetibeat/features/library/subsonic_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
-import '../library_source_filter.dart';
+import '../../../../features/library/library_source_filter.dart';
 import '../playlists/playlist_actions.dart';
 
 /// 歌曲分类内容。

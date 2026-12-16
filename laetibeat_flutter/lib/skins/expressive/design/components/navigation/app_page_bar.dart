@@ -2,7 +2,7 @@ import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/generated/app_localizations.dart';
+import '../../../../../l10n/generated/app_localizations.dart';
 import '../../tokens/app_color_tokens.dart';
 import '../../tokens/app_spacing_tokens.dart';
 import '../text/app_text.dart';

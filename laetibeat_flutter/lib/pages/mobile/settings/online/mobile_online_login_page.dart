@@ -8,10 +8,10 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 
-import '../../../../widgets/settings/online_provider.dart';
-import '../../../../widgets/settings/online_settings.dart';
+import '../../../../features/online/online_provider.dart';
+import '../../../../features/online/online_settings.dart';
 
 /// 通用扫码登录页，支持 netease / qq / qq_wx。
 class MobileOnlineLoginPage extends ConsumerStatefulWidget {

@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_mode.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/layout/app_bottom_inset.dart';
-import '../../../widgets/settings/persistence.dart';
+import '../../../features/settings/persistence.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import 'mobile_search_page.dart';
-import 'search_models.dart';
+import '../../../features/search/search_models.dart';
 
 /// Inline search surface shown behind [AppMorphingTabBar]'s expanded search
 /// field.

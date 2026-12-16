@@ -7,10 +7,10 @@ import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
-import '../../../../../widgets/player/lx_search_provider.dart';
-import '../../../../../widgets/settings/lx_settings.dart';
+import '../../../../../features/online/lx_search_provider.dart';
+import '../../../../../features/settings/lx_settings.dart';
 
 /// Mobile UI for importing and managing user-provided LX source scripts.
 class MobileLxSourcesPage extends ConsumerStatefulWidget {

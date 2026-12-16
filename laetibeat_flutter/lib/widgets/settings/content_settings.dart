@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'download_settings.dart';
-import 'lyrics_settings.dart';
+import '../../features/settings/download_settings.dart';
+import '../../features/settings/lyrics_settings.dart';
 import 'settings_pane.dart';
-import 'song_sort_settings.dart';
-import 'song_source_settings.dart';
-import 'music_library_provider.dart';
-import 'remote_sync_provider.dart';
+import '../../features/settings/song_sort_settings.dart';
+import '../../features/settings/song_source_settings.dart';
+import '../../features/library/music_library_provider.dart';
+import '../../features/library/remote_sync_provider.dart';
 import 'subsonic_connection_sheet.dart';
-import 'subsonic_provider.dart';
+import '../../features/library/subsonic_provider.dart';
 
 //内容设置:音乐来源
 class ContentSettings extends ConsumerWidget {

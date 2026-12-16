@@ -3,11 +3,11 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_mode.dart';
-import '../../../design/components/navigation/app_page_bar.dart';
+import '../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../widgets/settings/app_info_provider.dart';
-import '../../../widgets/settings/appearance_color_settings.dart';
-import '../../../widgets/settings/settings_provider.dart';
+import '../../../features/settings/app_info_provider.dart';
+import '../../../features/settings/appearance_color_settings.dart';
+import '../../../features/settings/theme_mode.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import 'about/mobile_about_settings_page.dart';
@@ -17,6 +17,7 @@ import 'content/mobile_content_settings_page.dart';
 import 'mobile_settings_section.dart';
 import 'sources/mobile_source_settings_page.dart';
 import 'storage/mobile_storage_settings_page.dart';
+import '../../../widgets/settings/appearance_color_pickers.dart';
 
 /// 移动端设置页面。
 class MobileSettingsPage extends ConsumerWidget {

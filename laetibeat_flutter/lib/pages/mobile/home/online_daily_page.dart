@@ -6,8 +6,8 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../widgets/settings/online_provider.dart';
-import '../../../widgets/settings/online_settings.dart';
+import '../../../features/online/online_provider.dart';
+import '../../../features/online/online_settings.dart';
 import '../library/online/online_detail_pages.dart';
 import '../library/playlists/playlist_dialogs.dart';
 

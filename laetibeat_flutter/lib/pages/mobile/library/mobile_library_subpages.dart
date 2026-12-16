@@ -3,11 +3,11 @@ import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/design.dart';
+import '../../../skins/expressive/design/design.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../mobile_navigation.dart';
-import 'library_refresh.dart';
-import 'library_source_filter.dart';
+import '../../../features/library/library_refresh.dart';
+import '../../../features/library/library_source_filter.dart';
 import 'views/albums_library_view.dart';
 import 'views/artists_library_view.dart';
 import 'views/playlists_library_view.dart';

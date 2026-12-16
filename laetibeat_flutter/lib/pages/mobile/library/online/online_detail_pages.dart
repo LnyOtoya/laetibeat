@@ -12,13 +12,13 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 import '../../../../shared/layout/app_bottom_inset.dart';
-import '../../../../widgets/player/player_provider.dart';
-import '../../../../widgets/settings/favorites_provider.dart';
-import '../../../../widgets/settings/appearance_color_settings.dart';
-import '../../../../widgets/settings/color_palette_settings.dart';
-import '../../../../widgets/settings/online_provider.dart';
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/favorites_provider.dart';
+import '../../../../features/settings/appearance_color_settings.dart';
+import '../../../../features/settings/color_palette_settings.dart';
+import '../../../../features/online/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../playlists/playlist_dialogs.dart';
 import '../../routes.dart';
@@ -26,6 +26,7 @@ import 'online_artist_page.dart';
 import '../widgets/collection_widgets.dart';
 import 'online_user_page.dart';
 import 'online_widgets.dart';
+import '../../../../features/online/online_image.dart';
 
 enum OnlinePlaylistOrigin { unknown, created, collected }
 

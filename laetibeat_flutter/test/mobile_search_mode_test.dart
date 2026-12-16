@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/app/app_mode.dart';
-import 'package:laetibeat/pages/mobile/search/search_models.dart';
+import 'package:laetibeat/features/search/search_models.dart';
 
 void main() {
   group('search source follows app mode', () {

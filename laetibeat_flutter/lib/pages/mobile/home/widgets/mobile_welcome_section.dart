@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/remote_browser_provider.dart';
-import '../../../../widgets/settings/subsonic_provider.dart';
+import '../../../../features/library/remote_browser_provider.dart';
+import '../../../../features/library/subsonic_provider.dart';
 
 /// 首页欢迎语。只保留欢迎信息和推荐副标题。
 class MobileWelcomeSection extends ConsumerWidget {

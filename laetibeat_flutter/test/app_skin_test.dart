@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/app/skin/app_skin.dart';
 import 'package:laetibeat/app/skin/app_skin_provider.dart';
 import 'package:laetibeat/app/skin/app_skin_registry.dart';
-import 'package:laetibeat/widgets/settings/persistence.dart';
+import 'package:laetibeat/features/settings/persistence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

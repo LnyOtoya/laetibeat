@@ -3,7 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../src/rust/api/online.dart' as rust_online;
-import '../../../widgets/settings/online_provider.dart';
+import '../../../features/online/online_provider.dart';
 import 'desktop_online_tracks_page.dart';
 
 /// 网易云“我喜欢的音乐”桌面页。

@@ -11,10 +11,10 @@ import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 import 'package:saf/saf.dart';
 
 import '../../core/services/saf_uri.dart';
-import '../cache/cover_cache.dart';
-import '../settings/online_settings.dart';
+import '../library/cover_cache.dart';
+import '../online/online_settings.dart';
 import 'cover_color.dart';
-import 'lx_track.dart';
+import '../online/lx_track.dart';
 import 'player_provider.dart';
 
 export 'cover_color.dart';

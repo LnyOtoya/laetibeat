@@ -1,7 +1,7 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../shared/layout/app_bottom_inset.dart';
 import '../../../../widgets/settings/about_settings.dart';
 

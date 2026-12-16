@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 
-import '../../l10n/generated/app_localizations.dart';
 
 /// Convert the app's generic track into the music info expected by LX.
 ///
@@ -74,17 +73,4 @@ List<String> lxAvailableQualities(String? extraJson) {
     // 快照损坏或旧格式：交给播放端回退到默认质量阶梯。
   }
   return const <String>[];
-}
-
-/// 列表中展示用的音质标签；没有音质信息时返回 null。
-String? lxQualityLabel(AppLocalizations l10n, rust.UiTrack track) {
-  final types = lxAvailableQualities(track.sourceExtraJson);
-  if (types.isEmpty) return null;
-  return switch (types.first) {
-    'flac24bit' => l10n.lxQualityFlac,
-    'flac' => l10n.lxQualityFlac,
-    '320k' => l10n.lxQuality320,
-    '128k' => l10n.lxQuality128,
-    _ => types.first,
-  };
 }

@@ -5,13 +5,13 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_mode.dart';
-import '../../../design/design.dart';
+import '../../../skins/expressive/design/design.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../widgets/settings/online_provider.dart';
+import '../../../features/online/online_provider.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
-import 'library_refresh.dart';
-import 'library_source_filter.dart';
+import '../../../features/library/library_refresh.dart';
+import '../../../features/library/library_source_filter.dart';
 import 'mobile_library_subpages.dart';
 import 'online/online_detail_pages.dart';
 import 'online/online_fans_page.dart';

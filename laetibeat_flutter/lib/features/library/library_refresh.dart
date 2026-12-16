@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../widgets/remote_browser_provider.dart';
-import '../../../widgets/settings/music_library_provider.dart';
-import '../../../widgets/settings/remote_sync_provider.dart';
-import '../../../widgets/settings/subsonic_provider.dart';
+import 'remote_browser_provider.dart';
+import 'music_library_provider.dart';
+import 'remote_sync_provider.dart';
+import 'subsonic_provider.dart';
 import 'library_source_filter.dart';
 
 /// 下拉刷新当前媒体库来源。

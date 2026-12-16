@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/app/app_mode.dart';
-import 'package:laetibeat/design/design.dart';
+import 'package:laetibeat/skins/expressive/design/design.dart';
 import 'package:laetibeat/l10n/generated/app_localizations.dart';
 import 'package:laetibeat/pages/mobile/mobile_app.dart';
 import 'package:laetibeat/pages/mobile/mobile_navigation.dart';
 import 'package:laetibeat/pages/mobile/routes.dart';
-import 'package:laetibeat/widgets/player/player_provider.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 

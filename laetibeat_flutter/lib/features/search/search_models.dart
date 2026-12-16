@@ -1,4 +1,4 @@
-import '../../../app/app_mode.dart';
+import '../../app/app_mode.dart';
 
 /// Search result categories available for each app mode.
 enum MobileSearchCategory { songs, playlists, albums, artists, users }

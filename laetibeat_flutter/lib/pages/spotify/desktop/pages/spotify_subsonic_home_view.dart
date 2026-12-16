@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/remote_browser_provider.dart';
-import '../../../widgets/settings/subsonic_provider.dart';
-import '../spotify_tokens.dart';
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/remote_browser_provider.dart';
+import '../../../../features/library/subsonic_provider.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_media.dart';
 

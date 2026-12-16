@@ -7,12 +7,12 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_mode.dart';
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/settings/mode_host.dart';
-import '../../../../widgets/settings/online_provider.dart';
-import '../../../../widgets/settings/online_settings.dart';
-import '../../../../widgets/settings/subsonic_provider.dart';
+import '../../../../features/settings/mode_host.dart';
+import '../../../../features/online/online_provider.dart';
+import '../../../../features/online/online_settings.dart';
+import '../../../../features/library/subsonic_provider.dart';
 import '../../routes.dart';
 import '../../mobile_navigation.dart';
 import '../mobile_settings_section.dart';

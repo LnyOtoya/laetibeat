@@ -14,9 +14,9 @@ import 'package:saf/saf.dart';
 
 import '../../core/services/saf_uri.dart';
 import '../settings/lyrics_settings.dart';
-import '../settings/online_provider.dart';
-import '../settings/online_settings.dart';
-import 'lx_track.dart';
+import '../online/online_provider.dart';
+import '../online/online_settings.dart';
+import '../online/lx_track.dart';
 import 'player_provider.dart';
 
 // ---------------------------------------------------------------------------

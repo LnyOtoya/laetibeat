@@ -3,9 +3,9 @@ import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/design.dart';
+import '../../../../skins/expressive/design/design.dart';
 import '../../../../src/rust/api/simple.dart' as rust;
-import '../../../../widgets/player/cover_provider.dart';
+import '../../../../features/player/cover_provider.dart';
 import '../widgets/collection_widgets.dart';
 import 'artist_detail_scaffold.dart';
 

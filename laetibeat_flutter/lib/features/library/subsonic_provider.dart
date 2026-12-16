@@ -9,9 +9,9 @@ import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-import '../cache/cover_cache.dart';
-import 'persistence.dart';
-import 'song_source_settings.dart';
+import 'cover_cache.dart';
+import '../settings/persistence.dart';
+import '../settings/song_source_settings.dart';
 
 const String _serversKey = 'subsonic.servers'; // 旧版多服务器列表
 const String _serverKey = 'subsonic.server'; // 新版单服务器配置

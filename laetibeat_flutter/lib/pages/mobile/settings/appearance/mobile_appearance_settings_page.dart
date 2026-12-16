@@ -1,17 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/widgets/settings/cover_shape_settings.dart';
-import 'package:laetibeat/widgets/settings/display_settings.dart';
+import 'package:laetibeat/features/settings/cover_shape_settings.dart';
+import 'package:laetibeat/features/settings/display_settings.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_locale.dart';
-import '../../../../design/components/navigation/app_page_bar.dart';
-import '../../../../widgets/settings/appearance_color_settings.dart';
-import '../../../../widgets/settings/color_palette_settings.dart';
-import '../../../../widgets/settings/settings_provider.dart';
+import '../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
+import '../../../../features/settings/appearance_color_settings.dart';
+import '../../../../features/settings/color_palette_settings.dart';
+import '../../../../features/settings/theme_mode.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../mobile_settings_section.dart';
 import 'cover_shape_dialog.dart';
+import '../../../../widgets/settings/appearance_color_pickers.dart';
+import '../../../../widgets/settings/color_palette_picker.dart';
 
 /// 移动端外观设置子页面。
 class MobileAppearanceSettingsPage extends ConsumerWidget {

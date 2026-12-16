@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 
-import 'online_provider.dart';
-import 'online_settings.dart';
-import 'persistence.dart';
+import '../online/online_provider.dart';
+import '../online/online_settings.dart';
+import '../settings/persistence.dart';
 
 /// 收藏的艺人 id 集合（本地持久化）。
 const String kFavoriteArtistsKey = 'library.favorite_artists';

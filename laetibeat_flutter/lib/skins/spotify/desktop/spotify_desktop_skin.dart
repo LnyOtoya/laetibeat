@@ -2,9 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/skin/app_skin.dart';
-import 'mock/mock_shell.dart';
-import 'spotify_theme.dart';
+import '../../../app/skin/app_skin.dart';
+import '../../../pages/spotify/desktop/mock/mock_shell.dart';
+import '../spotify_theme.dart';
 
 /// 桌面端专属 Spotify 皮肤。
 ///

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../widgets/settings/song_source_settings.dart';
+import '../settings/song_source_settings.dart';
 
 /// Library source selected from the Media Library app bar.
 ///

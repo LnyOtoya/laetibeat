@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/stats.dart' as rust_stats;
 
-import '../../../widgets/player/playback_stats.dart';
-import '../../../widgets/settings/online_provider.dart';
+import '../player/playback_stats.dart';
+import '../online/online_provider.dart';
 
 /// 本地听歌足迹中的歌曲条目。
 class LocalListenTrack {

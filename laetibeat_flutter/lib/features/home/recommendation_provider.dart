@@ -7,12 +7,12 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/src/rust/api/stats.dart' as rust_stats;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 
-import '../app/app_mode.dart';
+import '../../app/app_mode.dart';
 
-import 'player/playback_stats.dart';
-import 'remote_browser_provider.dart';
-import 'settings/music_library_provider.dart';
-import 'settings/subsonic_provider.dart';
+import '../player/playback_stats.dart';
+import '../library/remote_browser_provider.dart';
+import '../library/music_library_provider.dart';
+import '../library/subsonic_provider.dart';
 
 /// 首页"为你推荐"的三种模式
 enum RecommendMode { neverPlayed, longTimeNoSee, mostPlayed }

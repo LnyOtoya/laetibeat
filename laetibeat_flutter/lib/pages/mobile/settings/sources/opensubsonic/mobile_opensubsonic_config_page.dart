@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/widgets/settings/remote_sync_provider.dart';
-import 'package:laetibeat/widgets/settings/subsonic_provider.dart';
+import 'package:laetibeat/features/library/remote_sync_provider.dart';
+import 'package:laetibeat/features/library/subsonic_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
 
 enum _ServerScheme { http, https }

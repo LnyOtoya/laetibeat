@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import '../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/settings/equalizer_settings.dart';
-import '../../../../widgets/settings/fade_settings.dart';
+import '../../../../features/settings/equalizer_settings.dart';
+import '../../../../features/settings/fade_settings.dart';
 import '../mobile_settings_section.dart';
 
 /// 移动端“播放器与音频”设置页。

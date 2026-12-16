@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
-import 'package:laetibeat/widgets/player/player_provider.dart';
-import 'package:laetibeat/widgets/settings/persistence.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
+import 'package:laetibeat/features/settings/persistence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 rust.UiTrack _track(int index) => rust.UiTrack(

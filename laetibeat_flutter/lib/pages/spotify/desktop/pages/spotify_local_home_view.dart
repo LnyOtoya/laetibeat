@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../src/rust/api/simple.dart' as rust;
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/settings/music_library_provider.dart';
-import '../spotify_tokens.dart';
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/music_library_provider.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_media.dart';
 

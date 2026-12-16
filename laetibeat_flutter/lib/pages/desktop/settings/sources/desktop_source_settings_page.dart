@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_mode.dart';
 import '../../../../src/rust/api/online.dart' as rust_online;
-import '../../../../widgets/settings/mode_host.dart';
-import '../../../../widgets/settings/online_provider.dart';
-import '../../../../widgets/settings/online_settings.dart';
+import '../../../../features/settings/mode_host.dart';
+import '../../../../features/online/online_provider.dart';
+import '../../../../features/online/online_settings.dart';
 import '../../../../widgets/settings/settings_pane.dart';
 import '../../../../widgets/settings/subsonic_connection_sheet.dart';
-import '../../../../widgets/settings/subsonic_provider.dart';
-import '../../../../pages/mobile/settings/online/mobile_online_login_page.dart';
+import '../../../../features/library/subsonic_provider.dart';
+import '../../../mobile/settings/online/mobile_online_login_page.dart';
 
 /// 桌面端音源模式、账号和在线播放设置。
 class DesktopSourceSettingsPage extends ConsumerStatefulWidget {

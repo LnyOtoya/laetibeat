@@ -3,7 +3,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_mode.dart';
-import '../../../design/design.dart';
+import '../../../skins/expressive/design/design.dart';
 import '../mobile_navigation.dart';
 import 'mobile_home_content.dart';
 import 'online_home_content.dart';

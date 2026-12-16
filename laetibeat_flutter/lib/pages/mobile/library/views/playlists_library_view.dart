@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/shared/layout/app_bottom_inset.dart';
 import 'package:laetibeat/src/rust/api/playlists.dart' as rust_playlists;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
-import 'package:laetibeat/widgets/player/cover_provider.dart';
-import 'package:laetibeat/widgets/playlist_provider.dart';
-import 'package:laetibeat/widgets/remote_browser_provider.dart';
-import 'package:laetibeat/widgets/settings/subsonic_provider.dart';
+import 'package:laetibeat/features/player/cover_provider.dart';
+import 'package:laetibeat/features/library/playlist_provider.dart';
+import 'package:laetibeat/features/library/remote_browser_provider.dart';
+import 'package:laetibeat/features/library/subsonic_provider.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,10 +15,10 @@ import '../../routes.dart';
 import '../playlists/local_playlist_detail_page.dart';
 import '../playlists/playlist_cover.dart';
 import '../playlists/playlist_dialogs.dart';
-import 'package:laetibeat/widgets/player/lx_search_provider.dart';
 import '../playlists/remote_playlist_detail_page.dart';
-import '../library_source_filter.dart';
+import '../../../../features/library/library_source_filter.dart';
 import '../widgets/collection_widgets.dart';
+import '../../../../widgets/player/lx_playback_ui.dart';
 
 /// 歌单分类内容。统一本地歌单 + OpenSubsonic 歌单。
 ///

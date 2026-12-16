@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/app_mode.dart';
-import '../../../src/rust/api/online.dart' as rust_online;
-import '../../../src/rust/api/simple.dart' as rust;
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/settings/online_provider.dart';
+import '../../../../app/app_mode.dart';
+import '../../../../src/rust/api/online.dart' as rust_online;
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/online/online_provider.dart';
 import 'spotify_collection_page.dart';
 import 'spotify_local_home_view.dart';
 import 'spotify_subsonic_home_view.dart';
 import 'spotify_top_list_page.dart';
-import '../spotify_tokens.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 import '../widgets/spotify_media.dart';
 
 /// Spotify 桌面首页：真实 provider 数据接入。

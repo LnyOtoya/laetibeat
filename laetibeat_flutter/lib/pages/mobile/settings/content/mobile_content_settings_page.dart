@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:laetibeat/widgets/settings/song_sort_settings.dart';
-import 'package:laetibeat/widgets/settings/song_source_settings.dart';
+import 'package:laetibeat/features/settings/song_sort_settings.dart';
+import 'package:laetibeat/features/settings/song_source_settings.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/components/navigation/app_page_bar.dart';
+import '../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../widgets/settings/download_settings.dart';
-import '../../../../widgets/settings/lyrics_settings.dart';
-import '../../../../widgets/settings/music_library_provider.dart';
+import '../../../../features/settings/download_settings.dart';
+import '../../../../features/settings/lyrics_settings.dart';
+import '../../../../features/library/music_library_provider.dart';
 import '../mobile_settings_section.dart';
 
 /// 内容设置子页面。

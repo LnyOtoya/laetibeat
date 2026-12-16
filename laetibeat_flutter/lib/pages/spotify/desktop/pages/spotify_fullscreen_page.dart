@@ -4,11 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../src/rust/api/simple.dart' as rust;
-import '../../../widgets/player/lyric_provider.dart';
-import '../../../widgets/player/player_provider.dart';
-import '../../../widgets/settings/lyrics_settings.dart';
-import '../spotify_tokens.dart';
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../../../features/player/lyric_provider.dart';
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/settings/lyrics_settings.dart';
+import '../../../../skins/spotify/spotify_tokens.dart';
 import '../widgets/spotify_cover.dart';
 
 class SpotifyFullscreenPage extends ConsumerStatefulWidget {
