@@ -4,20 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../features/settings/persistence.dart';
 import '../desktop_navigation.dart';
+import 'desktop_shell_layout.dart';
 
 const String _sidebarVisibleKey = 'desktop.sidebar.visible';
 const String _sidebarWidthKey = 'desktop.sidebar.width';
 const String _dockVisibleKey = 'desktop.dock.visible';
 const String _dockWidthKey = 'desktop.dock.width';
-
-const double kDesktopSidebarDefaultWidth = 260;
-const double kDesktopSidebarMinWidth = 200;
-const double kDesktopSidebarMaxWidth = 360;
-const double kDesktopDockDefaultWidth = 380;
-const double kDesktopDockMinWidth = 320;
-const double kDesktopDockMaxWidth = 560;
-const double kDesktopContentMinWidth = 480;
-const double kDesktopResizeHandleWidth = 8;
 
 class DesktopShellState {
   const DesktopShellState({
