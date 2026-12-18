@@ -32,11 +32,16 @@ class MpvAudioBackend
   }
 
   static const List<double> _equalizerFrequencies = <double>[
-    60,
-    230,
-    910,
-    3600,
-    14000,
+    31,
+    62,
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000,
   ];
 
   late final mpv.Player _player;
@@ -240,7 +245,7 @@ class MpvAudioBackend
           mpv.EqualizerEffect(
             frequency: _equalizerFrequencies[i],
             gain: _equalizerGains[i],
-            width: 1.0,
+            width: 1.4,
             widthType: mpv.EqualizerWidthType.q,
           ),
     ];

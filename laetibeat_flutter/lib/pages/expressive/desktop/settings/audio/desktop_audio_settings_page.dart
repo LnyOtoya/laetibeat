@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
 import '../../../../../widgets/settings/audio_settings_controls.dart';
@@ -18,6 +19,8 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final fade = ref.watch(fadeSettingsProvider);
     final fadeNotifier = ref.read(fadeSettingsProvider.notifier);
+    final equalizer = ref.watch(equalizerSettingsProvider);
+    final equalizerNotifier = ref.read(equalizerSettingsProvider.notifier);
 
     Widget group(String title, List<Widget> children) {
       return Column(
@@ -63,13 +66,27 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
           ),
         ]),
         SizedBox(height: theme.spacing.lg),
-        group(l10n.audioProcessing, <Widget>[
+        group(l10n.equalizer, <Widget>[
           M3EListItem(
-            headline: l10n.equalizer,
-            supportingText: l10n.equalizerDesktopUnsupported,
-            leading: const Icon(M3EIcons.equalizer),
+            headline: l10n.equalizerEnabled,
+            supportingText: l10n.equalizerSupporting,
+            leading: const Icon(M3EIcons.graphic_eq),
+            trailing: M3ESwitch(
+              value: equalizer.enabled,
+              onChanged: equalizerNotifier.setEnabled,
+            ),
           ),
           SizedBox(height: theme.spacing.sm),
+          EqualizerSettingsPanel(
+            settings: equalizer,
+            l10n: l10n,
+            onPresetSelected: equalizerNotifier.setPreset,
+            onBandGainChanged: equalizerNotifier.setBandGain,
+            onReset: equalizer.enabled ? equalizerNotifier.reset : null,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
+        group(l10n.audioProcessing, <Widget>[
           M3EListItem(
             headline: l10n.audioOutput,
             supportingText: l10n.audioOutputSystemDefault,

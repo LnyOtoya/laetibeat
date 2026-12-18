@@ -546,17 +546,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get equalizerEnabled => 'Enable equalizer';
 
   @override
-  String get equalizerSupporting => 'Adjust the gain of each frequency band';
+  String get equalizerSupporting =>
+      'Adjust 10 bands; swipe left or right for more';
 
   @override
   String get equalizerReset => 'Reset equalizer';
 
   @override
-  String get audioProcessing => 'Audio processing';
+  String get equalizerPresets => 'Equalizer presets';
 
   @override
-  String get equalizerDesktopUnsupported =>
-      'Equalizer is not supported by the current desktop audio backend';
+  String get equalizerPresetFlat => 'Flat';
+
+  @override
+  String get equalizerPresetBassBoost => 'Bass Boost';
+
+  @override
+  String get equalizerPresetVocal => 'Vocal';
+
+  @override
+  String get equalizerPresetTrebleBoost => 'Treble Boost';
+
+  @override
+  String get audioProcessing => 'Audio processing';
 
   @override
   String get audioOutput => 'Audio output';

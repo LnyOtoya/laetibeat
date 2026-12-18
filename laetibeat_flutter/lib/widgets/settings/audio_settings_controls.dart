@@ -1,8 +1,124 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/widgets.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../features/settings/equalizer_settings.dart';
 import '../../features/settings/fade_settings.dart';
+import '../../l10n/generated/app_localizations.dart';
+
+String equalizerPresetLabel(AppLocalizations l10n, EqualizerPreset preset) {
+  return switch (preset) {
+    EqualizerPreset.flat => l10n.equalizerPresetFlat,
+    EqualizerPreset.bassBoost => l10n.equalizerPresetBassBoost,
+    EqualizerPreset.vocal => l10n.equalizerPresetVocal,
+    EqualizerPreset.trebleBoost => l10n.equalizerPresetTrebleBoost,
+  };
+}
+
+/// 10 段均衡器面板：预设 chips + 每页 5 段、可左右滑动的竖向滑块。
+class EqualizerSettingsPanel extends StatelessWidget {
+  const EqualizerSettingsPanel({
+    super.key,
+    required this.settings,
+    required this.l10n,
+    required this.onPresetSelected,
+    required this.onBandGainChanged,
+    required this.onReset,
+  });
+
+  final EqualizerSettings settings;
+  final AppLocalizations l10n;
+  final ValueChanged<EqualizerPreset> onPresetSelected;
+  final void Function(int index, double gain) onBandGainChanged;
+  final VoidCallback? onReset;
+
+  static const int visibleBands = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: theme.colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          M3EChipGroup(
+            groupLabel: l10n.equalizerPresets,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final preset in EqualizerPreset.values)
+                  M3EChip(
+                    label: equalizerPresetLabel(l10n, preset),
+                    type: M3EChipType.filter,
+                    selected: settings.preset == preset,
+                    onPressed: settings.enabled
+                        ? () => onPresetSelected(preset)
+                        : null,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 228,
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final bandWidth = constraints.maxWidth / visibleBands;
+                return ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: const <PointerDeviceKind>{
+                      PointerDeviceKind.touch,
+                      PointerDeviceKind.mouse,
+                      PointerDeviceKind.trackpad,
+                      PointerDeviceKind.stylus,
+                    },
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const PageScrollPhysics(),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (var i = 0; i < settings.gains.length; i++)
+                          SizedBox(
+                            width: bandWidth,
+                            child: EqualizerBandSlider(
+                              frequency: settings.frequencies[i],
+                              gain: settings.gains[i],
+                              enabled: settings.enabled,
+                              onChanged: (double value) =>
+                                  onBandGainChanged(i, value),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: M3EButton(
+              label: Text(l10n.equalizerReset),
+              style: M3EButtonStyle.tonal,
+              size: M3EButtonSize.sm,
+              shape: M3EButtonShape.round,
+              onPressed: onReset,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// 桌面端和移动端共用的淡入淡出时长滑块。
 class FadeSettingsSlider extends StatelessWidget {

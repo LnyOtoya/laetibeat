@@ -536,16 +536,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get equalizerEnabled => '启用均衡器';
 
   @override
-  String get equalizerSupporting => '调整不同频段的增益';
+  String get equalizerSupporting => '调整 10 段频段增益，左右滑动查看更多';
 
   @override
   String get equalizerReset => '重置均衡器';
 
   @override
-  String get audioProcessing => '音频处理';
+  String get equalizerPresets => '均衡器预设';
 
   @override
-  String get equalizerDesktopUnsupported => '桌面端当前音频后端暂不支持均衡器';
+  String get equalizerPresetFlat => '平直';
+
+  @override
+  String get equalizerPresetBassBoost => '低音增强';
+
+  @override
+  String get equalizerPresetVocal => '人声';
+
+  @override
+  String get equalizerPresetTrebleBoost => '高音增强';
+
+  @override
+  String get audioProcessing => '音频处理';
 
   @override
   String get audioOutput => '音频输出';

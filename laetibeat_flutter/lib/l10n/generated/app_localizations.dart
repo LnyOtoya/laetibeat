@@ -1127,7 +1127,7 @@ abstract class AppLocalizations {
   /// No description provided for @equalizerSupporting.
   ///
   /// In en, this message translates to:
-  /// **'Adjust the gain of each frequency band'**
+  /// **'Adjust 10 bands; swipe left or right for more'**
   String get equalizerSupporting;
 
   /// No description provided for @equalizerReset.
@@ -1136,17 +1136,41 @@ abstract class AppLocalizations {
   /// **'Reset equalizer'**
   String get equalizerReset;
 
+  /// No description provided for @equalizerPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalizer presets'**
+  String get equalizerPresets;
+
+  /// No description provided for @equalizerPresetFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get equalizerPresetFlat;
+
+  /// No description provided for @equalizerPresetBassBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Boost'**
+  String get equalizerPresetBassBoost;
+
+  /// No description provided for @equalizerPresetVocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal'**
+  String get equalizerPresetVocal;
+
+  /// No description provided for @equalizerPresetTrebleBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Treble Boost'**
+  String get equalizerPresetTrebleBoost;
+
   /// No description provided for @audioProcessing.
   ///
   /// In en, this message translates to:
   /// **'Audio processing'**
   String get audioProcessing;
-
-  /// No description provided for @equalizerDesktopUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Equalizer is not supported by the current desktop audio backend'**
-  String get equalizerDesktopUnsupported;
 
   /// No description provided for @audioOutput.
   ///
