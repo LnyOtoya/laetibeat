@@ -17,12 +17,8 @@ const List<Size> _sizes = <Size>[
   Size(860, 700),
 ];
 
-const ValueKey<String> _mainKey = ValueKey<String>(
-  'spotify-mock-main-panel',
-);
-const ValueKey<String> _rightKey = ValueKey<String>(
-  'spotify-mock-right-panel',
-);
+const ValueKey<String> _mainKey = ValueKey<String>('spotify-mock-main-panel');
+const ValueKey<String> _rightKey = ValueKey<String>('spotify-mock-right-panel');
 const ValueKey<String> _libraryKey = ValueKey<String>(
   'spotify-mock-library-panel',
 );
@@ -72,9 +68,11 @@ Future<ProviderContainer> _pumpShell(WidgetTester tester, Size size) async {
 
 List<String> _drainErrors(WidgetTester tester) {
   final errors = <String>[];
-  for (Object? error = tester.takeException();
-      error != null;
-      error = tester.takeException()) {
+  for (
+    Object? error = tester.takeException();
+    error != null;
+    error = tester.takeException()
+  ) {
     errors.add(error.toString());
   }
   return errors;
@@ -90,11 +88,7 @@ Future<void> _resize(WidgetTester tester, Size size) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _dragPanel(
-  WidgetTester tester,
-  Finder panel,
-  double dy,
-) async {
+Future<void> _dragPanel(WidgetTester tester, Finder panel, double dy) async {
   await tester.drag(panel, Offset(0, dy));
   await tester.pumpAndSettle();
 }
@@ -173,19 +167,19 @@ void main() {
       await tester.drag(_main, const Offset(0, 1200));
       await tester.pumpAndSettle();
 
-      // Browse tile -> playlist detail.
+      // Browse tile -> mood detail.
       await tester.tap(
         find.descendant(of: _main, matching: find.text('流行')).first,
       );
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: _main, matching: find.text('播放列表')),
+        find.descendant(of: _main, matching: find.text('流行 热门')),
         findsOneWidget,
       );
-      _expectNoErrors(tester, 'playlist detail');
+      _expectNoErrors(tester, 'mood detail');
       for (var i = 0; i < 3; i++) {
         await _dragPanel(tester, _main, -400);
-        _expectNoErrors(tester, 'playlist scroll $i');
+        _expectNoErrors(tester, 'mood scroll $i');
       }
       await _back(tester);
 
@@ -357,7 +351,10 @@ void main() {
       final label = '${size.width.toInt()}x${size.height.toInt()}';
       _expectNoErrors(tester, label);
       expect(tester.getSize(_main).width, greaterThanOrEqualTo(400));
-      expect(tester.getSize(_library).width, anyOf(72, greaterThanOrEqualTo(280)));
+      expect(
+        tester.getSize(_library).width,
+        anyOf(72, greaterThanOrEqualTo(280)),
+      );
     }
   });
 
@@ -432,9 +429,7 @@ void main() {
       _expectNoErrors(tester, '400px search filter $chip');
     }
     await tester.tap(
-      find
-          .descendant(of: _main, matching: find.byType(MockArtwork))
-          .first,
+      find.descendant(of: _main, matching: find.byType(MockArtwork)).first,
     );
     await tester.pumpAndSettle();
     expect(find.text('热门歌曲'), findsOneWidget);
@@ -446,9 +441,7 @@ void main() {
 
     await _searchFor(tester, 'album');
     await tester.tap(
-      find
-          .descendant(of: _main, matching: find.byType(MockArtwork))
-          .first,
+      find.descendant(of: _main, matching: find.byType(MockArtwork)).first,
     );
     await tester.pumpAndSettle();
     for (var i = 0; i < 3; i++) {
@@ -465,13 +458,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: _main, matching: find.text('播放列表')),
+      find.descendant(of: _main, matching: find.text('流行 热门')),
       findsOneWidget,
     );
-    _expectNoErrors(tester, '400px playlist');
+    _expectNoErrors(tester, '400px mood');
     for (var i = 0; i < 3; i++) {
       await _dragPanel(tester, _main, -400);
-      _expectNoErrors(tester, '400px playlist scroll $i');
+      _expectNoErrors(tester, '400px mood scroll $i');
     }
     await _back(tester);
 
@@ -494,6 +487,82 @@ void main() {
     _expectNoErrors(tester, '400px queue');
   });
 
+  testWidgets('mock shell phase 3 search, lyrics and keyboard flows', (
+    WidgetTester tester,
+  ) async {
+    await _pumpShell(tester, const Size(1280, 800));
+
+    await _searchFor(tester, 'artist');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    _expectNoErrors(tester, 'search submitted');
+
+    await tester.tap(find.byTooltip('清除搜索'));
+    await tester.pumpAndSettle();
+    expect(find.text('最近搜索'), findsOneWidget);
+    await tester.tap(find.text('artist').first);
+    await tester.pumpAndSettle();
+    expect(find.text('最佳结果'), findsOneWidget);
+    _expectNoErrors(tester, 'recent search reopen');
+
+    await _searchFor(tester, 'zzzzzz');
+    expect(find.text('未找到“zzzzzz”'), findsOneWidget);
+    await tester.tap(find.text('单曲').first);
+    await tester.pumpAndSettle();
+    expect(find.text('未找到单曲“zzzzzz”'), findsOneWidget);
+    _expectNoErrors(tester, 'empty search filter');
+
+    await tester.tap(find.byTooltip('歌词'));
+    await tester.pumpAndSettle();
+    expect(find.text('第一行歌词'), findsOneWidget);
+    _expectNoErrors(tester, 'standalone lyrics route');
+    // The first Escape leaves the still-focused search box, the second
+    // leaves the lyrics route.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('第一行歌词'), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('退出全屏'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('退出全屏'), findsNothing);
+    _expectNoErrors(tester, 'fullscreen shortcuts');
+  });
+
+  testWidgets('mock shell import transfer flow stays stable', (
+    WidgetTester tester,
+  ) async {
+    await _pumpShell(tester, const Size(992, 700));
+    await tester.tap(find.byTooltip('创建'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('从 Spotify 导入').last);
+    await tester.pumpAndSettle();
+    _expectNoErrors(tester, 'transfer start');
+    expect(find.text('连接 Spotify'), findsOneWidget);
+
+    await tester.tap(find.text('连接 Spotify'));
+    await tester.pumpAndSettle();
+    _expectNoErrors(tester, 'transfer choose');
+    expect(find.text('喜欢的歌曲'), findsOneWidget);
+    expect(find.text('Mock User'), findsOneWidget);
+
+    for (var i = 0; i < 6 && find.text('开始导入').evaluate().isEmpty; i++) {
+      await _dragPanel(tester, _main, -400);
+      _expectNoErrors(tester, 'transfer choose scroll $i');
+    }
+    expect(find.text('开始导入'), findsOneWidget);
+    await tester.ensureVisible(find.text('开始导入'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('开始导入'));
+    await tester.pumpAndSettle();
+    _expectNoErrors(tester, 'transfer results');
+    expect(find.text('导入完成（模拟）'), findsWidgets);
+  });
+
   testWidgets('mock shell resizes cleanly on settings page', (
     WidgetTester tester,
   ) async {
@@ -511,7 +580,10 @@ void main() {
       const Size(1600, 900),
     ]) {
       await _resize(tester, size);
-      _expectNoErrors(tester, 'settings ${size.width.toInt()}x${size.height.toInt()}');
+      _expectNoErrors(
+        tester,
+        'settings ${size.width.toInt()}x${size.height.toInt()}',
+      );
       expect(tester.getSize(_main).width, greaterThanOrEqualTo(400));
     }
   });

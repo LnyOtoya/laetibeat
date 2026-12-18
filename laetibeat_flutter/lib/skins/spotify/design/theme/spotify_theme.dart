@@ -21,6 +21,7 @@ abstract final class SpotifyTheme {
 
     return ThemeData(
       useMaterial3: true,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: SpotifyTokens.backgroundBase,

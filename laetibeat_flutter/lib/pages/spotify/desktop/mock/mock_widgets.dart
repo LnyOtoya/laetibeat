@@ -11,6 +11,110 @@ final ValueNotifier<String?> mockToastNotifier = ValueNotifier<String?>(null);
 
 void showMockToast(String message) => mockToastNotifier.value = message;
 
+String mockKindLabel(MockKind kind) => switch (kind) {
+  MockKind.playlist => '播放列表',
+  MockKind.album => '专辑',
+  MockKind.artist => '艺术家',
+  MockKind.liked => '喜欢的歌曲',
+  MockKind.downloaded => '已下载',
+};
+
+Future<void> showMockCollectionMenu(
+  BuildContext context,
+  MockCollection collection, {
+  Offset? position,
+  VoidCallback? onPlay,
+  VoidCallback? onOpen,
+  bool canOpen = true,
+}) async {
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+  if (overlay == null) return;
+  final box = context.findRenderObject() as RenderBox?;
+  final origin =
+      position ??
+      (box == null
+          ? Offset.zero
+          : box.localToGlobal(Offset(0, box.size.height), ancestor: overlay));
+  final label = mockKindLabel(collection.kind);
+  final songs =
+      collection.kind == MockKind.playlist ||
+      collection.kind == MockKind.album ||
+      collection.kind == MockKind.downloaded;
+  final selected = await showMenu<String>(
+    context: context,
+    color: SpotifyTokens.backgroundElevatedHighlight,
+    position: RelativeRect.fromLTRB(
+      origin.dx,
+      origin.dy,
+      overlay.size.width - origin.dx,
+      overlay.size.height - origin.dy,
+    ),
+    items: <PopupMenuEntry<String>>[
+      if (onPlay != null)
+        const PopupMenuItem<String>(
+          value: 'play',
+          height: 40,
+          child: Text('播放'),
+        ),
+      if (songs) ...<PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'next',
+          height: 40,
+          child: Text('下一首播放'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'queue',
+          height: 40,
+          child: Text('添加到队列'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'download',
+          height: 40,
+          child: Text('下载'),
+        ),
+      ],
+      if (onOpen != null && canOpen) ...<PopupMenuEntry<String>>[
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'open',
+          height: 40,
+          child: Text('前往$label'),
+        ),
+      ],
+      const PopupMenuDivider(),
+      PopupMenuItem<String>(
+        value: 'copy',
+        height: 40,
+        child: Text('复制$label链接'),
+      ),
+    ],
+  );
+  if (selected == null) return;
+  switch (selected) {
+    case 'play':
+      onPlay?.call();
+      showMockToast('正在播放');
+    case 'next':
+      onPlay?.call();
+      showMockToast('已添加到下一首');
+    case 'queue':
+      onPlay?.call();
+      showMockToast('已添加到队列');
+    case 'download':
+      showMockToast('已下载');
+    case 'open':
+      onOpen?.call();
+    case 'copy':
+      await Clipboard.setData(
+        ClipboardData(
+          text:
+              'https://open.spotify.com/${collection.kind.name}/${collection.id}',
+        ),
+      );
+      showMockToast('链接已复制');
+  }
+}
+
 class MockArtwork extends StatelessWidget {
   const MockArtwork({
     super.key,
@@ -68,42 +172,14 @@ class MockCardTile extends StatefulWidget {
 class _MockCardTileState extends State<MockCardTile> {
   bool _hovered = false;
 
-  Future<void> _showMenu(BuildContext context, Offset globalPosition) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlay == null) return;
-    final selected = await showMenu<String>(
-      context: context,
-      color: SpotifyTokens.backgroundElevatedHighlight,
-      position: RelativeRect.fromLTRB(
-        globalPosition.dx,
-        globalPosition.dy,
-        overlay.size.width - globalPosition.dx,
-        overlay.size.height - globalPosition.dy,
-      ),
-      items: const <PopupMenuEntry<String>>[
-        PopupMenuItem<String>(value: 'play', height: 40, child: Text('播放')),
-        PopupMenuItem<String>(value: 'next', height: 40, child: Text('下一首播放')),
-        PopupMenuItem<String>(value: 'queue', height: 40, child: Text('添加到队列')),
-        PopupMenuDivider(),
-        PopupMenuItem<String>(value: 'copy', height: 40, child: Text('复制链接')),
-      ],
+  Future<void> _showMenu(BuildContext context, Offset globalPosition) {
+    return showMockCollectionMenu(
+      context,
+      widget.collection,
+      position: globalPosition,
+      onPlay: widget.onPlay ?? widget.onTap,
+      onOpen: widget.onTap,
     );
-    if (!mounted || selected == null) return;
-    switch (selected) {
-      case 'play':
-        (widget.onPlay ?? widget.onTap)();
-        showMockToast('正在播放');
-      case 'next':
-        (widget.onPlay ?? widget.onTap)();
-        showMockToast('已添加到下一首');
-      case 'queue':
-        (widget.onPlay ?? widget.onTap)();
-        showMockToast('已添加到队列');
-      case 'copy':
-        await Clipboard.setData(ClipboardData(text: widget.collection.title));
-        showMockToast('链接已复制');
-    }
   }
 
   @override

@@ -12,9 +12,173 @@ import 'mock_data.dart';
 import 'mock_pages.dart';
 import 'mock_widgets.dart';
 
-enum _MockRoute { home, search, collection, settings }
+enum _MockRoute {
+  home,
+  search,
+  collection,
+  settings,
+  more,
+  mood,
+  explore,
+  downloads,
+  transfer,
+  lyrics,
+}
 
 enum _MockPanel { nowPlaying, queue }
+
+Future<void> _showMockTrackMenu(
+  BuildContext context,
+  MockTrack track, {
+  bool liked = false,
+  bool downloaded = false,
+  VoidCallback? onPlay,
+  VoidCallback? onPlayNext,
+  VoidCallback? onAddQueue,
+  VoidCallback? onLike,
+  VoidCallback? onRemove,
+  VoidCallback? onAddToPlaylist,
+  VoidCallback? onDownload,
+  VoidCallback? onGoArtist,
+  VoidCallback? onGoAlbum,
+  String removeLabel = '从队列移除',
+}) async {
+  final box = context.findRenderObject() as RenderBox?;
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+  if (box == null || overlay == null) return;
+  final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+  final inQueue = onRemove != null;
+  final selected = await showMenu<String>(
+    context: context,
+    color: SpotifyTokens.backgroundElevatedHighlight,
+    position: RelativeRect.fromLTRB(
+      origin.dx,
+      origin.dy + box.size.height,
+      overlay.size.width - origin.dx,
+      overlay.size.height - origin.dy - box.size.height,
+    ),
+    items: <PopupMenuEntry<String>>[
+      if (onPlay != null)
+        const PopupMenuItem<String>(
+          value: 'play',
+          height: 40,
+          child: Text('播放'),
+        ),
+      PopupMenuItem<String>(
+        value: 'add',
+        height: 40,
+        child: const Text('添加到播放列表'),
+      ),
+      PopupMenuItem<String>(
+        value: 'like',
+        height: 40,
+        child: Text(liked ? '从喜欢的歌曲中移除' : '保存到喜欢的歌曲'),
+      ),
+      if (inQueue)
+        PopupMenuItem<String>(
+          value: 'remove',
+          height: 40,
+          child: Text(removeLabel),
+        )
+      else ...<PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'next',
+          height: 40,
+          child: Text('下一首播放'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'queue',
+          height: 40,
+          child: Text('添加到队列'),
+        ),
+      ],
+      PopupMenuItem<String>(
+        value: 'download',
+        height: 40,
+        child: Text(downloaded ? '移除下载' : '下载'),
+      ),
+      const PopupMenuDivider(),
+      const PopupMenuItem<String>(
+        value: 'radio',
+        height: 40,
+        child: Text('前往歌曲电台'),
+      ),
+      PopupMenuItem<String>(
+        value: 'artist',
+        height: 40,
+        enabled: onGoArtist != null,
+        child: const Text('前往艺术家'),
+      ),
+      PopupMenuItem<String>(
+        value: 'album',
+        height: 40,
+        enabled: onGoAlbum != null,
+        child: const Text('前往专辑'),
+      ),
+      const PopupMenuDivider(),
+      const PopupMenuItem<String>(
+        value: 'copy',
+        height: 40,
+        child: Text('复制歌曲链接'),
+      ),
+    ],
+  );
+  if (!context.mounted || selected == null) return;
+  switch (selected) {
+    case 'play':
+      onPlay?.call();
+      showMockToast('正在播放');
+    case 'add':
+      onAddToPlaylist?.call();
+      showMockToast('已添加到播放列表');
+    case 'next':
+      onPlayNext?.call();
+      showMockToast('已添加到下一首');
+    case 'queue':
+      onAddQueue?.call();
+      showMockToast('已添加到队列');
+    case 'like':
+      onLike?.call();
+      showMockToast(liked ? '已从喜欢的歌曲移除' : '已添加到喜欢的歌曲');
+    case 'remove':
+      onRemove?.call();
+      showMockToast('已从队列移除');
+    case 'download':
+      onDownload?.call();
+      showMockToast(downloaded ? '已移除下载' : '已下载');
+    case 'radio':
+      showMockToast('正在播放歌曲电台');
+    case 'artist':
+      onGoArtist?.call();
+    case 'album':
+      onGoAlbum?.call();
+    case 'copy':
+      await Clipboard.setData(
+        ClipboardData(text: '${track.title} - ${track.artist}'),
+      );
+      if (context.mounted) showMockToast('链接已复制');
+  }
+}
+
+class _MockHistoryEntry {
+  const _MockHistoryEntry({
+    required this.route,
+    this.collection,
+    this.query = '',
+    this.moreTitle,
+    this.moreItems,
+    this.moodTitle,
+    this.moodShelves,
+  });
+
+  final _MockRoute route;
+  final MockCollection? collection;
+  final String query;
+  final String? moreTitle;
+  final List<MockCollection>? moreItems;
+  final String? moodTitle;
+  final List<MockShelf>? moodShelves;
+}
 
 class MockSpotifyShell extends ConsumerStatefulWidget {
   const MockSpotifyShell({super.key});
@@ -25,12 +189,22 @@ class MockSpotifyShell extends ConsumerStatefulWidget {
 
 class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  final FocusNode _shellFocusNode = FocusNode(debugLabel: 'spotify-mock-shell');
   final ScrollController _mainScrollController = ScrollController();
   Timer? _ticker;
 
   _MockRoute _route = _MockRoute.home;
   MockCollection? _collection;
   String _searchQuery = '';
+  final List<_MockHistoryEntry> _history = <_MockHistoryEntry>[];
+  final List<_MockHistoryEntry> _forwardHistory = <_MockHistoryEntry>[];
+  final List<String> _recentSearches = <String>[];
+  final Map<String, int> _searchFilters = <String, int>{};
+  String? _moreTitle;
+  List<MockCollection> _moreItems = const <MockCollection>[];
+  String? _moodTitle;
+  List<MockShelf> _moodShelves = const <MockShelf>[];
   bool _leftCollapsed = false;
   bool _leftInitialized = false;
   double? _lastWindowWidth;
@@ -84,6 +258,8 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   void dispose() {
     _ticker?.cancel();
     _searchController.dispose();
+    _searchFocusNode.dispose();
+    _shellFocusNode.dispose();
     _mainScrollController.dispose();
     super.dispose();
   }
@@ -117,6 +293,18 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
 
   void _togglePlay() => setState(() => _playing = !_playing);
 
+  void _seekBy(int seconds) {
+    final duration = _parseDuration(_current.duration);
+    setState(() {
+      final next = _position + Duration(seconds: seconds);
+      _position = next < Duration.zero
+          ? Duration.zero
+          : next > duration
+          ? duration
+          : next;
+    });
+  }
+
   void _next() {
     if (_queue.isEmpty) return;
     setState(() {
@@ -149,34 +337,262 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
 
   bool _isLiked(MockTrack track) => _liked.contains(track.id);
 
-  void _openSearch(String query) {
+  bool get _isTyping {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    if (context.widget is EditableText) return true;
+    return context.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  VoidCallback _guarded(VoidCallback action) => () {
+    if (_isTyping) return;
+    action();
+  };
+
+  void _focusSearch() {
+    _searchFocusNode.requestFocus();
+    _searchController.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _searchController.text.length,
+    );
+  }
+
+  void _toggleMute() {
+    setState(() => _volume = _volume == 0 ? .8 : 0);
+    showMockToast(_volume == 0 ? '已静音' : '已取消静音');
+  }
+
+  void _toggleCurrentLike() {
+    final wasLiked = _isLiked(_current);
+    _toggleLike(_current);
+    showMockToast(wasLiked ? '已从喜欢的歌曲移除' : '已添加到喜欢的歌曲');
+  }
+
+  void _playNextTrack(MockTrack track) {
     setState(() {
+      final at = (_index + 1).clamp(0, _queue.length);
+      _queue.insert(at, track);
+    });
+  }
+
+  void _addToQueueTrack(MockTrack track) {
+    setState(() => _queue.add(track));
+  }
+
+  MockCollection? _findCollection(MockKind kind, String title) {
+    for (final collection in mockCollections) {
+      if (collection.kind == kind && collection.title == title) {
+        return collection;
+      }
+    }
+    return null;
+  }
+
+  void _openArtistForTrack(MockTrack track) {
+    final artist = _findCollection(MockKind.artist, track.artist);
+    if (artist == null) {
+      showMockToast('未找到艺术家');
+      return;
+    }
+    _openCollection(artist);
+  }
+
+  void _openAlbumForTrack(MockTrack track) {
+    final album = _findCollection(MockKind.album, track.album);
+    if (album == null) {
+      showMockToast('未找到专辑');
+      return;
+    }
+    _openCollection(album);
+  }
+
+  void _openLiked() {
+    final tracks = mockTracks
+        .where((track) => _liked.contains(track.id))
+        .toList(growable: false);
+    _navigate(
+      _MockRoute.collection,
+      collection: MockCollection(
+        id: 'liked',
+        title: '喜欢的歌曲',
+        subtitle: '播放列表',
+        kind: MockKind.playlist,
+        color: const Color(0xFF533B6B),
+        icon: Icons.favorite,
+        tracks: tracks.isEmpty
+            ? mockTracks.take(3).toList(growable: false)
+            : tracks,
+      ),
+    );
+  }
+
+  void _rememberSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    _recentSearches.removeWhere(
+      (item) => item.toLowerCase() == trimmed.toLowerCase(),
+    );
+    _recentSearches.insert(0, trimmed);
+    if (_recentSearches.length > 10) {
+      _recentSearches.removeRange(10, _recentSearches.length);
+    }
+  }
+
+  _MockHistoryEntry _historyEntry() {
+    return _MockHistoryEntry(
+      route: _route,
+      collection: _collection,
+      query: _searchQuery,
+      moreTitle: _moreTitle,
+      moreItems: _moreItems,
+      moodTitle: _moodTitle,
+      moodShelves: _moodShelves,
+    );
+  }
+
+  void _navigate(
+    _MockRoute route, {
+    MockCollection? collection,
+    String? query,
+    String? moreTitle,
+    List<MockCollection>? moreItems,
+    String? moodTitle,
+    List<MockShelf>? moodShelves,
+  }) {
+    setState(() {
+      _history.add(_historyEntry());
+      _forwardHistory.clear();
+      _route = route;
+      if (collection != null) _collection = collection;
+      if (query != null) _searchQuery = query;
+      _moreTitle = moreTitle;
+      _moreItems = moreItems ?? const <MockCollection>[];
+      _moodTitle = moodTitle;
+      _moodShelves = moodShelves ?? const <MockShelf>[];
+    });
+  }
+
+  void _openSearch(String query) {
+    _rememberSearch(query);
+    setState(() {
+      if (_route != _MockRoute.search) _history.add(_historyEntry());
+      _forwardHistory.clear();
       _route = _MockRoute.search;
       _searchQuery = query;
     });
+    if (_searchController.text != query) {
+      _searchController.value = TextEditingValue(
+        text: query,
+        selection: TextSelection.collapsed(offset: query.length),
+      );
+    }
   }
 
   void _goHome() {
     setState(() {
+      _history.clear();
+      _forwardHistory.clear();
       _route = _MockRoute.home;
       _collection = null;
+      _searchQuery = '';
+      _moreTitle = null;
+      _moreItems = const <MockCollection>[];
+      _moodTitle = null;
+      _moodShelves = const <MockShelf>[];
     });
+    _searchController.clear();
   }
 
   void _openCollection(MockCollection collection) {
+    if (collection.id == 'downloads') {
+      _navigate(_MockRoute.downloads);
+      return;
+    }
+    _navigate(_MockRoute.collection, collection: collection);
+  }
+
+  void _openMore(MockShelf shelf) {
+    _navigate(_MockRoute.more, moreTitle: shelf.title, moreItems: shelf.items);
+  }
+
+  void _openMood(String title, int index) {
+    final all = mockCollections;
+    final rotated = <MockCollection>[
+      for (var i = 0; i < all.length; i++) all[(i + index) % all.length],
+    ];
+    final shelves = <MockShelf>[
+      MockShelf(
+        title: '$title 热门',
+        items: rotated.take(10).toList(growable: false),
+        showAll: true,
+      ),
+      MockShelf(
+        title: '$title 发现',
+        items: rotated.skip(2).take(10).toList(growable: false),
+        showAll: true,
+      ),
+    ];
+    _navigate(_MockRoute.mood, moodTitle: title, moodShelves: shelves);
+  }
+
+  void _openExplore() => _navigate(_MockRoute.explore);
+
+  void _openLyrics() {
+    if (_route == _MockRoute.lyrics) {
+      _back();
+      return;
+    }
+    _navigate(_MockRoute.lyrics);
+  }
+
+  void _removeQueueAt(int index) {
+    if (_queue.length <= 1 || index < 0 || index >= _queue.length) return;
     setState(() {
-      _route = _MockRoute.collection;
-      _collection = collection;
+      _queue.removeAt(index);
+      if (index < _index) {
+        _index--;
+      } else if (_index >= _queue.length) {
+        _index = _queue.length - 1;
+      }
+      _position = Duration.zero;
     });
   }
 
-  void _back() {
-    if (_route != _MockRoute.home) {
-      setState(() {
-        _route = _MockRoute.home;
-        _collection = null;
-      });
+  void _restoreEntry(_MockHistoryEntry entry) {
+    setState(() {
+      _route = entry.route;
+      _collection = entry.collection;
+      _searchQuery = entry.query;
+      _moreTitle = entry.moreTitle;
+      _moreItems = entry.moreItems ?? const <MockCollection>[];
+      _moodTitle = entry.moodTitle;
+      _moodShelves = entry.moodShelves ?? const <MockShelf>[];
+    });
+    if (_searchController.text != entry.query) {
+      _searchController.value = TextEditingValue(
+        text: entry.query,
+        selection: TextSelection.collapsed(offset: entry.query.length),
+      );
     }
+  }
+
+  void _back() {
+    if (_history.isEmpty) {
+      if (_route != _MockRoute.home) _goHome();
+      return;
+    }
+    final current = _historyEntry();
+    final entry = _history.removeLast();
+    setState(() => _forwardHistory.add(current));
+    _restoreEntry(entry);
+  }
+
+  void _forward() {
+    if (_forwardHistory.isEmpty) return;
+    final current = _historyEntry();
+    final entry = _forwardHistory.removeLast();
+    setState(() => _history.add(current));
+    _restoreEntry(entry);
   }
 
   @override
@@ -184,32 +600,90 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     final window = ref.read(windowServiceProvider);
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
+        const SingleActivator(LogicalKeyboardKey.space): _guarded(_togglePlay),
         const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
-            _previous,
+            _guarded(_previous),
         const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
-            _next,
-        const SingleActivator(LogicalKeyboardKey.keyS): () =>
-            setState(() => _shuffle = !_shuffle),
-        const SingleActivator(LogicalKeyboardKey.keyR): () =>
-            setState(() => _repeat = !_repeat),
-        const SingleActivator(LogicalKeyboardKey.keyQ): () => setState(() {
-          _rightVisible = true;
-          _panel = _MockPanel.queue;
-        }),
-        const SingleActivator(LogicalKeyboardKey.keyF): () =>
-            setState(() => _fullscreen = true),
-        const SingleActivator(LogicalKeyboardKey.slash, shift: true): () =>
-            showSpotifyShortcutsDialog(context),
+            _guarded(_next),
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _guarded(
+          () => setState(() => _shuffle = !_shuffle),
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true): _guarded(
+          () => setState(() => _repeat = !_repeat),
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyS): _guarded(
+          () => setState(() => _shuffle = !_shuffle),
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyR): _guarded(
+          () => setState(() => _repeat = !_repeat),
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyQ): _guarded(
+          () => setState(() {
+            _rightVisible = true;
+            _panel = _MockPanel.queue;
+          }),
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyF): _guarded(
+          () => setState(() => _fullscreen = !_fullscreen),
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyM): _guarded(_toggleMute),
+        const SingleActivator(LogicalKeyboardKey.keyL, control: true):
+            _focusSearch,
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            _focusSearch,
+        const SingleActivator(LogicalKeyboardKey.keyE, control: true): _guarded(
+          _openExplore,
+        ),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true):
+            _guarded(() => _navigate(_MockRoute.settings)),
+        const SingleActivator(
+          LogicalKeyboardKey.keyL,
+          control: true,
+          shift: true,
+        ): _guarded(
+          _openLyrics,
+        ),
+        const SingleActivator(LogicalKeyboardKey.bracketLeft, control: true):
+            _guarded(_back),
+        const SingleActivator(LogicalKeyboardKey.bracketRight, control: true):
+            _guarded(_forward),
+        const SingleActivator(LogicalKeyboardKey.keyH, alt: true, shift: true):
+            _guarded(_goHome),
+        const SingleActivator(LogicalKeyboardKey.keyS, alt: true, shift: true):
+            _guarded(_openLiked),
+        const SingleActivator(LogicalKeyboardKey.keyB, alt: true, shift: true):
+            _guarded(_toggleCurrentLike),
+        const SingleActivator(LogicalKeyboardKey.keyL, alt: true, shift: true):
+            _guarded(() => setState(() => _leftCollapsed = !_leftCollapsed)),
+        const SingleActivator(LogicalKeyboardKey.keyR, alt: true, shift: true):
+            _guarded(() => setState(() => _rightVisible = !_rightVisible)),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true):
+            _guarded(() => _seekBy(10)),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true):
+            _guarded(() => _seekBy(-10)),
+        const SingleActivator(LogicalKeyboardKey.slash, shift: true): _guarded(
+          () => showSpotifyShortcutsDialog(context),
+        ),
         const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_isTyping) {
+            FocusManager.instance.primaryFocus?.unfocus();
+            _shellFocusNode.requestFocus();
+            return;
+          }
           if (_fullscreen) {
-            setState(() => _fullscreen = false);
+            setState(() {
+              _fullscreen = false;
+              _fullscreenLyrics = false;
+            });
+          } else if (_route == _MockRoute.lyrics && _history.isNotEmpty) {
+            _back();
           } else if (_rightVisible) {
             setState(() => _rightVisible = false);
           }
         },
       },
       child: Focus(
+        focusNode: _shellFocusNode,
         autofocus: true,
         child: Stack(
           children: <Widget>[
@@ -222,19 +696,27 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                     child: _MockTopBar(
                       window: window,
                       controller: _searchController,
+                      searchFocusNode: _searchFocusNode,
                       onBack: _back,
+                      onForward: _forward,
+                      canBack: _history.isNotEmpty,
+                      canForward: _forwardHistory.isNotEmpty,
                       onHome: _goHome,
                       homeActive: _route == _MockRoute.home,
                       browseActive:
                           _route == _MockRoute.search &&
                           _searchQuery.trim().isEmpty,
                       onQueryChanged: (value) => setState(() {
-                        _searchQuery = value;
+                        if (value.isNotEmpty && _route != _MockRoute.search) {
+                          _history.add(_historyEntry());
+                        }
                         if (value.isNotEmpty) _route = _MockRoute.search;
+                        _forwardHistory.clear();
+                        _searchQuery = value;
                       }),
                       onSearch: _openSearch,
-                      onSettings: () =>
-                          setState(() => _route = _MockRoute.settings),
+                      onSettings: () => _navigate(_MockRoute.settings),
+                      onExplore: _openExplore,
                       onShortcuts: () => showSpotifyShortcutsDialog(context),
                     ),
                   ),
@@ -309,6 +791,8 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                         () => _leftCollapsed = !_leftCollapsed,
                                       ),
                                       onOpen: _openCollection,
+                                      onImport: () =>
+                                          _navigate(_MockRoute.transfer),
                                     ),
                                   ),
                                   if (!collapsed)
@@ -375,8 +859,20 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                           () => _panel = _MockPanel.nowPlaying,
                                         ),
                                         onPlayAt: _playAt,
+                                        onRemoveAt: _removeQueueAt,
                                         onToggleLike: () =>
                                             _toggleLike(_current),
+                                        onToggleTrackLike: _toggleLike,
+                                        onIsLiked: _isLiked,
+                                        onPlayNextTrack: _playNextTrack,
+                                        onAddToQueueTrack: _addToQueueTrack,
+                                        onGoArtistTrack: _openArtistForTrack,
+                                        onGoAlbumTrack: _openAlbumForTrack,
+                                        onOpenLyrics: _openLyrics,
+                                        onFullscreenLyrics: () => setState(() {
+                                          _fullscreen = true;
+                                          _fullscreenLyrics = true;
+                                        }),
                                         onReorder: (oldIndex, newIndex) {
                                           setState(() {
                                             if (newIndex > oldIndex) newIndex--;
@@ -426,6 +922,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                       onShuffle: () => setState(() => _shuffle = !_shuffle),
                       onRepeat: () => setState(() => _repeat = !_repeat),
                       onLike: () => _toggleLike(_current),
+                      onPlayNext: () => _playNextTrack(_current),
+                      onAddQueue: () => _addToQueueTrack(_current),
+                      onGoArtist: () => _openArtistForTrack(_current),
+                      onGoAlbum: () => _openAlbumForTrack(_current),
                       onNowPlaying: () {
                         if (_rightVisible && _panel == _MockPanel.nowPlaying) {
                           setState(() => _rightVisible = false);
@@ -440,10 +940,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                         _rightVisible = true;
                         _panel = _MockPanel.queue;
                       }),
-                      onLyrics: () => setState(() {
-                        _fullscreen = true;
-                        _fullscreenLyrics = true;
-                      }),
+                      onLyrics: _openLyrics,
                       onFullscreen: () => setState(() {
                         _fullscreen = true;
                         _fullscreenLyrics = false;
@@ -462,13 +959,23 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                     playing: _playing,
                     position: _position,
                     duration: _parseDuration(_current.duration),
+                    shuffle: _shuffle,
+                    repeat: _repeat,
+                    volume: _volume,
                     showLyrics: _fullscreenLyrics,
                     onToggleLyrics: () =>
                         setState(() => _fullscreenLyrics = !_fullscreenLyrics),
-                    onClose: () => setState(() => _fullscreen = false),
+                    onClose: () => setState(() {
+                      _fullscreen = false;
+                      _fullscreenLyrics = false;
+                    }),
                     onTogglePlay: _togglePlay,
                     onPrevious: _previous,
                     onNext: _next,
+                    onShuffle: () => setState(() => _shuffle = !_shuffle),
+                    onRepeat: () => setState(() => _repeat = !_repeat),
+                    onToggleMute: _toggleMute,
+                    onAddToPlaylist: () => showMockToast('已添加到播放列表'),
                     onSeek: (value) => setState(
                       () => _position = Duration(
                         milliseconds:
@@ -499,20 +1006,74 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       _MockRoute.home => MockHomePage(
         onOpen: _openCollection,
         onPlay: _playCollection,
+        onShowAll: _openMore,
         currentTrackId: _current.id,
       ),
       _MockRoute.search => MockSearchPage(
         query: _searchQuery,
-        onOpen: _openCollection,
-        onPlay: _playCollection,
+        onOpen: (collection) {
+          _rememberSearch(_searchQuery);
+          _openCollection(collection);
+        },
+        onPlay: (collection) {
+          _rememberSearch(_searchQuery);
+          _playCollection(collection);
+        },
         currentTrackId: _current.id,
+        recentSearches: _recentSearches,
+        onSearch: _openSearch,
+        onRemoveRecent: (value) =>
+            setState(() => _recentSearches.remove(value)),
+        onClearRecent: () => setState(_recentSearches.clear),
+        onOpenMood: _openMood,
+        filter: _searchFilters[_searchQuery] ?? 0,
+        onFilterChanged: (value) =>
+            setState(() => _searchFilters[_searchQuery] = value),
       ),
       _MockRoute.collection => MockCollectionPage(
         collection: _collection ?? mockCollections.first,
         currentTrackId: _current.id,
         onPlay: _playCollection,
+        onOpen: _openCollection,
+        onShowAll: _openMore,
       ),
-      _MockRoute.settings => const MockSettingsPage(),
+      _MockRoute.settings => MockSettingsPage(
+        onDownloads: () => _navigate(_MockRoute.downloads),
+        onTransfer: () => _navigate(_MockRoute.transfer),
+      ),
+      _MockRoute.more => MockMorePage(
+        title: _moreTitle ?? '全部',
+        items: _moreItems,
+        onOpen: _openCollection,
+        onPlay: _playCollection,
+      ),
+      _MockRoute.mood => MockMoodPage(
+        title: _moodTitle ?? '氛围',
+        shelves: _moodShelves,
+        onOpen: _openCollection,
+        onPlay: _playCollection,
+        onShowAll: _openMore,
+      ),
+      _MockRoute.explore => MockExplorePage(
+        onOpen: _openCollection,
+        onPlay: _playCollection,
+        onShowAll: _openMore,
+      ),
+      _MockRoute.downloads => MockDownloadsPage(
+        currentTrackId: _current.id,
+        onPlay: _playCollection,
+      ),
+      _MockRoute.transfer => const MockTransferPage(),
+      _MockRoute.lyrics => MockLyricsPage(
+        track: _current,
+        position: _position,
+        duration: _parseDuration(_current.duration),
+        onBack: _back,
+        onFullscreen: () => setState(() {
+          _fullscreen = true;
+          _fullscreenLyrics = true;
+        }),
+      ),
     };
   }
 }
@@ -560,25 +1121,35 @@ class _MockTopBar extends StatelessWidget {
   const _MockTopBar({
     required this.window,
     required this.controller,
+    required this.searchFocusNode,
     required this.onBack,
+    required this.onForward,
+    required this.canBack,
+    required this.canForward,
     required this.onHome,
     required this.homeActive,
     required this.browseActive,
     required this.onQueryChanged,
     required this.onSearch,
     required this.onSettings,
+    required this.onExplore,
     required this.onShortcuts,
   });
 
   final WindowService window;
   final TextEditingController controller;
+  final FocusNode searchFocusNode;
   final VoidCallback onBack;
+  final VoidCallback onForward;
+  final bool canBack;
+  final bool canForward;
   final VoidCallback onHome;
   final bool homeActive;
   final bool browseActive;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<String> onSearch;
   final VoidCallback onSettings;
+  final VoidCallback onExplore;
   final VoidCallback onShortcuts;
 
   @override
@@ -630,12 +1201,14 @@ class _MockTopBar extends StatelessWidget {
                       icon: Icons.chevron_left,
                       tooltip: '后退',
                       onTap: onBack,
+                      dimmed: !canBack,
                     ),
                     const SizedBox(width: 8),
                     _CircleButton(
                       icon: Icons.chevron_right,
                       tooltip: '前进',
-                      onTap: () {},
+                      onTap: onForward,
+                      dimmed: !canForward,
                     ),
                   ],
                 ),
@@ -653,6 +1226,7 @@ class _MockTopBar extends StatelessWidget {
                         Expanded(
                           child: _MockSearchBox(
                             controller: controller,
+                            focusNode: searchFocusNode,
                             browseActive: browseActive,
                             onChanged: onQueryChanged,
                             onSubmitted: onSearch,
@@ -663,7 +1237,11 @@ class _MockTopBar extends StatelessWidget {
                   ),
                 ),
               ),
-              _MockAvatarMenu(onSettings: onSettings, onShortcuts: onShortcuts),
+              _MockAvatarMenu(
+                onSettings: onSettings,
+                onExplore: onExplore,
+                onShortcuts: onShortcuts,
+              ),
             ],
           ),
         ),
@@ -675,12 +1253,14 @@ class _MockTopBar extends StatelessWidget {
 class _MockSearchBox extends StatefulWidget {
   const _MockSearchBox({
     required this.controller,
+    required this.focusNode,
     required this.browseActive,
     required this.onChanged,
     required this.onSubmitted,
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final bool browseActive;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
@@ -690,7 +1270,7 @@ class _MockSearchBox extends StatefulWidget {
 }
 
 class _MockSearchBoxState extends State<_MockSearchBox> {
-  final FocusNode _focusNode = FocusNode();
+  FocusNode get _focusNode => widget.focusNode;
   bool _hovered = false;
   bool _focused = false;
   bool _browseHovered = false;
@@ -704,7 +1284,6 @@ class _MockSearchBoxState extends State<_MockSearchBox> {
   @override
   void dispose() {
     _focusNode.removeListener(_onFocusChanged);
-    _focusNode.dispose();
     super.dispose();
   }
 
@@ -833,9 +1412,14 @@ class _MockSearchBoxState extends State<_MockSearchBox> {
 }
 
 class _MockAvatarMenu extends StatefulWidget {
-  const _MockAvatarMenu({required this.onSettings, required this.onShortcuts});
+  const _MockAvatarMenu({
+    required this.onSettings,
+    required this.onExplore,
+    required this.onShortcuts,
+  });
 
   final VoidCallback onSettings;
+  final VoidCallback onExplore;
   final VoidCallback onShortcuts;
 
   @override
@@ -854,9 +1438,11 @@ class _MockAvatarMenuState extends State<_MockAvatarMenu> {
         tooltip: '账号',
         onSelected: (value) {
           if (value == 'settings') widget.onSettings();
+          if (value == 'explore') widget.onExplore();
           if (value == 'shortcuts') widget.onShortcuts();
         },
         itemBuilder: (_) => const <PopupMenuEntry<String>>[
+          PopupMenuItem<String>(value: 'explore', child: Text('探索')),
           PopupMenuItem<String>(value: 'settings', child: Text('设置')),
           PopupMenuItem<String>(value: 'shortcuts', child: Text('键盘快捷键')),
         ],
@@ -929,11 +1515,13 @@ class _CircleButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
+    this.dimmed = false,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
@@ -947,7 +1535,13 @@ class _CircleButton extends StatelessWidget {
           onTap: onTap,
           child: SizedBox.square(
             dimension: 32,
-            child: Icon(icon, color: SpotifyTokens.textBase, size: 20),
+            child: Icon(
+              icon,
+              color: dimmed
+                  ? SpotifyTokens.textBase.withValues(alpha: .3)
+                  : SpotifyTokens.textBase,
+              size: 20,
+            ),
           ),
         ),
       ),
@@ -1007,11 +1601,13 @@ class _MockLibrary extends StatefulWidget {
     required this.collapsed,
     required this.onToggle,
     required this.onOpen,
+    required this.onImport,
   });
 
   final bool collapsed;
   final VoidCallback onToggle;
   final ValueChanged<MockCollection> onOpen;
+  final VoidCallback onImport;
 
   @override
   State<_MockLibrary> createState() => _MockLibraryState();
@@ -1035,22 +1631,34 @@ class _MockLibraryState extends State<_MockLibrary> {
 
   @override
   Widget build(BuildContext context) {
-    var visible = mockLibrary
-        .where((item) {
-          return switch (_filter) {
-            1 => item.kind == MockKind.playlist,
-            2 => item.kind == MockKind.artist,
-            3 => item.kind == MockKind.album,
-            _ => true,
-          };
-        })
-        .where((item) {
-          final query = _query.trim().toLowerCase();
-          if (query.isEmpty) return true;
-          return item.title.toLowerCase().contains(query) ||
-              item.subtitle.toLowerCase().contains(query);
-        })
-        .toList(growable: false);
+    var visible =
+        <MockCollection>[
+              const MockCollection(
+                id: 'downloads',
+                title: '已下载',
+                subtitle: '播放列表',
+                kind: MockKind.downloaded,
+                color: Color(0xFF105C34),
+                icon: Icons.download_done,
+                tracks: <MockTrack>[],
+              ),
+              ...mockLibrary,
+            ]
+            .where((item) {
+              return switch (_filter) {
+                1 => item.kind == MockKind.playlist,
+                2 => item.kind == MockKind.artist,
+                3 => item.kind == MockKind.album,
+                _ => true,
+              };
+            })
+            .where((item) {
+              final query = _query.trim().toLowerCase();
+              if (query.isEmpty) return true;
+              return item.title.toLowerCase().contains(query) ||
+                  item.subtitle.toLowerCase().contains(query);
+            })
+            .toList(growable: false);
     if (_sort == '字母顺序') {
       visible = List<MockCollection>.of(visible)
         ..sort((a, b) => a.title.compareTo(b.title));
@@ -1077,7 +1685,7 @@ class _MockLibraryState extends State<_MockLibrary> {
                     onTap: widget.onToggle,
                   ),
                   const SizedBox(height: 8),
-                  const _MockCreateButton(iconOnly: true),
+                  _MockCreateButton(iconOnly: true, onImport: widget.onImport),
                 ],
               ),
             ),
@@ -1155,7 +1763,7 @@ class _MockLibraryState extends State<_MockLibrary> {
                       ),
                     ),
                   ),
-                  const _MockCreateButton(),
+                  _MockCreateButton(onImport: widget.onImport),
                 ],
               ),
             ),
@@ -1401,9 +2009,10 @@ class _MockLibraryIconButtonState extends State<_MockLibraryIconButton> {
 }
 
 class _MockCreateButton extends StatefulWidget {
-  const _MockCreateButton({this.iconOnly = false});
+  const _MockCreateButton({this.iconOnly = false, this.onImport});
 
   final bool iconOnly;
+  final VoidCallback? onImport;
 
   @override
   State<_MockCreateButton> createState() => _MockCreateButtonState();
@@ -1421,11 +2030,18 @@ class _MockCreateButtonState extends State<_MockCreateButton> {
         tooltip: '创建',
         padding: EdgeInsets.zero,
         color: SpotifyTokens.backgroundElevatedHighlight,
-        onSelected: (value) =>
-            showMockToast(value == 'playlist' ? '已创建播放列表' : '已创建文件夹'),
+        onSelected: (value) {
+          if (value == 'import') {
+            widget.onImport?.call();
+            return;
+          }
+          showMockToast(value == 'playlist' ? '已创建播放列表' : '已创建文件夹');
+        },
         itemBuilder: (_) => const <PopupMenuEntry<String>>[
           PopupMenuItem<String>(value: 'playlist', child: Text('创建播放列表')),
           PopupMenuItem<String>(value: 'folder', child: Text('创建文件夹')),
+          PopupMenuDivider(),
+          PopupMenuItem<String>(value: 'import', child: Text('从 Spotify 导入')),
         ],
         child: Container(
           height: 32,
@@ -1814,7 +2430,16 @@ class _MockRightPanel extends StatelessWidget {
     required this.onShowQueue,
     required this.onShowNowPlaying,
     required this.onPlayAt,
+    required this.onRemoveAt,
     required this.onToggleLike,
+    required this.onToggleTrackLike,
+    required this.onIsLiked,
+    required this.onPlayNextTrack,
+    required this.onAddToQueueTrack,
+    required this.onGoArtistTrack,
+    required this.onGoAlbumTrack,
+    required this.onOpenLyrics,
+    required this.onFullscreenLyrics,
     required this.onReorder,
   });
 
@@ -1827,7 +2452,16 @@ class _MockRightPanel extends StatelessWidget {
   final VoidCallback onShowQueue;
   final VoidCallback onShowNowPlaying;
   final ValueChanged<int> onPlayAt;
+  final ValueChanged<int> onRemoveAt;
   final VoidCallback onToggleLike;
+  final ValueChanged<MockTrack> onToggleTrackLike;
+  final bool Function(MockTrack) onIsLiked;
+  final ValueChanged<MockTrack> onPlayNextTrack;
+  final ValueChanged<MockTrack> onAddToQueueTrack;
+  final ValueChanged<MockTrack> onGoArtistTrack;
+  final ValueChanged<MockTrack> onGoAlbumTrack;
+  final VoidCallback onOpenLyrics;
+  final VoidCallback onFullscreenLyrics;
   final ReorderCallback onReorder;
 
   @override
@@ -1845,7 +2479,17 @@ class _MockRightPanel extends StatelessWidget {
           onClose: onClose,
           onShowQueue: onShowQueue,
           onToggleLike: onToggleLike,
+          onPlayCurrent: () => onPlayAt(index),
           onPlayAt: (offset) => onPlayAt(index + 1 + offset),
+          onRemoveAt: (offset) => onRemoveAt(index + 1 + offset),
+          onToggleTrackLike: onToggleTrackLike,
+          onIsLiked: onIsLiked,
+          onPlayNextTrack: onPlayNextTrack,
+          onAddToQueueTrack: onAddToQueueTrack,
+          onGoArtistTrack: onGoArtistTrack,
+          onGoAlbumTrack: onGoAlbumTrack,
+          onOpenLyrics: onOpenLyrics,
+          onFullscreenLyrics: onFullscreenLyrics,
         ),
         _MockPanel.queue => _MockQueue(
           queue: queue,
@@ -1853,6 +2497,13 @@ class _MockRightPanel extends StatelessWidget {
           onClose: onClose,
           onShowNowPlaying: onShowNowPlaying,
           onPlayAt: onPlayAt,
+          onRemoveAt: onRemoveAt,
+          onToggleTrackLike: onToggleTrackLike,
+          onIsLiked: onIsLiked,
+          onPlayNextTrack: onPlayNextTrack,
+          onAddToQueueTrack: onAddToQueueTrack,
+          onGoArtistTrack: onGoArtistTrack,
+          onGoAlbumTrack: onGoAlbumTrack,
           onReorder: onReorder,
         ),
       },
@@ -1868,7 +2519,17 @@ class _MockNowPlaying extends StatelessWidget {
     required this.onClose,
     required this.onShowQueue,
     required this.onToggleLike,
+    required this.onPlayCurrent,
     required this.onPlayAt,
+    required this.onRemoveAt,
+    required this.onToggleTrackLike,
+    required this.onIsLiked,
+    required this.onPlayNextTrack,
+    required this.onAddToQueueTrack,
+    required this.onGoArtistTrack,
+    required this.onGoAlbumTrack,
+    required this.onOpenLyrics,
+    required this.onFullscreenLyrics,
   });
 
   final MockTrack current;
@@ -1877,7 +2538,17 @@ class _MockNowPlaying extends StatelessWidget {
   final VoidCallback onClose;
   final VoidCallback onShowQueue;
   final VoidCallback onToggleLike;
+  final VoidCallback onPlayCurrent;
   final ValueChanged<int> onPlayAt;
+  final ValueChanged<int> onRemoveAt;
+  final ValueChanged<MockTrack> onToggleTrackLike;
+  final bool Function(MockTrack) onIsLiked;
+  final ValueChanged<MockTrack> onPlayNextTrack;
+  final ValueChanged<MockTrack> onAddToQueueTrack;
+  final ValueChanged<MockTrack> onGoArtistTrack;
+  final ValueChanged<MockTrack> onGoAlbumTrack;
+  final VoidCallback onOpenLyrics;
+  final VoidCallback onFullscreenLyrics;
 
   @override
   Widget build(BuildContext context) {
@@ -1891,27 +2562,42 @@ class _MockNowPlaying extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Expanded(
-                  child: Text(
-                    current.album,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: SpotifyTokens.textBase,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                  child: InkWell(
+                    onTap: () => onGoAlbumTrack(current),
+                    child: Text(
+                      current.album,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SpotifyTokens.textBase,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: '更多',
-                  icon: const Icon(Icons.more_horiz, size: 20),
-                  color: SpotifyTokens.textSubdued,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 32,
-                    height: 32,
+                Builder(
+                  builder: (BuildContext buttonContext) => IconButton(
+                    tooltip: '更多',
+                    icon: const Icon(Icons.more_horiz, size: 20),
+                    color: SpotifyTokens.textSubdued,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
+                    onPressed: () => _showMockTrackMenu(
+                      buttonContext,
+                      current,
+                      liked: liked,
+                      onPlay: onPlayCurrent,
+                      onPlayNext: () => onPlayNextTrack(current),
+                      onAddQueue: () => onAddToQueueTrack(current),
+                      onLike: onToggleLike,
+                      onGoArtist: () => onGoArtistTrack(current),
+                      onGoAlbum: () => onGoAlbumTrack(current),
+                    ),
                   ),
-                  onPressed: () {},
                 ),
                 IconButton(
                   tooltip: '关闭',
@@ -1987,7 +2673,7 @@ class _MockNowPlaying extends StatelessWidget {
                       width: 32,
                       height: 32,
                     ),
-                    onPressed: () {},
+                    onPressed: () => showMockToast('已添加到播放列表'),
                   ),
                   IconButton(
                     tooltip: '喜欢',
@@ -2019,18 +2705,21 @@ class _MockNowPlaying extends StatelessWidget {
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        const Expanded(
-                          child: Text(
-                            '歌词',
-                            style: TextStyle(
-                              color: SpotifyTokens.textBase,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: InkWell(
+                            onTap: onOpenLyrics,
+                            child: const Text(
+                              '歌词',
+                              style: TextStyle(
+                                color: SpotifyTokens.textBase,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
                         TextButton(
-                          onPressed: () {},
+                          onPressed: onFullscreenLyrics,
                           style: TextButton.styleFrom(
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -2046,16 +2735,19 @@ class _MockNowPlaying extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      '当前歌词会显示在这里\n下一句歌词会显示在这里',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: SpotifyTokens.textBase,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
-                        letterSpacing: -.24,
+                    InkWell(
+                      onTap: onOpenLyrics,
+                      child: const Text(
+                        '当前歌词会显示在这里\n下一句歌词会显示在这里',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: SpotifyTokens.textBase,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                          letterSpacing: -.24,
+                        ),
                       ),
                     ),
                   ],
@@ -2111,29 +2803,32 @@ class _MockNowPlaying extends StatelessWidget {
                     ),
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            current.artist,
-                            style: const TextStyle(
-                              color: SpotifyTokens.textBase,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                      child: InkWell(
+                        onTap: () => onGoArtistTrack(current),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              current.artist,
+                              style: const TextStyle(
+                                color: SpotifyTokens.textBase,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            '这位艺术家的简介会显示在这里。Spotify 的 About the artist 卡片由照片、名字和简介组成。',
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: SpotifyTokens.textSubdued,
-                              fontSize: 14,
-                              height: 1.45,
+                            const SizedBox(height: 8),
+                            const Text(
+                              '这位艺术家的简介会显示在这里。Spotify 的 About the artist 卡片由照片、名字和简介组成。',
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: SpotifyTokens.textSubdued,
+                                fontSize: 14,
+                                height: 1.45,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -2196,7 +2891,14 @@ class _MockNowPlaying extends StatelessWidget {
                         _MockQueueRow(
                           track: upNext[index],
                           padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+                          liked: onIsLiked(upNext[index]),
                           onTap: () => onPlayAt(index),
+                          onPlayNext: () => onPlayAt(index),
+                          onAddQueue: () => onAddToQueueTrack(upNext[index]),
+                          onLike: () => onToggleTrackLike(upNext[index]),
+                          onRemove: () => onRemoveAt(index),
+                          onGoArtist: () => onGoArtistTrack(upNext[index]),
+                          onGoAlbum: () => onGoAlbumTrack(upNext[index]),
                         ),
                   ],
                 ),
@@ -2216,6 +2918,13 @@ class _MockQueue extends StatelessWidget {
     required this.onClose,
     required this.onShowNowPlaying,
     required this.onPlayAt,
+    required this.onRemoveAt,
+    required this.onToggleTrackLike,
+    required this.onIsLiked,
+    required this.onPlayNextTrack,
+    required this.onAddToQueueTrack,
+    required this.onGoArtistTrack,
+    required this.onGoAlbumTrack,
     required this.onReorder,
   });
 
@@ -2224,11 +2933,19 @@ class _MockQueue extends StatelessWidget {
   final VoidCallback onClose;
   final VoidCallback onShowNowPlaying;
   final ValueChanged<int> onPlayAt;
+  final ValueChanged<int> onRemoveAt;
+  final ValueChanged<MockTrack> onToggleTrackLike;
+  final bool Function(MockTrack) onIsLiked;
+  final ValueChanged<MockTrack> onPlayNextTrack;
+  final ValueChanged<MockTrack> onAddToQueueTrack;
+  final ValueChanged<MockTrack> onGoArtistTrack;
+  final ValueChanged<MockTrack> onGoAlbumTrack;
   final ReorderCallback onReorder;
 
   @override
   Widget build(BuildContext context) {
     final nextCount = queue.length - index - 1;
+    final current = queue[index];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -2281,9 +2998,15 @@ class _MockQueue extends StatelessWidget {
                   ),
                 ),
                 _MockQueueRow(
-                  track: queue[index],
+                  track: current,
                   active: true,
+                  liked: onIsLiked(current),
                   onTap: () => onPlayAt(index),
+                  onPlayNext: () => onPlayAt(index),
+                  onAddQueue: () => onAddToQueueTrack(current),
+                  onLike: () => onToggleTrackLike(current),
+                  onGoArtist: () => onGoArtistTrack(current),
+                  onGoAlbum: () => onGoAlbumTrack(current),
                 ),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(8, 16, 8, 4),
@@ -2306,11 +3029,18 @@ class _MockQueue extends StatelessWidget {
               return _MockQueueRow(
                 key: ValueKey<String>('$i-${track.id}'),
                 track: track,
+                liked: onIsLiked(track),
                 onTap: () => onPlayAt(index + 1 + i),
+                onPlayNext: () => onPlayAt(index + 1 + i),
+                onAddQueue: () => onAddToQueueTrack(track),
+                onLike: () => onToggleTrackLike(track),
+                onRemove: () => onRemoveAt(index + 1 + i),
+                onGoArtist: () => onGoArtistTrack(track),
+                onGoAlbum: () => onGoAlbumTrack(track),
                 trailing: ReorderableDragStartListener(
                   index: i,
                   child: const Padding(
-                    padding: EdgeInsets.all(8),
+                    padding: EdgeInsets.all(4),
                     child: Icon(
                       Icons.drag_handle,
                       size: 18,
@@ -2333,15 +3063,29 @@ class _MockQueueRow extends StatefulWidget {
     required this.track,
     required this.onTap,
     this.active = false,
+    this.liked = false,
     this.trailing,
     this.padding = const EdgeInsets.all(8),
+    this.onPlayNext,
+    this.onAddQueue,
+    this.onLike,
+    this.onRemove,
+    this.onGoArtist,
+    this.onGoAlbum,
   });
 
   final MockTrack track;
   final VoidCallback onTap;
   final bool active;
+  final bool liked;
   final Widget? trailing;
   final EdgeInsets padding;
+  final VoidCallback? onPlayNext;
+  final VoidCallback? onAddQueue;
+  final VoidCallback? onLike;
+  final VoidCallback? onRemove;
+  final VoidCallback? onGoArtist;
+  final VoidCallback? onGoAlbum;
 
   @override
   State<_MockQueueRow> createState() => _MockQueueRowState();
@@ -2400,21 +3144,42 @@ class _MockQueueRowState extends State<_MockQueueRow> {
                     ],
                   ),
                 ),
-                if (widget.trailing != null)
-                  widget.trailing!
-                else
-                  SizedBox(
-                    width: 24,
-                    child: AnimatedOpacity(
-                      opacity: _hovered ? 1 : 0,
-                      duration: const Duration(milliseconds: 120),
-                      child: const Icon(
-                        Icons.more_horiz,
-                        size: 16,
-                        color: SpotifyTokens.textSubdued,
+                if (widget.trailing != null) widget.trailing!,
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: AnimatedOpacity(
+                    opacity: _hovered ? 1 : 0,
+                    duration: const Duration(milliseconds: 120),
+                    child: Builder(
+                      builder: (BuildContext buttonContext) => IconButton(
+                        tooltip: '更多',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 24,
+                          height: 24,
+                        ),
+                        icon: const Icon(
+                          Icons.more_horiz,
+                          size: 16,
+                          color: SpotifyTokens.textSubdued,
+                        ),
+                        onPressed: () => _showMockTrackMenu(
+                          buttonContext,
+                          track,
+                          liked: widget.liked,
+                          onPlay: widget.onTap,
+                          onPlayNext: widget.onPlayNext,
+                          onAddQueue: widget.onAddQueue,
+                          onLike: widget.onLike,
+                          onRemove: widget.onRemove,
+                          onGoArtist: widget.onGoArtist,
+                          onGoAlbum: widget.onGoAlbum,
+                        ),
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -2443,6 +3208,10 @@ class _MockPlayerBar extends StatelessWidget {
     required this.onShuffle,
     required this.onRepeat,
     required this.onLike,
+    required this.onPlayNext,
+    required this.onAddQueue,
+    required this.onGoArtist,
+    required this.onGoAlbum,
     required this.onNowPlaying,
     required this.onQueue,
     required this.onLyrics,
@@ -2466,6 +3235,10 @@ class _MockPlayerBar extends StatelessWidget {
   final VoidCallback onShuffle;
   final VoidCallback onRepeat;
   final VoidCallback onLike;
+  final VoidCallback onPlayNext;
+  final VoidCallback onAddQueue;
+  final VoidCallback onGoArtist;
+  final VoidCallback onGoAlbum;
   final VoidCallback onNowPlaying;
   final VoidCallback onQueue;
   final VoidCallback onLyrics;
@@ -2571,16 +3344,28 @@ class _MockPlayerBar extends StatelessWidget {
                       SizedBox(
                         width: 24,
                         height: 32,
-                        child: IconButton(
-                          tooltip: '更多',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 24,
-                            height: 32,
+                        child: Builder(
+                          builder: (BuildContext buttonContext) => IconButton(
+                            tooltip: '更多',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 24,
+                              height: 32,
+                            ),
+                            icon: const Icon(Icons.more_horiz, size: 20),
+                            color: SpotifyTokens.textSubdued,
+                            onPressed: () => _showMockTrackMenu(
+                              buttonContext,
+                              track,
+                              liked: liked,
+                              onPlay: onTogglePlay,
+                              onPlayNext: onPlayNext,
+                              onAddQueue: onAddQueue,
+                              onLike: onLike,
+                              onGoArtist: onGoArtist,
+                              onGoAlbum: onGoAlbum,
+                            ),
                           ),
-                          icon: const Icon(Icons.more_horiz, size: 20),
-                          color: SpotifyTokens.textSubdued,
-                          onPressed: () {},
                         ),
                       ),
                     ],
@@ -2596,36 +3381,46 @@ class _MockPlayerBar extends StatelessWidget {
                         children: <Widget>[
                           _PlayerIcon(
                             icon: Icons.shuffle,
+                            tooltip: shuffle ? '关闭随机播放' : '随机播放',
                             active: shuffle,
                             onTap: onShuffle,
                           ),
                           const SizedBox(width: 8),
                           _PlayerIcon(
                             icon: Icons.skip_previous,
+                            tooltip: '上一首',
                             onTap: onPrevious,
                           ),
                           const SizedBox(width: 16),
-                          Material(
-                            color: SpotifyTokens.textBase,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: onTogglePlay,
-                              child: SizedBox.square(
-                                dimension: 32,
-                                child: Icon(
-                                  playing ? Icons.pause : Icons.play_arrow,
-                                  color: SpotifyTokens.black,
-                                  size: 20,
+                          Tooltip(
+                            message: playing ? '暂停' : '播放',
+                            child: Material(
+                              color: SpotifyTokens.textBase,
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: onTogglePlay,
+                                child: SizedBox.square(
+                                  dimension: 32,
+                                  child: Icon(
+                                    playing ? Icons.pause : Icons.play_arrow,
+                                    color: SpotifyTokens.black,
+                                    size: 20,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                           const SizedBox(width: 16),
-                          _PlayerIcon(icon: Icons.skip_next, onTap: onNext),
+                          _PlayerIcon(
+                            icon: Icons.skip_next,
+                            tooltip: '下一首',
+                            onTap: onNext,
+                          ),
                           const SizedBox(width: 8),
                           _PlayerIcon(
                             icon: repeat ? Icons.repeat_one : Icons.repeat,
+                            tooltip: repeat ? '关闭循环播放' : '循环播放',
                             active: repeat,
                             onTap: onRepeat,
                           ),
@@ -2664,17 +3459,20 @@ class _MockPlayerBar extends StatelessWidget {
                       children: <Widget>[
                         _PlayerIcon(
                           icon: Icons.now_widgets_outlined,
+                          tooltip: '正在播放视图',
                           active: panel == _MockPanel.nowPlaying,
                           onTap: onNowPlaying,
                         ),
                         const SizedBox(width: 12),
                         _PlayerIcon(
                           icon: Icons.lyrics_outlined,
+                          tooltip: '歌词',
                           onTap: onLyrics,
                         ),
                         const SizedBox(width: 12),
                         _PlayerIcon(
                           icon: Icons.queue_music,
+                          tooltip: '队列',
                           active: panel == _MockPanel.queue,
                           onTap: onQueue,
                         ),
@@ -2714,6 +3512,7 @@ class _MockPlayerBar extends StatelessWidget {
                         const SizedBox(width: 12),
                         _PlayerIcon(
                           icon: Icons.fullscreen,
+                          tooltip: '全屏',
                           onTap: onFullscreen,
                         ),
                       ],
@@ -2781,21 +3580,25 @@ class _PlayerIcon extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.active = false,
+    this.tooltip,
   });
 
   final IconData icon;
   final VoidCallback onTap;
   final bool active;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    final button = IconButton(
       icon: Icon(icon, size: 20),
       color: active ? SpotifyTokens.green : SpotifyTokens.textSubdued,
       onPressed: onTap,
       constraints: const BoxConstraints.tightFor(width: 32, height: 32),
       padding: EdgeInsets.zero,
     );
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
   }
 }
 
@@ -2805,26 +3608,40 @@ class _MockFullscreen extends StatelessWidget {
     required this.playing,
     required this.position,
     required this.duration,
+    required this.shuffle,
+    required this.repeat,
+    required this.volume,
     required this.showLyrics,
     required this.onToggleLyrics,
     required this.onClose,
     required this.onTogglePlay,
     required this.onPrevious,
     required this.onNext,
+    required this.onShuffle,
+    required this.onRepeat,
+    required this.onToggleMute,
     required this.onSeek,
+    required this.onAddToPlaylist,
   });
 
   final MockTrack track;
   final bool playing;
   final Duration position;
   final Duration duration;
+  final bool shuffle;
+  final bool repeat;
+  final double volume;
   final bool showLyrics;
   final VoidCallback onToggleLyrics;
   final VoidCallback onClose;
   final VoidCallback onTogglePlay;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
+  final VoidCallback onShuffle;
+  final VoidCallback onRepeat;
+  final VoidCallback onToggleMute;
   final ValueChanged<double> onSeek;
+  final VoidCallback onAddToPlaylist;
 
   String _time(Duration value) {
     final minutes = value.inMinutes;
@@ -3079,7 +3896,7 @@ class _MockFullscreen extends StatelessWidget {
                                         size: 24,
                                       ),
                                       color: const Color(0xB3FFFFFF),
-                                      onPressed: () {},
+                                      onPressed: onAddToPlaylist,
                                     ),
                                   ),
                                 ],
@@ -3090,8 +3907,8 @@ class _MockFullscreen extends StatelessWidget {
                               children: <Widget>[
                                 _FullscreenIcon(
                                   icon: Icons.shuffle,
-                                  active: false,
-                                  onTap: () {},
+                                  active: shuffle,
+                                  onTap: onShuffle,
                                 ),
                                 const SizedBox(width: 24),
                                 _FullscreenIcon(
@@ -3125,7 +3942,8 @@ class _MockFullscreen extends StatelessWidget {
                                 const SizedBox(width: 24),
                                 _FullscreenIcon(
                                   icon: Icons.repeat,
-                                  onTap: () {},
+                                  active: repeat,
+                                  onTap: onRepeat,
                                 ),
                               ],
                             ),
@@ -3158,19 +3976,21 @@ class _MockFullscreen extends StatelessWidget {
                                     width: 32,
                                     height: 40,
                                     child: IconButton(
-                                      tooltip: '音量',
+                                      tooltip: volume == 0 ? '取消静音' : '静音',
                                       padding: EdgeInsets.zero,
                                       constraints:
                                           const BoxConstraints.tightFor(
                                             width: 32,
                                             height: 40,
                                           ),
-                                      icon: const Icon(
-                                        Icons.volume_up_outlined,
+                                      icon: Icon(
+                                        volume == 0
+                                            ? Icons.volume_off_outlined
+                                            : Icons.volume_up_outlined,
                                         size: 24,
                                       ),
                                       color: const Color(0xB3FFFFFF),
-                                      onPressed: () {},
+                                      onPressed: onToggleMute,
                                     ),
                                   ),
                                   const SizedBox(width: 16),
