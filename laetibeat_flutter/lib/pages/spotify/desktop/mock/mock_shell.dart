@@ -1344,15 +1344,42 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
             tracks: <MockTrack>[],
             onlineSource: 'netease',
           );
-    return <MockCollection>[
-      likedItem,
+    final playlists = <MockCollection>[
       ...created.map(
         (playlist) => realPlaylistCollection(playlist, ownedByViewer: true),
       ),
       ...collected.map(realPlaylistCollection),
-      ...followedArtists.map(realArtistCollection),
-      ...albums.map(realAlbumCollection),
     ];
+    final artists = followedArtists
+        .map(realArtistCollection)
+        .toList(growable: false);
+    final albumItems = albums.map(realAlbumCollection).toList(growable: false);
+    return <MockCollection>[
+      likedItem,
+      ..._mixLibraryItems(
+        playlists: playlists,
+        artists: artists,
+        albums: albumItems,
+      ),
+    ];
+  }
+
+  List<MockCollection> _mixLibraryItems({
+    required List<MockCollection> playlists,
+    required List<MockCollection> artists,
+    required List<MockCollection> albums,
+  }) {
+    final mixed = <MockCollection>[];
+    final total = math.max(
+      playlists.length,
+      math.max(artists.length, albums.length),
+    );
+    for (var index = 0; index < total; index++) {
+      if (index < playlists.length) mixed.add(playlists[index]);
+      if (index < artists.length) mixed.add(artists[index]);
+      if (index < albums.length) mixed.add(albums[index]);
+    }
+    return mixed;
   }
 
   Future<void> _createRealPlaylist() async {
