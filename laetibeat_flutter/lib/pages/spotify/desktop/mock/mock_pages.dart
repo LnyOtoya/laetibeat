@@ -2660,10 +2660,96 @@ class _MockTransferPageState extends State<MockTransferPage> {
   bool _liked = true;
   bool _albums = true;
   bool _artists = true;
+  Timer? _timer;
+  double _progress = 0;
+  bool _paused = false;
+  final Set<String> _resolvedMissing = <String>{};
+  final Set<String> _keptUnsure = <String>{};
+
   late final Set<String> _selectedPlaylists = mockCollections
       .where((item) => item.kind == MockKind.playlist)
       .map((item) => item.id)
       .toSet();
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  List<(IconData, String, int)> _transferItems() {
+    final playlists = mockCollections.where(
+      (item) =>
+          item.kind == MockKind.playlist &&
+          _selectedPlaylists.contains(item.id),
+    );
+    return <(IconData, String, int)>[
+      if (_liked)
+        (
+          Icons.favorite,
+          '喜欢的歌曲',
+          mockTracks.where((track) => track.liked).length,
+        ),
+      for (final playlist in playlists)
+        (Icons.queue_music, playlist.title, playlist.tracks.length),
+      if (_albums) (Icons.album, '已保存的专辑', 2),
+      if (_artists) (Icons.person, '关注的艺术家', 4),
+    ];
+  }
+
+  void _startImport() {
+    _timer?.cancel();
+    setState(() {
+      _step = 2;
+      _paused = false;
+      _progress = 0;
+    });
+    _startTicker();
+  }
+
+  void _startTicker() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 70), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _progress = (_progress + .06).clamp(0, 1);
+        if (_progress >= 1) {
+          timer.cancel();
+          _paused = false;
+          _step = 3;
+          showMockToast('导入完成（模拟）');
+        }
+      });
+    });
+  }
+
+  void _stopImport() {
+    _timer?.cancel();
+    setState(() {
+      _paused = true;
+      _step = 3;
+    });
+  }
+
+  void _resumeImport() {
+    setState(() {
+      _step = 2;
+      _paused = false;
+    });
+    _startTicker();
+  }
+
+  void _resetImport() {
+    _timer?.cancel();
+    setState(() {
+      _step = 0;
+      _progress = 0;
+      _paused = false;
+    });
+  }
 
   static const List<(IconData, String, String)> _moves =
       <(IconData, String, String)>[
@@ -2759,7 +2845,8 @@ class _MockTransferPageState extends State<MockTransferPage> {
               if (_step == 0) ..._buildStart(context),
               if (_step == 1)
                 ..._buildChoose(context, playlists, selectedTracks, parts),
-              if (_step == 2) ..._buildResults(context),
+              if (_step == 2) ..._buildMoving(context),
+              if (_step == 3) ..._buildResults(context),
             ],
           ),
         ],
@@ -3051,10 +3138,175 @@ class _MockTransferPageState extends State<MockTransferPage> {
                   showMockToast('请选择要导入的内容');
                   return;
                 }
-                setState(() => _step = 2);
-                showMockToast('导入完成（模拟）');
+                _startImport();
               },
             ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildMoving(BuildContext context) {
+    final items = _transferItems();
+    final percent = (_progress * 100).floor();
+    final currentIndex = items.isEmpty
+        ? 0
+        : (_progress * items.length).floor().clamp(0, items.length - 1);
+    final currentTitle = items.isEmpty ? '正在导入' : items[currentIndex].$2;
+    return <Widget>[
+      Container(
+        padding: const EdgeInsets.all(24),
+        decoration: const BoxDecoration(
+          color: SpotifyTokens.backgroundElevatedBase,
+          borderRadius: SpotifyTokens.radiusLarger2All,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: const BoxDecoration(
+                    color: Color(0x1FFFFFFF),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: SpotifyTokens.green,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        '$percent% · 正在导入 $currentTitle',
+                        style: const TextStyle(
+                          color: SpotifyTokens.textBase,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        '导入在后台继续，可以离开此页面。',
+                        style: TextStyle(
+                          color: SpotifyTokens.textSubdued,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: _stopImport,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: SpotifyTokens.textBase,
+                    side: const BorderSide(color: Color(0x4DFFFFFF)),
+                  ),
+                  child: const Text('停止'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: _progress,
+                minHeight: 6,
+                backgroundColor: SpotifyTokens.sliderTrack,
+                color: SpotifyTokens.green,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '正在处理 ${items.length} 项内容',
+              style: const TextStyle(
+                color: SpotifyTokens.textSubdued,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      Container(
+        decoration: const BoxDecoration(
+          color: SpotifyTokens.backgroundElevatedBase,
+          borderRadius: SpotifyTokens.radiusLarger2All,
+        ),
+        child: Column(
+          children: <Widget>[
+            for (var index = 0; index < items.length; index++) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    MockArtwork(
+                      color: SpotifyTokens.backgroundHighlight,
+                      icon: items[index].$1,
+                      size: 40,
+                      radius: SpotifyTokens.radiusBaseAll,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            items[index].$2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: SpotifyTokens.textBase,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            index < currentIndex
+                                ? '已导入 ${items[index].$3} 首'
+                                : index == currentIndex
+                                ? '正在导入…'
+                                : '等待中 · ${items[index].$3} 首',
+                            style: const TextStyle(
+                              color: SpotifyTokens.textSubdued,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (index < currentIndex)
+                      const Icon(
+                        Icons.check_circle,
+                        color: SpotifyTokens.green,
+                        size: 20,
+                      )
+                    else if (index == currentIndex)
+                      const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: SpotifyTokens.green,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (index < items.length - 1)
+                const Divider(height: 1, color: SpotifyTokens.borderSubtle),
+            ],
           ],
         ),
       ),
@@ -3079,9 +3331,9 @@ class _MockTransferPageState extends State<MockTransferPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text(
-              '导入完成（模拟）',
-              style: TextStyle(
+            Text(
+              _paused ? '导入已暂停' : '导入完成（模拟）',
+              style: const TextStyle(
                 color: SpotifyTokens.textBase,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -3134,14 +3386,217 @@ class _MockTransferPageState extends State<MockTransferPage> {
               ],
             ),
             const SizedBox(height: 24),
-            _MockPillButton(
-              label: '返回',
-              onTap: () => setState(() => _step = 0),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: <Widget>[
+                if (_paused)
+                  _MockPillButton(
+                    label: '继续导入',
+                    primary: true,
+                    onTap: _resumeImport,
+                  )
+                else
+                  _MockPillButton(
+                    label: '再次导入',
+                    primary: true,
+                    onTap: _resetImport,
+                  ),
+                _MockPillButton(label: '重新开始', onTap: _resetImport),
+              ],
             ),
           ],
         ),
       ),
+      if (!_paused) ...<Widget>[
+        const SizedBox(height: 16),
+        _buildMissingSection(),
+        const SizedBox(height: 16),
+        _buildUnsureSection(),
+      ],
     ];
+  }
+
+  Widget _buildMissingSection() {
+    const missing = <(String, String, String)>[
+      ('Midnight City Lights (Remix)', 'Song · 未找到', 'm1'),
+      ('Hidden Track', 'Song · 未找到', 'm2'),
+    ];
+    final open = _resolvedMissing.length;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        color: SpotifyTokens.backgroundElevatedBase,
+        borderRadius: SpotifyTokens.radiusLarger2All,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  '未找到的内容',
+                  style: TextStyle(
+                    color: SpotifyTokens.textBase,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '${missing.length - open} 项 · 可搜索替代版本或留在外面',
+                style: const TextStyle(
+                  color: SpotifyTokens.textSubdued,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final (title, subtitle, id) in missing)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: SpotifyTokens.textBase,
+                            fontSize: 14,
+                            decoration: _resolvedMissing.contains(id)
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                        Text(
+                          _resolvedMissing.contains(id) ? '已处理' : subtitle,
+                          style: const TextStyle(
+                            color: SpotifyTokens.textSubdued,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => setState(() {
+                      if (!_resolvedMissing.add(id)) {
+                        _resolvedMissing.remove(id);
+                      }
+                      showMockToast(
+                        _resolvedMissing.contains(id) ? '已标记为已处理' : '已取消',
+                      );
+                    }),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: SpotifyTokens.textBase,
+                      side: const BorderSide(color: Color(0x4DFFFFFF)),
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(_resolvedMissing.contains(id) ? '关闭' : '查找'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnsureSection() {
+    const unsure = <(String, String, String)>[
+      ('Golden', 'Golden · Marlow · 3:05', 'u1'),
+      ('Blue Hour', 'Quiet Places · Sora · 4:21', 'u2'),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        color: SpotifyTokens.backgroundElevatedBase,
+        borderRadius: SpotifyTokens.radiusLarger2All,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '值得确认的匹配',
+            style: TextStyle(
+              color: SpotifyTokens.textBase,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '这些歌曲以近似匹配加入，可以试听后决定保留或更改。',
+            style: TextStyle(color: SpotifyTokens.textSubdued, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          for (final (title, subtitle, id) in unsure)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: SpotifyTokens.textBase,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            color: SpotifyTokens.textSubdued,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => setState(() {
+                      if (!_keptUnsure.add(id)) _keptUnsure.remove(id);
+                      showMockToast(
+                        _keptUnsure.contains(id) ? '已保留此匹配' : '已取消保留',
+                      );
+                    }),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: SpotifyTokens.textBase,
+                      side: const BorderSide(color: Color(0x4DFFFFFF)),
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(_keptUnsure.contains(id) ? '已保留' : '保留'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: () => showMockToast('已打开匹配选项（模拟）'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: SpotifyTokens.textBase,
+                      side: const BorderSide(color: Color(0x4DFFFFFF)),
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('更改'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
