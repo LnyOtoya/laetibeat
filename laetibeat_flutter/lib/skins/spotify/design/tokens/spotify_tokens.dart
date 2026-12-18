@@ -93,15 +93,15 @@ abstract final class SpotifyTokens {
   static const double libraryGridMinTileWidth = 112;
   static const double shelfCardPadding = 12;
   // Card = artwork (column - 24) + padding (24) + gap (8) + title (20) +
-  // gap (4) + two subtitle lines (2 * 20 rendered with test font metrics).
-  static const double shelfCardExtraHeight = 72;
+  // gap (4) + one subtitle line (20 rendered with test font metrics).
+  static const double shelfCardExtraHeight = 52;
 
   // Track table
   static const double trackHeaderHeight = 36;
   static const double trackHeaderMarginBottom = 16;
   static const double trackRowHeight = 56;
   static const double trackRowHorizontalPadding = 16;
-  static const double trackNumWidth = 16;
+  static const double trackNumWidth = 24;
   static const double trackArtworkSize = 40;
   static const double trackLikeWidth = 24;
   static const double trackDurationWidth = 48;

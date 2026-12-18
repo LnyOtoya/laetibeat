@@ -254,7 +254,7 @@ class _SpotifyMediaCardState extends State<SpotifyMediaCard> {
                 const SizedBox(height: 4),
                 Text(
                   item.subtitle,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
                 ),

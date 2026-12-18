@@ -771,7 +771,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     }
   }
 
-  void _goHome() {
+  void _resetToHome() {
     setState(() {
       _history.clear();
       _forwardHistory.clear();
@@ -784,6 +784,34 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       _moodShelves = const <MockShelf>[];
     });
     _searchController.clear();
+  }
+
+  void _goHome() {
+    _resetToHome();
+    if (_realMode) unawaited(_refreshRealHome());
+  }
+
+  Future<void> _refreshRealHome() async {
+    try {
+      await ref.read(onlineActionsProvider).clearCache();
+    } catch (_) {
+      // 清理失败不阻塞 provider 刷新。
+    }
+    if (!mounted) return;
+    ref.invalidate(onlineHomeFeedProvider);
+    ref.invalidate(onlineHomeRecommendedPlaylistsProvider);
+    ref.invalidate(onlineRadarPlaylistsProvider);
+    ref.invalidate(onlinePersonalFmPreviewProvider);
+    ref.invalidate(onlineUserPlaylistsProvider);
+    ref.invalidate(onlineDailySongsProvider);
+    ref.invalidate(onlineRecommendPlaylistsProvider);
+    ref.invalidate(onlineAlbumNewestProvider);
+    ref.invalidate(onlineStyleListProvider);
+    ref.invalidate(onlineNeteaseRecentSongsProvider);
+    ref.invalidate(onlineNeteaseRecentPlaylistsProvider);
+    ref.invalidate(onlineNeteaseRecentAlbumsProvider);
+    ref.invalidate(onlineNeteaseRecentArtistsProvider);
+    ref.invalidate(onlineTopListsProvider);
   }
 
   void _openCollection(MockCollection collection) {
@@ -892,7 +920,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
 
   void _back() {
     if (_history.isEmpty) {
-      if (_route != _MockRoute.home) _goHome();
+      if (_route != _MockRoute.home) _resetToHome();
       return;
     }
     final current = _historyEntry();
@@ -948,6 +976,11 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       _realLikedIds =
           ref.watch(onlineNeteaseLikedSongIdsProvider).value ??
           const <String>{};
+      // 保持首页最近播放数据在页面切换期间存活，避免每次打开首页自动刷新。
+      ref.watch(onlineNeteaseRecentSongsProvider);
+      ref.watch(onlineNeteaseRecentPlaylistsProvider);
+      ref.watch(onlineNeteaseRecentAlbumsProvider);
+      ref.watch(onlineNeteaseRecentArtistsProvider);
     }
     final current = _realMode
         ? (player!.current == null

@@ -306,7 +306,7 @@ class _MockCardTileState extends State<MockCardTile> {
                   const SizedBox(height: 4),
                   Text(
                     item.subtitle,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontSize: 14,
@@ -901,12 +901,20 @@ class _MockTrackRowState extends State<MockTrackRow> {
                               color: SpotifyTokens.textBase,
                               size: 14,
                             )
-                          : Text(
-                              '${widget.index + 1}',
-                              textAlign: TextAlign.right,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: SpotifyTokens.textSubdued,
-                                fontSize: 16,
+                          : Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  '${widget.index + 1}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: SpotifyTokens.textSubdued,
+                                    fontSize: 16,
+                                  ),
+                                ),
                               ),
                             ),
                     ),
