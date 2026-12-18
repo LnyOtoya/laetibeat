@@ -56,6 +56,21 @@ void main() {
     expect(container.read(equalizerSettingsProvider).gains, <double>[0, 0, 0]);
   });
 
+  test('treble boost raises the high frequency page', () {
+    final flat = equalizerPresetGains(
+      EqualizerPreset.flat,
+      kEqualizerFrequencies,
+    );
+    final treble = equalizerPresetGains(
+      EqualizerPreset.trebleBoost,
+      kEqualizerFrequencies,
+    );
+
+    expect(treble, isNot(equals(flat)));
+    expect(treble.take(5), everyElement(0));
+    expect(treble.skip(5), everyElement(greaterThan(0)));
+  });
+
   test('defaults to ten flat bands and applies presets', () async {
     final preferences = await SharedPreferences.getInstance();
     final backend = _FakeEffectsBackend(

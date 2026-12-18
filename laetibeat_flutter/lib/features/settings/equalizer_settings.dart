@@ -36,7 +36,7 @@ const Map<EqualizerPreset, List<double>> kEqualizerPresetGains =
       EqualizerPreset.flat: <double>[0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       EqualizerPreset.bassBoost: <double>[6, 5, 4, 3, 1, 0, 0, 0, 0, 0],
       EqualizerPreset.vocal: <double>[-3, -2, -1, 0, 2, 3, 4, 3, 1, 0],
-      EqualizerPreset.trebleBoost: <double>[0, 0, 0, 0, 0, 1, 2, 4, 5, 6],
+      EqualizerPreset.trebleBoost: <double>[0, 0, 0, 0, 0, 1, 2, 4, 6, 8],
     };
 
 /// 将预设映射到后端实际提供的频段上。

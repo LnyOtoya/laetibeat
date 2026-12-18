@@ -17,7 +17,7 @@ String equalizerPresetLabel(AppLocalizations l10n, EqualizerPreset preset) {
 }
 
 /// 10 段均衡器面板：预设 chips + 每页 5 段、可左右滑动的竖向滑块。
-class EqualizerSettingsPanel extends StatelessWidget {
+class EqualizerSettingsPanel extends StatefulWidget {
   const EqualizerSettingsPanel({
     super.key,
     required this.settings,
@@ -36,30 +36,97 @@ class EqualizerSettingsPanel extends StatelessWidget {
   static const int visibleBands = 5;
 
   @override
+  State<EqualizerSettingsPanel> createState() => _EqualizerSettingsPanelState();
+}
+
+class _EqualizerSettingsPanelState extends State<EqualizerSettingsPanel> {
+  late int _page;
+  late final PageController _pageController;
+
+  int get _pageCount =>
+      (widget.settings.gains.length / EqualizerSettingsPanel.visibleBands)
+          .ceil();
+
+  @override
+  void initState() {
+    super.initState();
+    _page = _targetPageForPreset(widget.settings);
+    _pageController = PageController(initialPage: _page);
+  }
+
+  @override
+  void didUpdateWidget(covariant EqualizerSettingsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.settings.preset != null &&
+        widget.settings.preset != oldWidget.settings.preset) {
+      _animateToPage(_targetPageForPreset(widget.settings));
+      return;
+    }
+    if (_page >= _pageCount && _pageCount > 0) {
+      _animateToPage(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  /// 预设变化时跳到增益变化最明显的页面，避免高音预设停留在低频页。
+  int _targetPageForPreset(EqualizerSettings settings) {
+    var maxIndex = 0;
+    var maxAbsGain = 0.0;
+    for (var i = 0; i < settings.gains.length; i++) {
+      final absGain = settings.gains[i].abs();
+      if (absGain > maxAbsGain) {
+        maxAbsGain = absGain;
+        maxIndex = i;
+      }
+    }
+    return maxIndex ~/ EqualizerSettingsPanel.visibleBands;
+  }
+
+  void _animateToPage(int page) {
+    final target = page.clamp(0, _pageCount > 0 ? _pageCount - 1 : 0);
+    if (target == _page) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      _pageController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final settings = widget.settings;
 
     return M3ECard(
       variant: M3ECardVariant.filled,
-      color: theme.colorScheme.surfaceContainer,
+      color: scheme.surfaceContainer,
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           M3EChipGroup(
-            groupLabel: l10n.equalizerPresets,
+            groupLabel: widget.l10n.equalizerPresets,
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: <Widget>[
                 for (final preset in EqualizerPreset.values)
                   M3EChip(
-                    label: equalizerPresetLabel(l10n, preset),
+                    label: equalizerPresetLabel(widget.l10n, preset),
                     type: M3EChipType.filter,
                     selected: settings.preset == preset,
                     onPressed: settings.enabled
-                        ? () => onPresetSelected(preset)
+                        ? () => widget.onPresetSelected(preset)
                         : null,
                   ),
               ],
@@ -68,50 +135,80 @@ class EqualizerSettingsPanel extends StatelessWidget {
           const SizedBox(height: 16),
           SizedBox(
             height: 228,
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final bandWidth = constraints.maxWidth / visibleBands;
-                return ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(
-                    dragDevices: const <PointerDeviceKind>{
-                      PointerDeviceKind.touch,
-                      PointerDeviceKind.mouse,
-                      PointerDeviceKind.trackpad,
-                      PointerDeviceKind.stylus,
-                    },
-                  ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const PageScrollPhysics(),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        for (var i = 0; i < settings.gains.length; i++)
-                          SizedBox(
-                            width: bandWidth,
-                            child: EqualizerBandSlider(
-                              frequency: settings.frequencies[i],
-                              gain: settings.gains[i],
-                              enabled: settings.enabled,
-                              onChanged: (double value) =>
-                                  onBandGainChanged(i, value),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: const <PointerDeviceKind>{
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.trackpad,
+                  PointerDeviceKind.stylus,
+                },
+              ),
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: _pageCount,
+                onPageChanged: (int page) => setState(() => _page = page),
+                itemBuilder: (BuildContext context, int page) {
+                  final start = page * EqualizerSettingsPanel.visibleBands;
+                  final end = (start + EqualizerSettingsPanel.visibleBands)
+                      .clamp(0, settings.gains.length);
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (
+                        var i = start;
+                        i < start + EqualizerSettingsPanel.visibleBands;
+                        i++
+                      )
+                        Expanded(
+                          child: i < end
+                              ? EqualizerBandSlider(
+                                  frequency: settings.frequencies[i],
+                                  gain: settings.gains[i],
+                                  enabled: settings.enabled,
+                                  onChanged: (double value) =>
+                                      widget.onBandGainChanged(i, value),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
+          if (_pageCount > 1) ...<Widget>[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                for (var i = 0; i < _pageCount; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOut,
+                      width: i == _page ? 16 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == _page
+                            ? scheme.primary
+                            : scheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           Center(
             child: M3EButton(
-              label: Text(l10n.equalizerReset),
+              label: Text(widget.l10n.equalizerReset),
               style: M3EButtonStyle.tonal,
               size: M3EButtonSize.sm,
               shape: M3EButtonShape.round,
-              onPressed: onReset,
+              onPressed: widget.onReset,
             ),
           ),
         ],
