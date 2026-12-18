@@ -2598,7 +2598,7 @@ class _MockLibraryState extends State<_MockLibrary> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
                 children: <Widget>[
-                  for (final item in (widget.items ?? mockLibrary).take(12))
+                  for (final item in visible)
                     Tooltip(
                       message: item.title,
                       child: InkWell(
