@@ -1203,7 +1203,7 @@ rust.UiTrack onlineTrackFromJson(Map<String, dynamic> json) {
     album: json['album'] as String? ?? '',
     albumArtist: json['artist'] as String? ?? '',
     albumId: json['album_id']?.toString() ?? '',
-    artistId: '',
+    artistId: json['artist_id']?.toString() ?? '',
     duration: _durationLabel(duration),
     durationSeconds: BigInt.from(duration),
     path: '',

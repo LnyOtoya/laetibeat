@@ -4267,9 +4267,8 @@ fn map_search_body(body: &Value) -> Value {
 fn map_ne_song(song: &Value) -> Value {
     let id = first_value(song, &["id"]);
     let name = first_string(song, &["name"]);
-    let artists = song
-        .get("ar")
-        .or_else(|| song.get("artists"))
+    let artist_items = song.get("ar").or_else(|| song.get("artists"));
+    let artists = artist_items
         .and_then(Value::as_array)
         .map(|items| {
             items
@@ -4278,6 +4277,12 @@ fn map_ne_song(song: &Value) -> Value {
                 .collect::<Vec<_>>()
                 .join("/")
         })
+        .unwrap_or_default();
+    let artist_id = artist_items
+        .and_then(Value::as_array)
+        .and_then(|items| items.first())
+        .and_then(|item| item.get("id"))
+        .map(value_string)
         .unwrap_or_default();
     let album = song.get("al").or_else(|| song.get("album"));
     let album_name = album
@@ -4317,6 +4322,7 @@ fn map_ne_song(song: &Value) -> Value {
         "id": platform_id,
         "name": name,
         "artist": artists,
+        "artist_id": artist_id,
         "album": album_name,
         "album_id": album_id,
         "duration": duration,

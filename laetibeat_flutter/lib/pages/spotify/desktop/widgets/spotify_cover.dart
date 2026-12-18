@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +89,48 @@ class SpotifyCover extends ConsumerWidget {
     return const ColoredBox(
       color: SpotifyTokens.backgroundHighlight,
       child: Icon(Icons.music_note, color: SpotifyTokens.essentialSubdued),
+    );
+  }
+}
+
+/// 全屏播放器封面页背景：铺满并用封面生成模糊背景。
+class SpotifyBlurredCover extends ConsumerWidget {
+  const SpotifyBlurredCover({
+    super.key,
+    this.url,
+    this.fallbackColor = SpotifyTokens.backgroundBase,
+  });
+
+  final String? url;
+  final Color fallbackColor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final imageConfig = ref.watch(onlineImageConfigProvider);
+    final value = url?.trim() ?? '';
+    final proxyUrl = value.isEmpty ? null : imageConfig.proxyUrl(value);
+    if (proxyUrl == null) {
+      return ColoredBox(color: fallbackColor, child: const SizedBox.expand());
+    }
+    return ColoredBox(
+      color: fallbackColor,
+      child: ClipRect(
+        child: ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: 48, sigmaY: 48),
+          child: Transform.scale(
+            scale: 1.3,
+            child: Image.network(
+              proxyUrl,
+              headers: imageConfig.headers,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => ColoredBox(
+                color: fallbackColor,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

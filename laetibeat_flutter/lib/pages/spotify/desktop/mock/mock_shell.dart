@@ -15,12 +15,14 @@ import '../../../../features/player/player_provider.dart';
 import '../../../../features/settings/spotify_preview_settings.dart';
 import '../../../../features/settings/spotify_shortcuts_settings.dart';
 import '../pages/spotify_settings_page.dart';
+import '../widgets/spotify_cover.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import 'mock_data.dart';
 import 'mock_pages.dart';
 import 'mock_real_adapter.dart';
 import 'mock_widgets.dart';
+import 'spotify_about_artist.dart';
 import 'spotify_lyrics.dart';
 
 enum _MockRoute {
@@ -567,7 +569,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
 
   void _openArtistForTrack(MockTrack track) {
     if (_realMode) {
-      showMockToast('艺人详情页暂未开放');
+      unawaited(_openRealArtistForTrack(track));
       return;
     }
     final artist = _findCollection(MockKind.artist, track.artist);
@@ -576,6 +578,61 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       return;
     }
     _openCollection(artist);
+  }
+
+  Future<void> _openRealArtistForTrack(MockTrack track) async {
+    final real = track.realTrack;
+    final artistName = (real?.artist.trim().isNotEmpty ?? false)
+        ? real!.artist.trim()
+        : track.artist.trim();
+    final source = real?.source ?? 'netease';
+    var artistId = real?.artistId.trim() ?? '';
+    try {
+      if (artistId.isEmpty && artistName.isNotEmpty) {
+        final found = await ref.read(
+          onlineArtistSearchProvider((
+            source: source,
+            query: artistName,
+            limit: 1,
+            offset: 0,
+          )).future,
+        );
+        artistId = found.firstOrNull?.id ?? '';
+      }
+      if (!mounted) return;
+      if (artistId.isEmpty) {
+        showMockToast('未找到艺术家');
+        return;
+      }
+      String name = artistName;
+      String? coverUrl = track.coverUrl;
+      try {
+        final detail = await ref.read(
+          onlineArtistDetailProvider(artistId).future,
+        );
+        if (!mounted) return;
+        if (detail.name.trim().isNotEmpty) name = detail.name;
+        coverUrl = detail.coverUrl ?? detail.avatarUrl ?? coverUrl;
+      } catch (_) {
+        // Detail failure falls back to the track artist name/cover.
+      }
+      if (!mounted) return;
+      _openCollection(
+        MockCollection(
+          id: artistId,
+          title: name.isEmpty ? '艺术家' : name,
+          subtitle: '艺术家',
+          kind: MockKind.artist,
+          color: mockColorForId(artistId),
+          icon: Icons.person,
+          tracks: const <MockTrack>[],
+          coverUrl: coverUrl,
+          onlineSource: source,
+        ),
+      );
+    } catch (_) {
+      if (mounted) showMockToast('未找到艺术家');
+    }
   }
 
   void _openAlbumForTrack(MockTrack track) {
@@ -3578,86 +3635,9 @@ class _MockNowPlaying extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                decoration: const BoxDecoration(
-                  color: SpotifyTokens.backgroundElevatedBase,
-                  borderRadius: SpotifyTokens.radiusLarger2All,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: <Widget>[
-                          MockArtwork(
-                            color: current.color,
-                            icon: Icons.person,
-                            size: 300,
-                            coverUrl: current.coverUrl,
-                            radius: BorderRadius.zero,
-                          ),
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment(0, .1),
-                                colors: <Color>[
-                                  Color(0x99000000),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                          ),
-                          const Positioned(
-                            left: 16,
-                            top: 16,
-                            child: Text(
-                              '关于艺术家',
-                              style: TextStyle(
-                                color: SpotifyTokens.textBase,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: InkWell(
-                        onTap: () => onGoArtistTrack(current),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              current.artist,
-                              style: const TextStyle(
-                                color: SpotifyTokens.textBase,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              '这位艺术家的简介会显示在这里。Spotify 的 About the artist 卡片由照片、名字和简介组成。',
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: SpotifyTokens.textSubdued,
-                                fontSize: 14,
-                                height: 1.45,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              SpotifyAboutArtistCard(
+                track: current,
+                onOpen: () => onGoArtistTrack(current),
               ),
               const SizedBox(height: 16),
               Container(
@@ -4536,17 +4516,9 @@ class _MockFullscreen extends StatelessWidget {
                 )
               else
                 Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: <Color>[
-                          track.color.withValues(alpha: .9),
-                          SpotifyTokens.backgroundBase,
-                        ],
-                      ),
-                    ),
+                  child: SpotifyBlurredCover(
+                    url: track.coverUrl,
+                    fallbackColor: Color.lerp(track.color, Colors.white, .18)!,
                   ),
                 ),
               if (!showLyrics)

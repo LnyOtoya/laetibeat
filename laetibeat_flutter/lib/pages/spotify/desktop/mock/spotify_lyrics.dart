@@ -192,7 +192,7 @@ class _SpotifyLyricsViewState extends ConsumerState<SpotifyLyricsView> {
     }
     final provider = onlineLyricProvider((
       source: realTrack.source,
-      id: realTrack.id,
+      id: onlinePlatformId(realTrack),
     ));
     final async = ref.watch(provider);
     return async.when(
@@ -364,7 +364,10 @@ class SpotifyNowPlayingLyrics extends ConsumerWidget {
       );
     }
     final async = ref.watch(
-      onlineLyricProvider((source: realTrack.source, id: realTrack.id)),
+      onlineLyricProvider((
+        source: realTrack.source,
+        id: onlinePlatformId(realTrack),
+      )),
     );
     return InkWell(
       onTap: onOpen,
