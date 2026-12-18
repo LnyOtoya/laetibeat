@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/skin/app_skin.dart';
 import '../../../../app/skin/app_skin_provider.dart';
+import '../../../../features/settings/spotify_preview_settings.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import 'mock_data.dart';
@@ -1538,6 +1539,8 @@ class _MockSettingsPageState extends State<MockSettingsPage> {
               ],
             ),
             const SizedBox(height: 32),
+            const _MockPreviewSection(),
+            const SizedBox(height: 32),
             _SettingsSection(
               title: '关于',
               children: <Widget>[
@@ -1582,6 +1585,28 @@ class _MockSkinSection extends ConsumerWidget {
                 : null,
             onTap: () => ref.read(appSkinProvider.notifier).setSkin(option),
           ),
+      ],
+    );
+  }
+}
+
+class _MockPreviewSection extends ConsumerWidget {
+  const _MockPreviewSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final useMock = ref.watch(spotifyMockPreviewProvider);
+    return _SettingsSection(
+      title: '预览',
+      children: <Widget>[
+        _SettingsRow(
+          title: 'Mock 预览',
+          subtitle: useMock ? '桌面端当前显示假数据 Mock 页面' : '桌面端当前显示真实数据页面',
+          trailing: _MockSwitch(
+            value: useMock,
+            onChanged: ref.read(spotifyMockPreviewProvider.notifier).setEnabled,
+          ),
+        ),
       ],
     );
   }

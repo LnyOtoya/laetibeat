@@ -7,6 +7,7 @@ import '../../../../app/skin/app_skin_provider.dart';
 import '../../../../src/rust/api/online.dart' as rust_online;
 import '../../../../features/settings/fade_settings.dart';
 import '../../../../features/settings/mode_host.dart';
+import '../../../../features/settings/spotify_preview_settings.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/online/online_settings.dart';
 import 'spotify_login_page.dart';
@@ -152,6 +153,7 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
     );
     final quality = ref.watch(onlineSettingsProvider).defaultQuality;
     final fade = ref.watch(fadeSettingsProvider);
+    final useMockPreview = ref.watch(spotifyMockPreviewProvider);
 
     return ColoredBox(
       color: SpotifyTokens.backgroundBase,
@@ -226,6 +228,24 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
                 trailing: _SpotifySwitch(
                   value: fade.enabled,
                   onChanged: ref.read(fadeSettingsProvider.notifier).setEnabled,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SettingsSection(
+            title: '预览',
+            children: <Widget>[
+              _SettingsRow(
+                title: 'Mock 预览',
+                subtitle: useMockPreview
+                    ? '桌面端当前显示假数据 Mock 页面'
+                    : '桌面端当前显示真实数据页面',
+                trailing: _SpotifySwitch(
+                  value: useMockPreview,
+                  onChanged: ref
+                      .read(spotifyMockPreviewProvider.notifier)
+                      .setEnabled,
                 ),
               ),
             ],
