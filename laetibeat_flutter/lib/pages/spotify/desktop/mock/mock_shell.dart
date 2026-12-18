@@ -4517,18 +4517,7 @@ class _MockFullscreen extends StatelessWidget {
                 ),
               if (!showLyrics)
                 Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: <Color>[
-                          Colors.black.withValues(alpha: .35),
-                          Colors.black.withValues(alpha: .8),
-                        ],
-                      ),
-                    ),
-                  ),
+                  child: ColoredBox(color: Colors.black.withValues(alpha: .45)),
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(48, 40, 48, 32),

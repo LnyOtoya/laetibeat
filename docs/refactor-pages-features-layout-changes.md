@@ -2,7 +2,7 @@
 
 > 记录范围：从 `main`（`d7c09a6`）分出后的全部重构提交，到当前工作区。
 > 分支：`refactor/pages-features-layout`
-> 当前分支状态：`51b0648` 已回退 `5ca7f77`/`9ad278e`/`23cbe4e` 三次封面背景尝试并更新文档；`4234eea` 修复全屏歌词溢出并统一全屏入口；随后全屏封面背景改为无滤镜低分辨率封面 + 从顶部开始的基础暗色渐变。
+> 当前已推送最后提交：`23cbe4e`（工作区已按要求将其之后涉及全屏封面背景的三次修改回退到 `5fcee12` 的实现，尚未提交）
 
 ## 1. 阶段总览
 
@@ -247,7 +247,7 @@ Transfer：
 - `lib/pages/spotify/desktop/mock/mock_shell.dart`
 - `lib/pages/spotify/desktop/widgets/spotify_cover.dart`
 
-回退后代码曾以 `5fcee12` 的封面背景实现为准（`ImageFiltered` + `Transform.scale` + 底部暗角渐变）；上述三次尝试仍在 git 历史中，未改写已推送历史。之后为消除顶部亮条与透明平台，再次重做背景：`SpotifyBlurredCover` 改为 `Image.network(cacheWidth: 96, FilterQuality.medium, BoxFit.cover)` 直接放大得到模糊效果，不再使用 `ImageFiltered` / `BackdropFilter`；暗色遮罩改为全屏 `LinearGradient`，顶部 35% 黑 → 底部 80% 黑，无透明平台。全屏歌词页则改为夹在顶部信息行与底部控制区之间的 `Expanded + ClipRect` 滚动区域。
+当前全屏封面背景：底层为 `5fcee12` 的 `SpotifyBlurredCover`（`ImageFiltered` + `Transform.scale`），遮罩改为整屏统一的 `Colors.black` 45% 透明遮罩，不再使用渐变；此前三次遮罩/模糊尝试仍在 git 历史中，未改写已推送历史。
 
 ## 6. 当前未完成/后续项
 
@@ -255,6 +255,6 @@ Transfer：
 - 和弦 UI（吉他/尤克里里/钢琴和弦图、和弦栏/谱、乐器切换、悬停和弦形状、设置项）未实现。
 - Transfer 的导入进度与结果目前为 Mock 流程，未接真实导入后端。
 - 下载按钮/下载队列/离线下载未接入，Downloads 页仍为 Mock。
-- 全屏封面背景已按上述新方案重做；如仍存在渲染平台差异需继续验证。
+- 全屏封面背景使用统一黑色半透明遮罩；如仍有顶部亮条问题需另行处理背景模糊层。
 - 旧 `SpotifyShell`、`spotify_*` 旧页面仍保留但不再作为皮肤入口，后续可清理或复用。
 - 旧 Expressive 桌面壳页面已整理到 `lib/pages/expressive/desktop/`，但部分页面仍为历史实现。
