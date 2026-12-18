@@ -4,7 +4,11 @@ import 'package:laetibeat/core/providers/playback_backend_provider.dart';
 import 'package:laetibeat/core/playback/playback_backend.dart';
 import 'package:laetibeat/core/services/window_service.dart';
 import 'package:laetibeat/features/settings/persistence.dart';
+import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
+import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/features/settings/spotify_preview_settings.dart';
+import 'package:laetibeat/features/online/online_provider.dart';
+import 'package:laetibeat/pages/spotify/desktop/mock/mock_shell.dart';
 import 'package:laetibeat/pages/spotify/desktop/shell/spotify_shell.dart';
 import 'package:laetibeat/skins/spotify/design/theme/spotify_theme.dart';
 import 'package:laetibeat/skins/spotify/spotify_skin.dart';
@@ -107,6 +111,23 @@ void _expectNoErrors(WidgetTester tester, String label) {
   expect(errors, isEmpty, reason: '$label:\n${errors.join('\n---\n')}');
 }
 
+rust.UiTrack _fakeTrack(String id, String title) {
+  return rust.UiTrack(
+    id: id,
+    title: title,
+    artist: '测试歌手',
+    album: '测试专辑',
+    albumArtist: '测试歌手',
+    albumId: 'album-$id',
+    artistId: 'artist-$id',
+    duration: '3:00',
+    durationSeconds: BigInt.from(180),
+    path: '',
+    source: 'netease',
+    sourceId: 'netease',
+  );
+}
+
 void main() {
   for (final size in <Size>[const Size(1600, 900), const Size(1280, 800)]) {
     testWidgets('real spotify shell renders at ${size.width}x${size.height}', (
@@ -130,6 +151,77 @@ void main() {
     _expectNoErrors(tester, 'netease mode without sidecar');
   });
 
+  testWidgets('unified shell renders real provider data inside mock home UI', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        windowServiceProvider.overrideWithValue(const NoopWindowService()),
+        playbackBackendProvider.overrideWithValue(const _FakePlaybackBackend()),
+        onlineStyleListProvider.overrideWith(
+          (ref) async => const <OnlineStyleTag>[
+            OnlineStyleTag(id: '1000', name: '流行'),
+          ],
+        ),
+        onlineDailySongsProvider.overrideWith(
+          (ref) async => <rust.UiTrack>[_fakeTrack('daily-1', '每日歌曲')],
+        ),
+        onlineRadarPlaylistsProvider.overrideWith(
+          (ref) async => <rust_online.UiOnlinePlaylist>[
+            rust_online.UiOnlinePlaylist(
+              source: 'netease',
+              id: 'radar-1',
+              name: '私人雷达',
+              trackCount: 30,
+              playCount: BigInt.zero,
+            ),
+          ],
+        ),
+        onlineAlbumNewestProvider.overrideWith(
+          (ref) async => <rust_online.UiOnlineAlbum>[
+            rust_online.UiOnlineAlbum(
+              source: 'netease',
+              id: 'album-1',
+              name: '最新专辑',
+              trackCount: 10,
+              artist: '歌手',
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: SpotifyTheme.data,
+          darkTheme: SpotifyTheme.data,
+          themeMode: ThemeMode.dark,
+          home: const Scaffold(body: MockSpotifyShell()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    _expectNoErrors(tester, 'real home');
+    expect(find.text('为你打造'), findsOneWidget);
+    expect(find.text('最新专辑'), findsOneWidget);
+    expect(find.text('流行'), findsOneWidget);
+
+    await tester.tap(find.text('流行'));
+    await tester.pumpAndSettle();
+    _expectNoErrors(tester, 'style placeholder');
+    expect(find.text('曲风详情页暂未开放'), findsOneWidget);
+  });
+
   test('spotify mock preview setting defaults off and persists', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final prefs = await SharedPreferences.getInstance();
@@ -145,7 +237,7 @@ void main() {
   });
 
   testWidgets(
-    'spotify skin desktop defaults to real shell and mock preview fallback',
+    'spotify skin desktop uses unified mock shell for real data and mock preview',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
@@ -175,12 +267,13 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(SpotifyShell), findsOneWidget);
-      _expectNoErrors(tester, 'real shell root');
+      expect(find.byType(MockSpotifyShell), findsOneWidget);
+      expect(find.byType(SpotifyShell), findsNothing);
+      _expectNoErrors(tester, 'real data root');
 
       container.read(spotifyMockPreviewProvider.notifier).setEnabled(true);
-      await tester.pumpAndSettle();
-      expect(find.byType(SpotifyShell), findsNothing);
+      await tester.pump();
+      expect(find.byType(MockSpotifyShell), findsOneWidget);
       _expectNoErrors(tester, 'mock preview root');
     },
   );

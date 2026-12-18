@@ -16,12 +16,22 @@ class MockHomePage extends StatefulWidget {
     required this.onPlay,
     required this.currentTrackId,
     this.onShowAll,
+    this.chips,
+    this.shelves,
+    this.shortcuts,
+    this.tracks,
+    this.emptyMessage,
   });
 
   final ValueChanged<MockCollection> onOpen;
   final ValueChanged<MockCollection> onPlay;
   final String currentTrackId;
   final ValueChanged<MockShelf>? onShowAll;
+  final List<String>? chips;
+  final List<MockShelf>? shelves;
+  final List<MockCollection>? shortcuts;
+  final List<MockTrack>? tracks;
+  final String? emptyMessage;
 
   @override
   State<MockHomePage> createState() => _MockHomePageState();
@@ -32,9 +42,16 @@ class _MockHomePageState extends State<MockHomePage> {
   bool _scrolled = false;
   final ScrollController _scrollController = ScrollController();
 
+  String get _allChip => widget.chips != null && widget.chips!.isNotEmpty
+      ? widget.chips!.first
+      : 'All';
+
+  bool get _isAllChip => _chip == _allChip;
+
   @override
   void initState() {
     super.initState();
+    _chip = _allChip;
     _scrollController.addListener(_onScroll);
   }
 
@@ -54,13 +71,23 @@ class _MockHomePageState extends State<MockHomePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final shortcuts = mockCollections.take(8).toList(growable: false);
-    final shelves = _chip == 'All'
-        ? mockShelves
-        : mockShelves
-              .where((shelf) => shelf.title.contains(_chip) || _chip == 'All')
+    final custom = widget.shelves != null;
+    final chipList = widget.chips ?? mockHomeChips;
+    final shortcuts =
+        widget.shortcuts ?? mockCollections.take(8).toList(growable: false);
+    final bottomTracks = widget.tracks ?? mockTracks;
+    final allShelves = widget.shelves ?? mockShelves;
+    final shelves = _isAllChip
+        ? allShelves
+        : custom && _chip == '为你推荐'
+        ? allShelves
+              .where((shelf) => shelf.title != '新发行')
+              .toList(growable: false)
+        : allShelves
+              .where((shelf) => shelf.title.contains(_chip))
               .toList(growable: false);
-    final visibleShelves = shelves.isEmpty ? mockShelves : shelves;
+    final stylePlaceholder = custom && !_isAllChip && shelves.isEmpty;
+    final visibleShelves = !custom && shelves.isEmpty ? allShelves : shelves;
     return ColoredBox(
       color: SpotifyTokens.backgroundBase,
       child: Stack(
@@ -96,10 +123,10 @@ class _MockHomePageState extends State<MockHomePage> {
                   height: SpotifyTokens.chipHeight,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: mockHomeChips.length,
+                    itemCount: chipList.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (BuildContext context, int index) {
-                      final chip = mockHomeChips[index];
+                      final chip = chipList[index];
                       final selected = chip == _chip;
                       return _MockChip(
                         label: chip,
@@ -121,49 +148,91 @@ class _MockHomePageState extends State<MockHomePage> {
                     SpotifyTokens.pagePaddingBottom,
                   ),
                   children: <Widget>[
-                    if (_chip == 'All')
+                    if (stylePlaceholder)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: MockShortcutGrid(
-                          items: shortcuts,
+                        padding: const EdgeInsets.symmetric(vertical: 64),
+                        child: Column(
+                          children: <Widget>[
+                            const Icon(
+                              Icons.explore_outlined,
+                              size: 40,
+                              color: SpotifyTokens.textSubdued,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(_chip, style: theme.textTheme.headlineMedium),
+                            const SizedBox(height: 8),
+                            const Text(
+                              '曲风详情页暂未开放',
+                              style: TextStyle(
+                                color: SpotifyTokens.textSubdued,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else ...<Widget>[
+                      if (_isAllChip && shortcuts.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: MockShortcutGrid(
+                            items: shortcuts,
+                            onOpen: widget.onOpen,
+                            onPlay: widget.onPlay,
+                          ),
+                        ),
+                      for (final shelf in visibleShelves)
+                        MockShelfRow(
+                          shelf: shelf,
                           onOpen: widget.onOpen,
                           onPlay: widget.onPlay,
+                          onShowAll: widget.onShowAll == null
+                              ? null
+                              : () => widget.onShowAll!(shelf),
                         ),
-                      ),
-                    for (final shelf in visibleShelves)
-                      MockShelfRow(
-                        shelf: shelf,
-                        onOpen: widget.onOpen,
-                        onPlay: widget.onPlay,
-                        onShowAll: widget.onShowAll == null
-                            ? null
-                            : () => widget.onShowAll!(shelf),
-                      ),
-                    const SizedBox(height: 24),
-                    Text(
-                      '为你推荐',
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.24,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    MockTrackTable(
-                      tracks: mockTracks,
-                      currentId: widget.currentTrackId,
-                      onPlay: (index) => widget.onPlay(
-                        MockCollection(
-                          id: 'home-tracks',
-                          title: '为你推荐',
-                          subtitle: '',
-                          kind: MockKind.playlist,
-                          color: SpotifyTokens.backgroundHighlight,
-                          icon: Icons.music_note,
-                          tracks: mockTracks,
+                      if (visibleShelves.isEmpty && widget.emptyMessage != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 48),
+                          child: Center(
+                            child: Text(
+                              widget.emptyMessage!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: SpotifyTokens.textSubdued,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      if (!custom || _isAllChip) ...<Widget>[
+                        const SizedBox(height: 24),
+                        Text(
+                          '为你推荐',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.24,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (bottomTracks.isNotEmpty)
+                          MockTrackTable(
+                            tracks: bottomTracks,
+                            currentId: widget.currentTrackId,
+                            onPlay: (index) => widget.onPlay(
+                              MockCollection(
+                                id: 'home-tracks',
+                                title: '为你推荐',
+                                subtitle: '',
+                                kind: MockKind.playlist,
+                                color: SpotifyTokens.backgroundHighlight,
+                                icon: Icons.music_note,
+                                tracks: bottomTracks,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
                   ],
                 ),
               ),
@@ -230,6 +299,10 @@ class MockSearchPage extends StatelessWidget {
     this.onOpenMood,
     this.filter = 0,
     this.onFilterChanged,
+    this.realTracks,
+    this.realPlaylists,
+    this.realArtists,
+    this.realAlbums,
   });
 
   final String query;
@@ -243,6 +316,10 @@ class MockSearchPage extends StatelessWidget {
   final void Function(String title, int index)? onOpenMood;
   final int filter;
   final ValueChanged<int>? onFilterChanged;
+  final List<MockTrack>? realTracks;
+  final List<MockCollection>? realPlaylists;
+  final List<MockCollection>? realArtists;
+  final List<MockCollection>? realAlbums;
 
   @override
   Widget build(BuildContext context) {
@@ -255,28 +332,41 @@ class MockSearchPage extends StatelessWidget {
         onClearRecent: onClearRecent,
       );
     }
+    final realMode =
+        realTracks != null ||
+        realPlaylists != null ||
+        realArtists != null ||
+        realAlbums != null;
     final lowerQuery = query.toLowerCase();
-    final matches = mockCollections
-        .where(
-          (item) =>
-              item.title.toLowerCase().contains(lowerQuery) ||
-              item.subtitle.toLowerCase().contains(lowerQuery) ||
-              item.kind.name.contains(lowerQuery),
-        )
-        .toList(growable: false);
-    final tracks = mockTracks
-        .where(
-          (track) =>
-              track.title.toLowerCase().contains(lowerQuery) ||
-              track.artist.toLowerCase().contains(lowerQuery),
-        )
-        .toList(growable: false);
-    final playlists = matches
-        .where((item) => item.kind == MockKind.playlist)
-        .toList(growable: false);
-    final artists = matches
-        .where((item) => item.kind == MockKind.artist)
-        .toList(growable: false);
+    final matches = realMode
+        ? <MockCollection>[...?realPlaylists, ...?realAlbums, ...?realArtists]
+        : mockCollections
+              .where(
+                (item) =>
+                    item.title.toLowerCase().contains(lowerQuery) ||
+                    item.subtitle.toLowerCase().contains(lowerQuery) ||
+                    item.kind.name.contains(lowerQuery),
+              )
+              .toList(growable: false);
+    final tracks = realMode
+        ? (realTracks ?? const <MockTrack>[])
+        : mockTracks
+              .where(
+                (track) =>
+                    track.title.toLowerCase().contains(lowerQuery) ||
+                    track.artist.toLowerCase().contains(lowerQuery),
+              )
+              .toList(growable: false);
+    final playlists = realMode
+        ? (realPlaylists ?? const <MockCollection>[])
+        : matches
+              .where((item) => item.kind == MockKind.playlist)
+              .toList(growable: false);
+    final artists = realMode
+        ? (realArtists ?? const <MockCollection>[])
+        : matches
+              .where((item) => item.kind == MockKind.artist)
+              .toList(growable: false);
     final noResults = matches.isEmpty && tracks.isEmpty;
     final emptyForFilter = noResults
         ? true
@@ -286,10 +376,27 @@ class MockSearchPage extends StatelessWidget {
             3 => artists.isEmpty,
             _ => false,
           };
-    final collections = matches.isEmpty
-        ? mockCollections.take(8).toList(growable: false)
-        : matches;
-    final resultTracks = tracks.isEmpty ? mockTracks.take(6).toList() : tracks;
+    final collections = realMode
+        ? matches
+        : (matches.isEmpty
+              ? mockCollections.take(8).toList(growable: false)
+              : matches);
+    final resultTracks = realMode
+        ? tracks
+        : (tracks.isEmpty ? mockTracks.take(6).toList() : tracks);
+    final topCollection = collections.isNotEmpty
+        ? collections.first
+        : (resultTracks.isNotEmpty
+              ? MockCollection(
+                  id: 'search-$query',
+                  title: resultTracks.first.title,
+                  subtitle: resultTracks.first.artist,
+                  kind: MockKind.playlist,
+                  color: resultTracks.first.color,
+                  icon: Icons.music_note,
+                  tracks: resultTracks.take(4).toList(growable: false),
+                )
+              : null);
     void playTracks(int _) {
       onPlay(
         MockCollection(
@@ -322,11 +429,12 @@ class MockSearchPage extends StatelessWidget {
             children: <Widget>[
               const Text('最佳结果', style: heading),
               const SizedBox(height: 8),
-              _MockTopResult(
-                item: collections.first,
-                onTap: () => onOpen(collections.first),
-                onPlay: () => onPlay(collections.first),
-              ),
+              if (topCollection != null)
+                _MockTopResult(
+                  item: topCollection,
+                  onTap: () => onOpen(topCollection),
+                  onPlay: () => onPlay(topCollection),
+                ),
             ],
           );
           final songsSection = Column(
@@ -511,6 +619,7 @@ class _MockTopResultState extends State<_MockTopResult> {
                       size: 92,
                       radius: SpotifyTokens.radiusBaseAll,
                       circular: item.kind == MockKind.artist,
+                      coverUrl: item.coverUrl,
                       shadow: const <BoxShadow>[SpotifyTokens.cardShadow],
                     ),
                     const SizedBox(height: 20),
@@ -884,6 +993,7 @@ class MockCollectionPage extends StatefulWidget {
     required this.onPlay,
     required this.onOpen,
     this.onShowAll,
+    this.onPlayTrack,
   });
 
   final MockCollection collection;
@@ -891,6 +1001,7 @@ class MockCollectionPage extends StatefulWidget {
   final ValueChanged<MockCollection> onPlay;
   final ValueChanged<MockCollection> onOpen;
   final ValueChanged<MockShelf>? onShowAll;
+  final void Function(MockCollection collection, int index)? onPlayTrack;
 
   @override
   State<MockCollectionPage> createState() => _MockCollectionPageState();
@@ -959,6 +1070,7 @@ class _MockCollectionPageState extends State<MockCollectionPage> {
                         color: collection.color,
                         icon: collection.icon,
                         size: artSize,
+                        coverUrl: collection.coverUrl,
                         radius: SpotifyTokens.radiusBaseAll,
                         shadow: const <BoxShadow>[SpotifyTokens.heroShadow],
                       ),
@@ -1099,7 +1211,9 @@ class _MockCollectionPageState extends State<MockCollectionPage> {
                   track: track,
                   current: track.id == currentTrackId,
                   showAlbum: true,
-                  onTap: () => onPlay(collection),
+                  onTap: () => widget.onPlayTrack == null
+                      ? onPlay(collection)
+                      : widget.onPlayTrack!(collection, index),
                 );
               },
             ),
@@ -1199,6 +1313,7 @@ class _MockArtistPageState extends State<_MockArtistPage> {
                     color: collection.color,
                     icon: Icons.person,
                     size: heroHeight,
+                    coverUrl: collection.coverUrl,
                     radius: BorderRadius.zero,
                   ),
                   // .artist-hero inset shadow: inset 0 -120px 120px -40px #000a.

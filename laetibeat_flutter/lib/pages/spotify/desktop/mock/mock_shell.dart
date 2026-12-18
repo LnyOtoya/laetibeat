@@ -5,11 +5,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/providers/playback_backend_provider.dart';
 import '../../../../core/services/window_service.dart';
+import '../../../../src/rust/api/online.dart' as rust_online;
+import '../../../../src/rust/api/simple.dart' as rust;
+import '../../../../features/library/favorites_provider.dart';
+import '../../../../features/online/online_provider.dart';
+import '../../../../features/player/player_provider.dart';
+import '../../../../features/settings/spotify_preview_settings.dart';
+import '../pages/spotify_settings_page.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import 'mock_data.dart';
 import 'mock_pages.dart';
+import 'mock_real_adapter.dart';
 import 'mock_widgets.dart';
 
 enum _MockRoute {
@@ -223,8 +232,20 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   bool _repeat = false;
   double _volume = .8;
   final Set<String> _liked = <String>{'t1', 't3', 't6'};
+  bool _realMode = false;
+  Set<String> _realLikedIds = const <String>{};
 
   MockTrack get _current => _queue[_index.clamp(0, _queue.length - 1)];
+
+  MockTrack _effectiveCurrent() {
+    if (!_realMode) return _current;
+    final track = ref.read(playerProvider).current;
+    if (track == null) return mockPlaceholderTrack;
+    return mockTrackFromReal(
+      track,
+      liked: _realLikedIds.contains(track.id) || _liked.contains(track.id),
+    );
+  }
 
   @override
   void initState() {
@@ -274,6 +295,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _playCollection(MockCollection collection) {
+    if (_realMode) {
+      unawaited(_playRealCollection(collection));
+      return;
+    }
     if (collection.tracks.isEmpty) return;
     setState(() {
       _queue = List<MockTrack>.of(collection.tracks);
@@ -283,7 +308,72 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     });
   }
 
+  Future<List<rust.UiTrack>> _fetchRealTracks(MockCollection collection) async {
+    final source = collection.onlineSource ?? 'netease';
+    switch (collection.kind) {
+      case MockKind.playlist:
+      case MockKind.liked:
+        return ref.read(
+          onlinePlaylistTracksPageProvider((
+            source: source,
+            id: collection.id,
+            limit: 500,
+            offset: 0,
+          )).future,
+        );
+      case MockKind.album:
+        return ref.read(
+          onlineAlbumTracksPageProvider((
+            source: source,
+            id: collection.id,
+            limit: 500,
+            offset: 0,
+          )).future,
+        );
+      case MockKind.artist:
+        return ref.read(onlineArtistTopSongsProvider(collection.id).future);
+      case MockKind.downloaded:
+        return const <rust.UiTrack>[];
+    }
+  }
+
+  Future<void> _playRealCollection(MockCollection collection) async {
+    try {
+      var tracks = realTracksOf(collection);
+      if (tracks.isEmpty) tracks = await _fetchRealTracks(collection);
+      if (!mounted) return;
+      if (tracks.isEmpty) {
+        showMockToast('没有可播放的歌曲');
+        return;
+      }
+      ref
+          .read(playerProvider.notifier)
+          .load(tracks, 0, source: collection.title);
+    } catch (_) {
+      if (mounted) showMockToast('播放失败');
+    }
+  }
+
+  void _playRealAt(MockCollection collection, int index) {
+    final tracks = realTracksOf(collection);
+    if (tracks.isEmpty) {
+      _playCollection(collection);
+      return;
+    }
+    ref
+        .read(playerProvider.notifier)
+        .load(
+          tracks,
+          index.clamp(0, tracks.length - 1),
+          source: collection.title,
+        );
+  }
+
   void _playAt(int index) {
+    if (_realMode) {
+      ref.read(playerProvider.notifier).play(index);
+      return;
+    }
     setState(() {
       _index = index.clamp(0, _queue.length - 1);
       _position = Duration.zero;
@@ -291,9 +381,26 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     });
   }
 
-  void _togglePlay() => setState(() => _playing = !_playing);
+  void _togglePlay() {
+    if (_realMode) {
+      unawaited(ref.read(playerProvider.notifier).toggle());
+      return;
+    }
+    setState(() => _playing = !_playing);
+  }
 
   void _seekBy(int seconds) {
+    if (_realMode) {
+      final state = ref.read(playerProvider);
+      final next = state.position + Duration(seconds: seconds);
+      final clamped = next < Duration.zero
+          ? Duration.zero
+          : next > state.duration
+          ? state.duration
+          : next;
+      ref.read(playerProvider.notifier).seek(clamped);
+      return;
+    }
     final duration = _parseDuration(_current.duration);
     setState(() {
       final next = _position + Duration(seconds: seconds);
@@ -305,7 +412,35 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     });
   }
 
+  void _seekFraction(double value, Duration duration) {
+    if (_realMode) {
+      ref
+          .read(playerProvider.notifier)
+          .seek(
+            Duration(milliseconds: (value * duration.inMilliseconds).round()),
+          );
+      return;
+    }
+    setState(
+      () => _position = Duration(
+        milliseconds: (value * _parseDuration(_current.duration).inMilliseconds)
+            .round(),
+      ),
+    );
+  }
+
+  void _setVolume(double value) {
+    setState(() => _volume = value);
+    if (_realMode) {
+      unawaited(ref.read(playbackBackendProvider).setVolume(value));
+    }
+  }
+
   void _next() {
+    if (_realMode) {
+      ref.read(playerProvider.notifier).next();
+      return;
+    }
     if (_queue.isEmpty) return;
     setState(() {
       if (_shuffle) {
@@ -321,6 +456,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _previous() {
+    if (_realMode) {
+      ref.read(playerProvider.notifier).prev();
+      return;
+    }
     if (_queue.isEmpty) return;
     setState(() {
       _index = (_index - 1).clamp(0, _queue.length - 1);
@@ -330,12 +469,32 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _toggleLike(MockTrack track) {
+    if (_realMode) {
+      if (track.id.isEmpty || track.id == mockPlaceholderTrack.id) return;
+      unawaited(_toggleRealLike(track));
+      return;
+    }
     setState(() {
       if (!_liked.add(track.id)) _liked.remove(track.id);
     });
   }
 
-  bool _isLiked(MockTrack track) => _liked.contains(track.id);
+  Future<void> _toggleRealLike(MockTrack track) async {
+    try {
+      await ref
+          .read(libraryFavoriteActionsProvider)
+          .toggleNeteaseSong(track.id);
+    } catch (_) {
+      if (mounted) showMockToast('操作失败');
+    }
+  }
+
+  bool _isLiked(MockTrack track) {
+    if (_realMode) {
+      return _realLikedIds.contains(track.id) || _liked.contains(track.id);
+    }
+    return _liked.contains(track.id);
+  }
 
   bool get _isTyping {
     final context = FocusManager.instance.primaryFocus?.context;
@@ -358,17 +517,24 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _toggleMute() {
-    setState(() => _volume = _volume == 0 ? .8 : 0);
+    _setVolume(_volume == 0 ? .8 : 0);
     showMockToast(_volume == 0 ? '已静音' : '已取消静音');
   }
 
   void _toggleCurrentLike() {
-    final wasLiked = _isLiked(_current);
-    _toggleLike(_current);
+    final track = _effectiveCurrent();
+    final wasLiked = _isLiked(track);
+    _toggleLike(track);
     showMockToast(wasLiked ? '已从喜欢的歌曲移除' : '已添加到喜欢的歌曲');
   }
 
   void _playNextTrack(MockTrack track) {
+    if (_realMode) {
+      final real = track.realTrack;
+      if (real == null) return;
+      ref.read(playerProvider.notifier).insertNext(<rust.UiTrack>[real]);
+      return;
+    }
     setState(() {
       final at = (_index + 1).clamp(0, _queue.length);
       _queue.insert(at, track);
@@ -376,6 +542,12 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _addToQueueTrack(MockTrack track) {
+    if (_realMode) {
+      final real = track.realTrack;
+      if (real == null) return;
+      ref.read(playerProvider.notifier).addToQueue(<rust.UiTrack>[real]);
+      return;
+    }
     setState(() => _queue.add(track));
   }
 
@@ -389,6 +561,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _openArtistForTrack(MockTrack track) {
+    if (_realMode) {
+      showMockToast('艺人详情页暂未开放');
+      return;
+    }
     final artist = _findCollection(MockKind.artist, track.artist);
     if (artist == null) {
       showMockToast('未找到艺术家');
@@ -398,6 +574,27 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _openAlbumForTrack(MockTrack track) {
+    if (_realMode) {
+      final real = track.realTrack;
+      if (real == null || real.albumId.isEmpty) {
+        showMockToast('未找到专辑');
+        return;
+      }
+      _openCollection(
+        MockCollection(
+          id: real.albumId,
+          title: real.album.isEmpty ? '专辑' : real.album,
+          subtitle: real.artist,
+          kind: MockKind.album,
+          color: mockColorForId(real.albumId),
+          icon: Icons.album,
+          tracks: const <MockTrack>[],
+          coverUrl: track.coverUrl,
+          onlineSource: 'netease',
+        ),
+      );
+      return;
+    }
     final album = _findCollection(MockKind.album, track.album);
     if (album == null) {
       showMockToast('未找到专辑');
@@ -407,6 +604,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _openLiked() {
+    if (_realMode) {
+      unawaited(_openRealLiked());
+      return;
+    }
     final tracks = mockTracks
         .where((track) => _liked.contains(track.id))
         .toList(growable: false);
@@ -424,6 +625,26 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
             : tracks,
       ),
     );
+  }
+
+  Future<void> _openRealLiked() async {
+    try {
+      final playlist = await ref.read(onlineLikedPlaylistProvider.future);
+      if (!mounted) return;
+      if (playlist == null) {
+        showMockToast('未找到喜欢的歌曲');
+        return;
+      }
+      _openCollection(
+        realPlaylistCollection(
+          playlist,
+          title: playlist.name.isEmpty ? '我喜欢的音乐' : playlist.name,
+          icon: Icons.favorite,
+        ),
+      );
+    } catch (_) {
+      if (mounted) showMockToast('加载失败');
+    }
   }
 
   void _rememberSearch(String query) {
@@ -508,7 +729,30 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       _navigate(_MockRoute.downloads);
       return;
     }
+    if (_realMode &&
+        collection.onlineSource != null &&
+        collection.tracks.isEmpty) {
+      unawaited(_openRealCollection(collection));
+      return;
+    }
     _navigate(_MockRoute.collection, collection: collection);
+  }
+
+  Future<void> _openRealCollection(MockCollection collection) async {
+    try {
+      final tracks = await _fetchRealTracks(collection);
+      if (!mounted) return;
+      _navigate(
+        _MockRoute.collection,
+        collection: realCollectionWithTracks(
+          collection,
+          tracks,
+          likedIds: _realLikedIds,
+        ),
+      );
+    } catch (_) {
+      if (mounted) showMockToast('加载失败');
+    }
   }
 
   void _openMore(MockShelf shelf) {
@@ -546,6 +790,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   void _removeQueueAt(int index) {
+    if (_realMode) {
+      ref.read(playerProvider.notifier).removeFromQueue(index);
+      return;
+    }
     if (_queue.length <= 1 || index < 0 || index >= _queue.length) return;
     setState(() {
       _queue.removeAt(index);
@@ -595,9 +843,63 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     _restoreEntry(entry);
   }
 
+  void _toggleShuffle() {
+    if (_realMode) {
+      ref.read(playerProvider.notifier).toggleShuffle();
+      return;
+    }
+    setState(() => _shuffle = !_shuffle);
+  }
+
+  void _cycleRepeat() {
+    if (_realMode) {
+      ref.read(playerProvider.notifier).cycleRepeat();
+      return;
+    }
+    setState(() => _repeat = !_repeat);
+  }
+
   @override
   Widget build(BuildContext context) {
     final window = ref.read(windowServiceProvider);
+    _realMode = !ref.watch(spotifyMockPreviewProvider);
+    final player = _realMode ? ref.watch(playerProvider) : null;
+    if (_realMode) {
+      _realLikedIds =
+          ref.watch(onlineNeteaseLikedSongIdsProvider).value ??
+          const <String>{};
+    }
+    final current = _realMode
+        ? (player!.current == null
+              ? mockPlaceholderTrack
+              : mockTrackFromReal(
+                  player.current!,
+                  liked: _realLikedIds.contains(player.current!.id),
+                ))
+        : _current;
+    final queue = _realMode
+        ? player!.queue
+              .map(
+                (track) => mockTrackFromReal(
+                  track,
+                  liked: _realLikedIds.contains(track.id),
+                ),
+              )
+              .toList(growable: false)
+        : _queue;
+    final queueIndex = _realMode
+        ? (queue.isEmpty ? 0 : player!.currentIndex.clamp(0, queue.length - 1))
+        : _index;
+    final playing = _realMode ? player!.isPlaying : _playing;
+    final position = _realMode ? player!.position : _position;
+    final duration = _realMode
+        ? player!.duration
+        : _parseDuration(_current.duration);
+    final shuffle = _realMode ? player!.shuffle : _shuffle;
+    final repeat = _realMode
+        ? player!.repeatMode != PlaybackRepeatMode.off
+        : _repeat;
+    final libraryItems = _realMode ? _buildRealLibraryItems() : null;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.space): _guarded(_togglePlay),
@@ -606,17 +908,15 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
             _guarded(_next),
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): _guarded(
-          () => setState(() => _shuffle = !_shuffle),
+          _toggleShuffle,
         ),
         const SingleActivator(LogicalKeyboardKey.keyR, control: true): _guarded(
-          () => setState(() => _repeat = !_repeat),
+          _cycleRepeat,
         ),
         const SingleActivator(LogicalKeyboardKey.keyS): _guarded(
-          () => setState(() => _shuffle = !_shuffle),
+          _toggleShuffle,
         ),
-        const SingleActivator(LogicalKeyboardKey.keyR): _guarded(
-          () => setState(() => _repeat = !_repeat),
-        ),
+        const SingleActivator(LogicalKeyboardKey.keyR): _guarded(_cycleRepeat),
         const SingleActivator(LogicalKeyboardKey.keyQ): _guarded(
           () => setState(() {
             _rightVisible = true;
@@ -787,6 +1087,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                         'spotify-mock-library-panel',
                                       ),
                                       collapsed: collapsed,
+                                      items: libraryItems,
                                       onToggle: () => setState(
                                         () => _leftCollapsed = !_leftCollapsed,
                                       ),
@@ -825,7 +1126,11 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                       key: const ValueKey<String>(
                                         'spotify-mock-main-panel',
                                       ),
-                                      child: _buildMainContent(),
+                                      child: _buildMainContent(
+                                        current: current,
+                                        position: position,
+                                        duration: duration,
+                                      ),
                                     ),
                                   ),
                                   if (showRight) ...<Widget>[
@@ -845,10 +1150,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                       width: rightWidth,
                                       child: _MockRightPanel(
                                         panel: _panel,
-                                        current: _current,
-                                        queue: _queue,
-                                        index: _index,
-                                        liked: _isLiked(_current),
+                                        current: current,
+                                        queue: queue,
+                                        index: queueIndex,
+                                        liked: _isLiked(current),
                                         onClose: () => setState(
                                           () => _rightVisible = false,
                                         ),
@@ -861,7 +1166,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                         onPlayAt: _playAt,
                                         onRemoveAt: _removeQueueAt,
                                         onToggleLike: () =>
-                                            _toggleLike(_current),
+                                            _toggleLike(current),
                                         onToggleTrackLike: _toggleLike,
                                         onIsLiked: _isLiked,
                                         onPlayNextTrack: _playNextTrack,
@@ -874,6 +1179,15 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                           _fullscreenLyrics = true;
                                         }),
                                         onReorder: (oldIndex, newIndex) {
+                                          if (_realMode) {
+                                            ref
+                                                .read(playerProvider.notifier)
+                                                .reorderQueue(
+                                                  oldIndex,
+                                                  newIndex,
+                                                );
+                                            return;
+                                          }
                                           setState(() {
                                             if (newIndex > oldIndex) newIndex--;
                                             final item = _queue.removeAt(
@@ -896,36 +1210,27 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                   SizedBox(
                     height: 72,
                     child: _MockPlayerBar(
-                      track: _current,
-                      playing: _playing,
-                      position: _position,
-                      duration: _parseDuration(_current.duration),
-                      shuffle: _shuffle,
-                      repeat: _repeat,
+                      track: current,
+                      playing: playing,
+                      position: position,
+                      duration: duration,
+                      shuffle: shuffle,
+                      repeat: repeat,
                       volume: _volume,
-                      liked: _isLiked(_current),
+                      liked: _isLiked(current),
                       panel: _panel,
                       onTogglePlay: _togglePlay,
                       onPrevious: _previous,
                       onNext: _next,
-                      onSeek: (value) => setState(
-                        () => _position = Duration(
-                          milliseconds:
-                              (value *
-                                      _parseDuration(
-                                        _current.duration,
-                                      ).inMilliseconds)
-                                  .round(),
-                        ),
-                      ),
-                      onVolume: (value) => setState(() => _volume = value),
-                      onShuffle: () => setState(() => _shuffle = !_shuffle),
-                      onRepeat: () => setState(() => _repeat = !_repeat),
-                      onLike: () => _toggleLike(_current),
-                      onPlayNext: () => _playNextTrack(_current),
-                      onAddQueue: () => _addToQueueTrack(_current),
-                      onGoArtist: () => _openArtistForTrack(_current),
-                      onGoAlbum: () => _openAlbumForTrack(_current),
+                      onSeek: (value) => _seekFraction(value, duration),
+                      onVolume: _setVolume,
+                      onShuffle: _toggleShuffle,
+                      onRepeat: _cycleRepeat,
+                      onLike: () => _toggleLike(current),
+                      onPlayNext: () => _playNextTrack(current),
+                      onAddQueue: () => _addToQueueTrack(current),
+                      onGoArtist: () => _openArtistForTrack(current),
+                      onGoAlbum: () => _openAlbumForTrack(current),
                       onNowPlaying: () {
                         if (_rightVisible && _panel == _MockPanel.nowPlaying) {
                           setState(() => _rightVisible = false);
@@ -955,12 +1260,12 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                 child: Material(
                   color: SpotifyTokens.black,
                   child: _MockFullscreen(
-                    track: _current,
-                    playing: _playing,
-                    position: _position,
-                    duration: _parseDuration(_current.duration),
-                    shuffle: _shuffle,
-                    repeat: _repeat,
+                    track: current,
+                    playing: playing,
+                    position: position,
+                    duration: duration,
+                    shuffle: shuffle,
+                    repeat: repeat,
                     volume: _volume,
                     showLyrics: _fullscreenLyrics,
                     onToggleLyrics: () =>
@@ -972,20 +1277,11 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                     onTogglePlay: _togglePlay,
                     onPrevious: _previous,
                     onNext: _next,
-                    onShuffle: () => setState(() => _shuffle = !_shuffle),
-                    onRepeat: () => setState(() => _repeat = !_repeat),
+                    onShuffle: _toggleShuffle,
+                    onRepeat: _cycleRepeat,
                     onToggleMute: _toggleMute,
                     onAddToPlaylist: () => showMockToast('已添加到播放列表'),
-                    onSeek: (value) => setState(
-                      () => _position = Duration(
-                        milliseconds:
-                            (value *
-                                    _parseDuration(
-                                      _current.duration,
-                                    ).inMilliseconds)
-                                .round(),
-                      ),
-                    ),
+                    onSeek: (value) => _seekFraction(value, duration),
                   ),
                 ),
               ),
@@ -1001,14 +1297,198 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     );
   }
 
-  Widget _buildMainContent() {
-    return switch (_route) {
-      _MockRoute.home => MockHomePage(
-        onOpen: _openCollection,
-        onPlay: _playCollection,
-        onShowAll: _openMore,
-        currentTrackId: _current.id,
+  List<MockCollection> _buildRealLibraryItems() {
+    final liked = ref.watch(onlineLikedPlaylistProvider).value;
+    final created =
+        ref
+            .watch(onlineCreatedPlaylistsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final collected =
+        ref
+            .watch(onlineCollectedPlaylistsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final albums =
+        ref
+            .watch(onlineCollectedAlbumsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlineAlbum>[];
+    return <MockCollection>[
+      const MockCollection(
+        id: 'downloads',
+        title: '已下载',
+        subtitle: '播放列表',
+        kind: MockKind.downloaded,
+        color: Color(0xFF105C34),
+        icon: Icons.download_done,
+        tracks: <MockTrack>[],
       ),
+      if (liked != null)
+        realPlaylistCollection(
+          liked,
+          title: liked.name.isEmpty ? '我喜欢的音乐' : liked.name,
+          icon: Icons.favorite,
+        ),
+      ...created.map(realPlaylistCollection),
+      ...collected.map(realPlaylistCollection),
+      ...albums.map(realAlbumCollection),
+    ];
+  }
+
+  Widget _buildRealHomePage(MockTrack current) {
+    final daily =
+        ref.watch(onlineDailySongsProvider).value ?? const <rust.UiTrack>[];
+    final radar =
+        ref.watch(onlineRadarPlaylistsProvider).value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final recommended =
+        ref.watch(onlineHomeRecommendedPlaylistsProvider('netease')).value ??
+        const <rust_online.UiOnlineHomeItem>[];
+    final recommendPlaylists =
+        ref.watch(onlineRecommendPlaylistsProvider('netease')).value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final newest =
+        ref.watch(onlineAlbumNewestProvider).value ??
+        const <rust_online.UiOnlineAlbum>[];
+    final recentSongs =
+        ref.watch(onlineNeteaseRecentSongsProvider).value ??
+        const <rust.UiTrack>[];
+    final recentPlaylists =
+        ref.watch(onlineNeteaseRecentPlaylistsProvider).value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final recentAlbums =
+        ref.watch(onlineNeteaseRecentAlbumsProvider).value ??
+        const <rust_online.UiOnlineAlbum>[];
+    final recentArtists =
+        ref.watch(onlineNeteaseRecentArtistsProvider).value ??
+        const <OnlineArtist>[];
+    final styleTags =
+        ref.watch(onlineStyleListProvider).value ?? const <OnlineStyleTag>[];
+
+    final recentItems = <MockCollection>[
+      ...recentPlaylists.take(6).map(realPlaylistCollection),
+      ...recentAlbums.take(6).map(realAlbumCollection),
+      ...recentArtists.take(6).map(realArtistCollection),
+      ...recentSongs.take(6).map(realTrackCollection),
+    ];
+    final shelves = <MockShelf>[
+      if (recentItems.isNotEmpty) MockShelf(title: '最近播放', items: recentItems),
+      if (radar.isNotEmpty)
+        MockShelf(
+          title: '为你打造',
+          items: radar.map(realPlaylistCollection).toList(growable: false),
+        ),
+      if (recommended.isNotEmpty)
+        MockShelf(
+          title: '推荐歌单',
+          items: recommended
+              .map(realHomeItemCollection)
+              .toList(growable: false),
+        ),
+      if (recommendPlaylists.isNotEmpty)
+        MockShelf(
+          title: '个性化推荐',
+          items: recommendPlaylists
+              .map(realPlaylistCollection)
+              .toList(growable: false),
+        ),
+      if (newest.isNotEmpty)
+        MockShelf(
+          title: '新发行',
+          items: newest.map(realAlbumCollection).toList(growable: false),
+        ),
+    ];
+    final chips = <String>[
+      '全部',
+      '为你推荐',
+      '最近播放',
+      '新发行',
+      for (final tag in styleTags)
+        if (tag.name.trim().isNotEmpty) tag.name,
+    ];
+    final shortcuts = daily
+        .take(8)
+        .map(realTrackCollection)
+        .toList(growable: false);
+    final tracks = daily
+        .map(
+          (track) =>
+              mockTrackFromReal(track, liked: _realLikedIds.contains(track.id)),
+        )
+        .toList(growable: false);
+    return MockHomePage(
+      onOpen: _openCollection,
+      onPlay: _playCollection,
+      onShowAll: _openMore,
+      currentTrackId: current.id,
+      chips: chips,
+      shelves: shelves,
+      shortcuts: shortcuts,
+      tracks: tracks,
+      emptyMessage: shelves.isEmpty && tracks.isEmpty
+          ? '暂无内容，请检查网易云登录与网络连接'
+          : null,
+    );
+  }
+
+  ({
+    List<MockTrack> tracks,
+    List<MockCollection> playlists,
+    List<MockCollection> artists,
+    List<MockCollection> albums,
+  })
+  _buildRealSearchData() {
+    final query = _searchQuery.trim();
+    final key = (source: 'netease', query: query, limit: 20, offset: 0);
+    final tracks =
+        ref.watch(onlineSongSearchProvider(key)).value ??
+        const <rust.UiTrack>[];
+    final playlists =
+        ref.watch(onlinePlaylistSearchProvider(key)).value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final artists =
+        ref.watch(onlineArtistSearchProvider(key)).value ??
+        const <OnlineArtist>[];
+    final albums =
+        ref.watch(onlineAlbumSearchProvider(key)).value ??
+        const <rust_online.UiOnlineAlbum>[];
+    return (
+      tracks: tracks
+          .map(
+            (track) => mockTrackFromReal(
+              track,
+              liked: _realLikedIds.contains(track.id),
+            ),
+          )
+          .toList(growable: false),
+      playlists: playlists.map(realPlaylistCollection).toList(growable: false),
+      artists: artists.map(realArtistCollection).toList(growable: false),
+      albums: albums.map(realAlbumCollection).toList(growable: false),
+    );
+  }
+
+  Widget _buildMainContent({
+    required MockTrack current,
+    required Duration position,
+    required Duration duration,
+  }) {
+    final realSearch =
+        _realMode &&
+            _route == _MockRoute.search &&
+            _searchQuery.trim().isNotEmpty
+        ? _buildRealSearchData()
+        : null;
+    return switch (_route) {
+      _MockRoute.home =>
+        _realMode
+            ? _buildRealHomePage(current)
+            : MockHomePage(
+                onOpen: _openCollection,
+                onPlay: _playCollection,
+                onShowAll: _openMore,
+                currentTrackId: current.id,
+              ),
       _MockRoute.search => MockSearchPage(
         query: _searchQuery,
         onOpen: (collection) {
@@ -1019,7 +1499,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
           _rememberSearch(_searchQuery);
           _playCollection(collection);
         },
-        currentTrackId: _current.id,
+        currentTrackId: current.id,
         recentSearches: _recentSearches,
         onSearch: _openSearch,
         onRemoveRecent: (value) =>
@@ -1029,18 +1509,26 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         filter: _searchFilters[_searchQuery] ?? 0,
         onFilterChanged: (value) =>
             setState(() => _searchFilters[_searchQuery] = value),
+        realTracks: realSearch?.tracks,
+        realPlaylists: realSearch?.playlists,
+        realArtists: realSearch?.artists,
+        realAlbums: realSearch?.albums,
       ),
       _MockRoute.collection => MockCollectionPage(
         collection: _collection ?? mockCollections.first,
-        currentTrackId: _current.id,
+        currentTrackId: current.id,
         onPlay: _playCollection,
         onOpen: _openCollection,
         onShowAll: _openMore,
+        onPlayTrack: _realMode ? _playRealAt : null,
       ),
-      _MockRoute.settings => MockSettingsPage(
-        onDownloads: () => _navigate(_MockRoute.downloads),
-        onTransfer: () => _navigate(_MockRoute.transfer),
-      ),
+      _MockRoute.settings =>
+        _realMode
+            ? const SpotifySettingsPage()
+            : MockSettingsPage(
+                onDownloads: () => _navigate(_MockRoute.downloads),
+                onTransfer: () => _navigate(_MockRoute.transfer),
+              ),
       _MockRoute.more => MockMorePage(
         title: _moreTitle ?? '全部',
         items: _moreItems,
@@ -1060,14 +1548,14 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         onShowAll: _openMore,
       ),
       _MockRoute.downloads => MockDownloadsPage(
-        currentTrackId: _current.id,
+        currentTrackId: current.id,
         onPlay: _playCollection,
       ),
       _MockRoute.transfer => const MockTransferPage(),
       _MockRoute.lyrics => MockLyricsPage(
-        track: _current,
-        position: _position,
-        duration: _parseDuration(_current.duration),
+        track: current,
+        position: position,
+        duration: duration,
         onBack: _back,
         onFullscreen: () => setState(() {
           _fullscreen = true;
@@ -1602,12 +2090,14 @@ class _MockLibrary extends StatefulWidget {
     required this.onToggle,
     required this.onOpen,
     required this.onImport,
+    this.items,
   });
 
   final bool collapsed;
   final VoidCallback onToggle;
   final ValueChanged<MockCollection> onOpen;
   final VoidCallback onImport;
+  final List<MockCollection>? items;
 
   @override
   State<_MockLibrary> createState() => _MockLibraryState();
@@ -1631,34 +2121,36 @@ class _MockLibraryState extends State<_MockLibrary> {
 
   @override
   Widget build(BuildContext context) {
-    var visible =
+    final baseItems =
+        widget.items ??
         <MockCollection>[
-              const MockCollection(
-                id: 'downloads',
-                title: '已下载',
-                subtitle: '播放列表',
-                kind: MockKind.downloaded,
-                color: Color(0xFF105C34),
-                icon: Icons.download_done,
-                tracks: <MockTrack>[],
-              ),
-              ...mockLibrary,
-            ]
-            .where((item) {
-              return switch (_filter) {
-                1 => item.kind == MockKind.playlist,
-                2 => item.kind == MockKind.artist,
-                3 => item.kind == MockKind.album,
-                _ => true,
-              };
-            })
-            .where((item) {
-              final query = _query.trim().toLowerCase();
-              if (query.isEmpty) return true;
-              return item.title.toLowerCase().contains(query) ||
-                  item.subtitle.toLowerCase().contains(query);
-            })
-            .toList(growable: false);
+          const MockCollection(
+            id: 'downloads',
+            title: '已下载',
+            subtitle: '播放列表',
+            kind: MockKind.downloaded,
+            color: Color(0xFF105C34),
+            icon: Icons.download_done,
+            tracks: <MockTrack>[],
+          ),
+          ...mockLibrary,
+        ];
+    var visible = baseItems
+        .where((item) {
+          return switch (_filter) {
+            1 => item.kind == MockKind.playlist,
+            2 => item.kind == MockKind.artist,
+            3 => item.kind == MockKind.album,
+            _ => true,
+          };
+        })
+        .where((item) {
+          final query = _query.trim().toLowerCase();
+          if (query.isEmpty) return true;
+          return item.title.toLowerCase().contains(query) ||
+              item.subtitle.toLowerCase().contains(query);
+        })
+        .toList(growable: false);
     if (_sort == '字母顺序') {
       visible = List<MockCollection>.of(visible)
         ..sort((a, b) => a.title.compareTo(b.title));
@@ -1693,7 +2185,7 @@ class _MockLibraryState extends State<_MockLibrary> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
                 children: <Widget>[
-                  for (final item in mockLibrary.take(12))
+                  for (final item in (widget.items ?? mockLibrary).take(12))
                     Tooltip(
                       message: item.title,
                       child: InkWell(
@@ -1706,6 +2198,7 @@ class _MockLibraryState extends State<_MockLibrary> {
                             icon: item.icon,
                             size: SpotifyTokens.libraryItemArtworkSize,
                             circular: item.kind == MockKind.artist,
+                            coverUrl: item.coverUrl,
                           ),
                         ),
                       ),
@@ -2179,6 +2672,7 @@ class _MockLibraryGridCardState extends State<_MockLibraryGridCard> {
                     icon: item.icon,
                     size: 100,
                     circular: item.kind == MockKind.artist,
+                    coverUrl: item.coverUrl,
                     shadow: const <BoxShadow>[SpotifyTokens.cardShadow],
                   ),
                 ),
@@ -2362,6 +2856,7 @@ class _MockLibraryRowState extends State<_MockLibraryRow> {
                         icon: item.icon,
                         size: SpotifyTokens.libraryItemArtworkSize,
                         circular: item.kind == MockKind.artist,
+                        coverUrl: item.coverUrl,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -2626,6 +3121,7 @@ class _MockNowPlaying extends StatelessWidget {
                       color: current.color,
                       icon: Icons.music_note,
                       size: constraints.maxWidth,
+                      coverUrl: current.coverUrl,
                       radius: SpotifyTokens.radiusLarger2All,
                       shadow: const <BoxShadow>[SpotifyTokens.cardShadow],
                     );
@@ -2772,6 +3268,7 @@ class _MockNowPlaying extends StatelessWidget {
                             color: current.color,
                             icon: Icons.person,
                             size: 300,
+                            coverUrl: current.coverUrl,
                             radius: BorderRadius.zero,
                           ),
                           const DecoratedBox(
@@ -2944,8 +3441,12 @@ class _MockQueue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nextCount = queue.length - index - 1;
-    final current = queue[index];
+    final nextCount = queue.isEmpty
+        ? 0
+        : (queue.length - index - 1).clamp(0, queue.length);
+    final current = queue.isEmpty
+        ? mockPlaceholderTrack
+        : queue[index.clamp(0, queue.length - 1)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -3114,6 +3615,7 @@ class _MockQueueRowState extends State<_MockQueueRow> {
                   color: track.color,
                   icon: Icons.music_note,
                   size: SpotifyTokens.queueRowArtworkSize,
+                  coverUrl: track.coverUrl,
                   radius: SpotifyTokens.radiusBaseAll,
                 ),
                 const SizedBox(width: 12),
@@ -3291,6 +3793,7 @@ class _MockPlayerBar extends StatelessWidget {
                         color: track.color,
                         icon: Icons.music_note,
                         size: SpotifyTokens.playerArtworkSize,
+                        coverUrl: track.coverUrl,
                         radius: SpotifyTokens.radiusBaseAll,
                       ),
                       const SizedBox(width: 12),
@@ -3797,6 +4300,7 @@ class _MockFullscreen extends StatelessWidget {
                                       color: track.color,
                                       icon: Icons.music_note,
                                       size: artSize,
+                                      coverUrl: track.coverUrl,
                                       radius: SpotifyTokens.radiusLarger2All,
                                       shadow: const <BoxShadow>[
                                         BoxShadow(

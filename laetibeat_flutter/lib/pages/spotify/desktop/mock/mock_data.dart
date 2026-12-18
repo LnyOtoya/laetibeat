@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../src/rust/api/simple.dart' as rust;
+
 enum MockKind { playlist, album, artist, liked, downloaded }
 
 class MockTrack {
@@ -11,6 +13,8 @@ class MockTrack {
     required this.duration,
     required this.color,
     this.liked = false,
+    this.coverUrl,
+    this.realTrack,
   });
 
   final String id;
@@ -20,6 +24,10 @@ class MockTrack {
   final String duration;
   final Color color;
   final bool liked;
+  final String? coverUrl;
+
+  /// 真实数据模式下的网易云曲目；Mock 曲目为 null。
+  final rust.UiTrack? realTrack;
 
   MockTrack copyWith({bool? liked}) => MockTrack(
     id: id,
@@ -29,6 +37,8 @@ class MockTrack {
     duration: duration,
     color: color,
     liked: liked ?? this.liked,
+    coverUrl: coverUrl,
+    realTrack: realTrack,
   );
 }
 
@@ -41,6 +51,8 @@ class MockCollection {
     required this.color,
     required this.icon,
     required this.tracks,
+    this.coverUrl,
+    this.onlineSource,
   });
 
   final String id;
@@ -50,6 +62,22 @@ class MockCollection {
   final Color color;
   final IconData icon;
   final List<MockTrack> tracks;
+  final String? coverUrl;
+
+  /// 非空表示这是真实在线数据（歌单/专辑/艺术家），id 为在线 id。
+  final String? onlineSource;
+
+  MockCollection withTracks(List<MockTrack> tracks) => MockCollection(
+    id: id,
+    title: title,
+    subtitle: subtitle,
+    kind: kind,
+    color: color,
+    icon: icon,
+    tracks: tracks,
+    coverUrl: coverUrl,
+    onlineSource: onlineSource,
+  );
 }
 
 class MockShelf {

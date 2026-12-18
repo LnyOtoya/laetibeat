@@ -613,6 +613,17 @@ class PlayerNotifier extends Notifier<PlayerState> {
     unawaited(_saveState());
   }
 
+  /// 将曲目追加到播放队列末尾；队列为空时直接开始播放。
+  void addToQueue(List<rust.UiTrack> tracks) {
+    if (tracks.isEmpty) return;
+    if (state.queue.isEmpty) {
+      load(tracks, 0, source: state.source);
+      return;
+    }
+    state = state.copyWith(queue: <rust.UiTrack>[...state.queue, ...tracks]);
+    unawaited(_saveQueue());
+  }
+
   /// 将曲目插入到当前曲目之后，作为下一首播放。
   void insertNext(List<rust.UiTrack> tracks) {
     if (tracks.isEmpty) return;

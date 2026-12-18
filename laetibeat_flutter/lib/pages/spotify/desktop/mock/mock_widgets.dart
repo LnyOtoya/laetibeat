@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
+import '../widgets/spotify_cover.dart';
 import 'mock_data.dart';
 
 final ValueNotifier<String?> mockToastNotifier = ValueNotifier<String?>(null);
@@ -124,6 +125,7 @@ class MockArtwork extends StatelessWidget {
     this.radius = SpotifyTokens.radiusLargerAll,
     this.circular = false,
     this.shadow,
+    this.coverUrl,
   });
 
   final Color color;
@@ -132,9 +134,27 @@ class MockArtwork extends StatelessWidget {
   final BorderRadiusGeometry radius;
   final bool circular;
   final List<BoxShadow>? shadow;
+  final String? coverUrl;
 
   @override
   Widget build(BuildContext context) {
+    final url = coverUrl?.trim() ?? '';
+    if (url.isNotEmpty) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: circular ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: circular ? null : radius,
+          boxShadow: shadow,
+        ),
+        child: SpotifyCover(
+          url: url,
+          size: size,
+          borderRadius: circular ? BorderRadius.circular(size) : radius,
+        ),
+      );
+    }
     return Container(
       width: size,
       height: size,
@@ -217,6 +237,7 @@ class _MockCardTileState extends State<MockCardTile> {
                                 icon: item.icon,
                                 size: size,
                                 circular: circular,
+                                coverUrl: item.coverUrl,
                                 shadow: circular
                                     ? null
                                     : const <BoxShadow>[
@@ -587,6 +608,7 @@ class _MockShortcutGridState extends State<MockShortcutGrid> {
                         icon: item.icon,
                         size: 64,
                         radius: BorderRadius.zero,
+                        coverUrl: item.coverUrl,
                         shadow: const <BoxShadow>[SpotifyTokens.cardShadow],
                       ),
                       const SizedBox(width: 12),
@@ -840,6 +862,7 @@ class _MockTrackRowState extends State<MockTrackRow> {
                             color: widget.track.color,
                             icon: Icons.music_note,
                             size: SpotifyTokens.trackArtworkSize,
+                            coverUrl: widget.track.coverUrl,
                             radius: SpotifyTokens.radiusBaseAll,
                           ),
                           const SizedBox(width: 12),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/core/services/window_service.dart';
 import 'package:laetibeat/features/settings/persistence.dart';
+import 'package:laetibeat/features/settings/spotify_preview_settings.dart';
 import 'package:laetibeat/pages/spotify/desktop/mock/mock_shell.dart';
 import 'package:laetibeat/pages/spotify/desktop/mock/mock_widgets.dart';
 import 'package:laetibeat/skins/spotify/design/theme/spotify_theme.dart';
@@ -40,7 +41,9 @@ Future<ProviderContainer> _pumpShell(WidgetTester tester, Size size) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    kSpotifyMockPreviewKey: true,
+  });
   final prefs = await SharedPreferences.getInstance();
   final container = ProviderContainer(
     overrides: [
