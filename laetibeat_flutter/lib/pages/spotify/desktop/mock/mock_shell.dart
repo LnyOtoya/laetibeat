@@ -909,6 +909,20 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     _restoreEntry(entry);
   }
 
+  void _toggleFullscreen() {
+    if (_fullscreen) {
+      setState(() {
+        _fullscreen = false;
+        _fullscreenLyrics = false;
+      });
+      return;
+    }
+    setState(() {
+      _fullscreen = true;
+      _fullscreenLyrics = _route == _MockRoute.lyrics;
+    });
+  }
+
   void _toggleShuffle() {
     if (_realMode) {
       ref.read(playerProvider.notifier).toggleShuffle();
@@ -980,9 +994,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
             _panel = _MockPanel.queue;
           }),
         ),
-        SpotifyShortcutAction.fullscreen => _guarded(
-          () => setState(() => _fullscreen = !_fullscreen),
-        ),
+        SpotifyShortcutAction.fullscreen => _guarded(_toggleFullscreen),
         SpotifyShortcutAction.mute => _guarded(_toggleMute),
         SpotifyShortcutAction.focusSearch => _focusSearch,
         SpotifyShortcutAction.explore => _guarded(_openExplore),
@@ -1352,10 +1364,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                         _panel = _MockPanel.queue;
                       }),
                       onLyrics: _openLyrics,
-                      onFullscreen: () => setState(() {
-                        _fullscreen = true;
-                        _fullscreenLyrics = false;
-                      }),
+                      onFullscreen: _toggleFullscreen,
                     ),
                   ),
                 ],
@@ -4499,22 +4508,7 @@ class _MockFullscreen extends StatelessWidget {
           final artistSize = (height * .024).clamp(16.0, 24.0);
           return Stack(
             children: <Widget>[
-              if (showLyrics)
-                Positioned.fill(
-                  child: SpotifyLyricsView(
-                    track: track,
-                    position: position,
-                    duration: duration,
-                    fontSize: 32,
-                    padding: EdgeInsets.fromLTRB(
-                      64,
-                      height * .25,
-                      64,
-                      height * .45,
-                    ),
-                  ),
-                )
-              else
+              if (!showLyrics)
                 Positioned.fill(
                   child: SpotifyBlurredCover(
                     url: track.coverUrl,
@@ -4584,7 +4578,20 @@ class _MockFullscreen extends StatelessWidget {
                     ),
                     Expanded(
                       child: showLyrics
-                          ? const SizedBox.shrink()
+                          ? ClipRect(
+                              child: SpotifyLyricsView(
+                                key: ValueKey<String>(
+                                  'fullscreen-lyrics-${track.id}',
+                                ),
+                                track: track,
+                                position: position,
+                                duration: duration,
+                                fontSize: 32,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                              ),
+                            )
                           : Align(
                               alignment: Alignment.bottomLeft,
                               child: Padding(
