@@ -4514,14 +4514,17 @@ class _MockFullscreen extends StatelessWidget {
                     ),
                   ),
                 )
-              else
+              else ...<Widget>[
                 Positioned.fill(
                   child: SpotifyBlurredCover(
                     url: track.coverUrl,
                     fallbackColor: Color.lerp(track.color, Colors.white, .18)!,
                   ),
                 ),
-              if (!showLyrics)
+                // 全屏统一暗色遮罩，避免只有下半部分被压暗、顶部漏出亮色。
+                Positioned.fill(
+                  child: ColoredBox(color: Colors.black.withValues(alpha: .34)),
+                ),
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -4530,13 +4533,14 @@ class _MockFullscreen extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: <Color>[
                           Colors.transparent,
-                          Colors.black.withValues(alpha: .72),
+                          Colors.black.withValues(alpha: .55),
                         ],
-                        stops: const <double>[.4, 1],
+                        stops: const <double>[.35, 1],
                       ),
                     ),
                   ),
                 ),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(48, 40, 48, 32),
                 child: Column(
