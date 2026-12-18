@@ -10,6 +10,9 @@
 - 共享在线层新增 `OnlineStyleTag`、`OnlineAlbumNewPage`、`onlineStyleListProvider`、`onlineAlbumNewestProvider`、`onlineAlbumNewProvider`、`onlineNeteaseRecentArtistsProvider`、`onlineHomeRecommendedPlaylistsProvider`，以及网易云歌单创建/改名/更新简介/删除和歌单曲目写后失效逻辑。
 - Spotify 桌面统一使用 Mock 壳 UI，通过 `spotifyMockPreviewProvider`（默认关闭）切换真实数据与 Mock 预览数据；真实模式接入首页（chips/shelves/新发行/全部新碟）、搜索、左侧音乐库（固定我喜欢的音乐、隐藏已下载、混排歌单/艺术家/专辑、关注艺术家、创建/编辑/删除歌单、收藏/关注）、歌单详情搜索/排序/编辑详情/添加歌曲/移除歌曲、播放队列与播放器控制、关于艺术家卡片、添加到播放列表弹窗、真实同步歌词（LRC 解析/翻译/罗马音/自动滚动/点击 seek/歌词卡）、设置页细化以及可自定义并持久化的桌面快捷键。
 - 新增 `docs/refactor-pages-features-layout-changes.md`，完整记录从重构到当前的全部增删改查与回退内容。
+- 新增 Spotify 桌面用户详情页：使用当前用户头像与用户信息（权限/普通用户、昵称、签名、等级/关注/粉丝/听歌数），展示“用户喜欢的音乐 / 创建的歌单 / 收藏的歌单 / 收藏的专辑”四个 shelf；顶部头像改为显示当前用户头像。
+- 完善 Spotify 桌面端首页与列表：最近播放使用完整歌曲/歌单/专辑/艺术家数据并支持查看全部；左侧音乐库折叠态显示完整列表并支持滚动；左右侧栏拖拽把手始终可用，右侧栏支持拖拽收缩与折叠。
+- 完整实现桌面端真实歌词展示：独立歌词页、全屏歌词、Now Playing 歌词卡统一使用 `onlineLyricProvider` 与 LRC 解析（翻译/罗马音/高亮/自动滚动/点击 seek），全屏歌词限制在顶部信息与底部控制区之间。
 
 - Linux 桌面通过 `audio_service_mpris` 接入标准 MPRIS，播放/暂停、上一首/下一首、进度与元数据由统一的 `audio_service` 媒体会话提供（Linux 手测待 Spotify 桌面 UI 完成后补）。
 - 新增独立的 `AudioFocusService`：用 `audio_session` 统一处理音频焦点、电话/其他应用打断、系统 duck 与耳机拔出，并区分用户主动暂停和系统暂停。
@@ -19,7 +22,10 @@
 - 结构调整：`pages` 按 Expressive/Spotify 与 desktop/mobile 收拢；`features` 承载共享业务 Provider；皮肤负责根主题与导航外观；`app_size.dart` 统一窗口断点；Expressive 与 Spotify 主题/设计 token 分离，保留旧桌面实现为历史页面而非默认入口。
 - Spotify 桌面皮肤入口固定为 `MockSpotifyShell`；设置页“Mock 预览”只切换数据来源（真实 Provider / `mock_data`），不再切换两套壳；旧 `SpotifyShell` 保留但不再挂载。
 - 桌面 Transfer 从三步简化 Mock 扩展为选择 → 导入中（进度/停止/继续）→ 结果（统计/未找到/待确认）；桌面设置页扩展播放/显示/导入存储/快捷键/预览分组；快捷键改为 Provider 驱动并支持录制、冲突交换、恢复默认。
-- 工作区已将 `5ca7f77`、`9ad278e`、`23cbe4e` 三次全屏封面背景调整回退到 `5fcee12` 版本（`mock_shell.dart`、`spotify_cover.dart`），该回退尚未提交。
+- 全屏封面背景已回退 `5ca7f77`/`9ad278e`/`23cbe4e` 三次滤镜尝试并提交（`51b0648`），随后改为整屏统一的纯黑色 45% 透明遮罩、不再使用渐变（`135403f`）；全屏歌词改为独立裁剪滚动区域并统一从歌词页进入全屏歌词的行为（`4234eea`）。
+- 首页数据在页面切换期间保持存活，打开/返回首页不自动刷新；点击顶部主页按钮时清空 host 缓存并刷新首页相关 Provider（`cbff72f`）。
+- 桌面左侧音乐库分页大小对齐移动端（歌单 30、专辑 25、艺术家 30，`cb2d6a4`）；折叠态展示完整可见条目并可滚动（`a910b68`）；轨道序号两位及以上使用单行缩放显示，首页卡片副标题单行省略并增加行高余量（`cbff72f`、`28345a2`）。
+- 头像菜单移除“探索”项与对应快捷键，新增“用户详情”入口；快捷键列表同步移除 Explore 动作（`4fab7e7`）。
 - 评估共享核心 / 跨平台 SDK 抽取后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支，主线继续使用现有 Rust 适配层 + Flutter 编排。
 - 播放引擎统一为 `mpv_audio_kit`（libmpv + FFmpeg）：桌面与移动端共用 `MpvAudioBackend`，移除 `media_kit`、`just_audio` 两套后端及按平台切换逻辑。
 - 系统媒体会话统一由 `audio_service` 持有；mpv 自身 `MediaSession` 保持关闭，Android Manifest 移除 `MpvMediaSessionService`，避免双前台服务与重复音频焦点。
@@ -32,12 +38,18 @@
 
 - 删除 `lib/pages/desktop/desktop_app.dart`、旧桌面设置页、旧 `lib/pages/mobile/settings/mobile_settings_page.dart`、`lib/design/tokens/app_breakpoints.dart`、`lib/widgets/app_update/app_update_service.dart` 等旧入口/重复文件；旧的 `lib/skins/spotify_desktop/**` 目录拆分迁移到 `lib/pages/spotify/**` 与 `lib/skins/spotify/design/**`。
 - 左侧音乐库真实模式不再显示“已下载”固定项（Mock 预览保留）。
+- 删除 6 篇过时历史文档（旧架构审查、业务/UI 分离复审、后端/播放引擎评估、gomusic 迁移设计、旧皮肤架构），并清理相关引用。
 
 ### Fixed
 
 - 修复 Spotify Mock 桌面壳窄窗口布局溢出与多尺寸稳定性问题；修复 `materialTapTargetSize` 导致的播放器条溢出。
 - 修复歌单/专辑/艺术家真实数据在 Mock 壳中的映射、封面显示、收藏/关注状态刷新、歌词平台 ID 解析与艺术家 ID 映射问题。
 - 修复 Transfer 页面流程状态与导入进度展示。
+- 修复全屏歌词滚动溢出（歌词限制在顶部信息与底部控制区之间）。
+- 修复歌曲列表序号两位数以上竖排换行、首页卡片副标题过长溢出及单行副标题 1px RenderFlex 溢出。
+- 修复折叠态音乐库只显示 12 条且无法滚动、折叠后左侧栏无拖拽把手、右侧栏无法拖拽折叠/收缩的问题。
+- 修复首页“最近播放”查看全部只显示每类前 6 条的问题；修复首页打开/返回自动刷新、最近播放数据 Provider 被自动销毁导致重复请求的问题。
+- 修复用户头像未显示、Explore 入口多余的问题。
 
 - 修复桌面音量把 0..1 直接写入 mpv（实际刻度 0..100）导致音量过小的问题。
 - 修复码率把 bps 当作 Kbps 显示、数值大 1000 倍的问题。
