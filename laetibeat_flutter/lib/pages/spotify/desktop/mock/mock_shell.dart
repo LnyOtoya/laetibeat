@@ -1622,10 +1622,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         ref.watch(onlineStyleListProvider).value ?? const <OnlineStyleTag>[];
 
     final recentItems = <MockCollection>[
-      ...recentPlaylists.take(6).map(realPlaylistCollection),
-      ...recentAlbums.take(6).map(realAlbumCollection),
-      ...recentArtists.take(6).map(realArtistCollection),
-      ...recentSongs.take(6).map(realTrackCollection),
+      ...recentPlaylists.map(realPlaylistCollection),
+      ...recentAlbums.map(realAlbumCollection),
+      ...recentArtists.map(realArtistCollection),
+      ...recentSongs.map(realTrackCollection),
     ];
     final shelves = <MockShelf>[
       if (recentItems.isNotEmpty) MockShelf(title: '最近播放', items: recentItems),
