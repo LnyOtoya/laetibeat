@@ -1724,7 +1724,9 @@ class _MockArtistPageState extends ConsumerState<_MockArtistPage> {
                   MockArtwork(
                     color: collection.color,
                     icon: Icons.person,
-                    size: heroHeight,
+                    // 用 Hero 实际宽度作为解码尺寸，桌面宽屏下避免按 hero 高度
+                    // 解码小图后横向拉伸导致模糊。
+                    size: constraints.maxWidth,
                     coverUrl: collection.coverUrl,
                     radius: BorderRadius.zero,
                   ),

@@ -180,7 +180,7 @@ class _UserHero extends StatelessWidget {
               MockArtwork(
                 color: mockColorForId(profile.uid.toString()),
                 icon: Icons.person,
-                size: heroHeight,
+                size: constraints.maxWidth,
                 coverUrl: profile.avatarUrl.trim().isEmpty
                     ? null
                     : profile.avatarUrl,
