@@ -136,7 +136,7 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
   }
 
   Future<void> _pickFadeSeconds({required bool fadeIn}) async {
-    const options = <int>[1, 2, 3, 5, 8];
+    const options = <int>[1, 2, 3, 4, 5];
     final fade = ref.read(fadeSettingsProvider);
     final current = fadeIn ? fade.fadeInSeconds : fade.fadeOutSeconds;
     final picked = await showDialog<int>(

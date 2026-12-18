@@ -16,6 +16,7 @@ class MpvAudioBackend
     implements
         PlaybackBackend,
         AudioEffectsController,
+        FadeEffectsController,
         UserPauseSource,
         AudioDuckController,
         GaplessPlaybackController {
@@ -30,7 +31,7 @@ class MpvAudioBackend
       ),
     );
     _playlistSubscription = _player.stream.playlist.listen(_onPlaylistChanged);
-    unawaited(_applyEqualizer());
+    unawaited(_applyAudioEffects());
     unawaited(setGaplessEnabled(_gaplessEnabled));
   }
 
@@ -71,6 +72,9 @@ class MpvAudioBackend
     _equalizerFrequencies.length,
     0,
   );
+  Duration _fadeInDuration = Duration.zero;
+  Duration? _fadeOutStart;
+  Duration? _fadeOutDuration;
   Future<void> _effectWriteTail = Future<void>.value();
 
   @override
@@ -163,7 +167,7 @@ class MpvAudioBackend
 
       // 滤波器链跨文件保留，但部分平台在首次 load 前写入会失败；
       // 装载成功后补一次，保证设置页的增益立即生效。
-      unawaited(_applyEqualizer());
+      unawaited(_applyAudioEffects());
     });
   }
 
@@ -379,7 +383,7 @@ class MpvAudioBackend
   @override
   Future<void> setEqualizerEnabled(bool enabled) async {
     _equalizerEnabled = enabled;
-    await _applyEqualizer();
+    await _applyAudioEffects();
   }
 
   @override
@@ -388,13 +392,45 @@ class MpvAudioBackend
     final gains = List<double>.of(_equalizerGains);
     gains[index] = gain.clamp(-12.0, 12.0);
     _equalizerGains = gains;
-    await _applyEqualizer();
+    await _applyAudioEffects();
   }
 
-  Future<void> _applyEqualizer() {
+  @override
+  Future<void> configureFade({
+    Duration fadeIn = Duration.zero,
+    Duration? fadeOutStart,
+    Duration? fadeOutDuration,
+  }) async {
+    final normalizedFadeIn = fadeIn > Duration.zero ? fadeIn : Duration.zero;
+    final hasFadeOut =
+        fadeOutStart != null &&
+        fadeOutDuration != null &&
+        fadeOutDuration > Duration.zero;
+    final nextFadeOutStart = hasFadeOut
+        ? (fadeOutStart < Duration.zero ? Duration.zero : fadeOutStart)
+        : null;
+    final nextFadeOutDuration = hasFadeOut ? fadeOutDuration : null;
+    if (_fadeInDuration == normalizedFadeIn &&
+        _fadeOutStart == nextFadeOutStart &&
+        _fadeOutDuration == nextFadeOutDuration) {
+      return;
+    }
+    _fadeInDuration = normalizedFadeIn;
+    _fadeOutStart = nextFadeOutStart;
+    _fadeOutDuration = nextFadeOutDuration;
+    await _applyAudioEffects();
+  }
+
+  Future<void> _applyAudioEffects() {
     // 构造当时的快照；滤波器写入串行化，避免构造/open/设置页三者竞争
     // 导致后一次写入被前一次覆盖。
     final effects = <mpv.AudioEffect>[
+      if (_fadeInDuration > Duration.zero)
+        mpv.AfadeEffect(
+          type: mpv.AfadeType.in_,
+          curve: mpv.AfadeCurve.qua,
+          duration: _fadeInDuration,
+        ),
       if (_equalizerEnabled)
         for (var i = 0; i < _equalizerFrequencies.length; i++)
           mpv.EqualizerEffect(
@@ -403,6 +439,13 @@ class MpvAudioBackend
             width: 1.4,
             widthType: mpv.EqualizerWidthType.q,
           ),
+      if (_fadeOutStart != null && _fadeOutDuration != null)
+        mpv.AfadeEffect(
+          type: mpv.AfadeType.out,
+          curve: mpv.AfadeCurve.tri,
+          duration: _fadeOutDuration!,
+          startTime: _fadeOutStart!,
+        ),
     ];
     final operation = _effectWriteTail.then(
       (_) => _player.setAudioEffects(effects),
@@ -410,7 +453,7 @@ class MpvAudioBackend
     _effectWriteTail = operation.then<void>(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {
-        debugPrint('应用均衡器失败: $error');
+        debugPrint('应用音频效果失败: $error');
       },
     );
     return _effectWriteTail;

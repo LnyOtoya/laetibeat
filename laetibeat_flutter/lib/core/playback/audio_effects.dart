@@ -17,3 +17,16 @@ abstract interface class AudioEffectsController {
   /// 设置某个频段的增益，单位 dB。
   Future<void> setEqualizerBandGain(int index, double gain);
 }
+
+/// 基于音频滤镜链的淡入淡出控制（mpv/FFmpeg `afade`）。
+abstract interface class FadeEffectsController {
+  /// 配置当前曲目的淡入与淡出滤镜。
+  ///
+  /// [fadeIn] 为轨首淡入时长，`Duration.zero` 关闭；
+  /// [fadeOutStart] 与 [fadeOutDuration] 同时为空或非正时关闭淡出。
+  Future<void> configureFade({
+    Duration fadeIn = Duration.zero,
+    Duration? fadeOutStart,
+    Duration? fadeOutDuration,
+  });
+}
