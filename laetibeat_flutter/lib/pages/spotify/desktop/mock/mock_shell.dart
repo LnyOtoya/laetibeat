@@ -4523,10 +4523,9 @@ class _MockFullscreen extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: <Color>[
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: .72),
+                          Colors.black.withValues(alpha: .35),
+                          Colors.black.withValues(alpha: .8),
                         ],
-                        stops: const <double>[.4, 1],
                       ),
                     ),
                   ),
