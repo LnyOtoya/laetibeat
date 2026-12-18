@@ -512,6 +512,36 @@ abstract class AppLocalizations {
   /// **'Switch between light and dark, or follow the system default'**
   String get appThemeSupporting;
 
+  /// No description provided for @skinSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface theme'**
+  String get skinSettingsTitle;
+
+  /// No description provided for @skinExpressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Material 3 Expressive'**
+  String get skinExpressive;
+
+  /// No description provided for @skinExpressiveSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Default theme'**
+  String get skinExpressiveSupporting;
+
+  /// No description provided for @skinSpotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Spotify'**
+  String get skinSpotify;
+
+  /// No description provided for @skinSpotifySupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview theme'**
+  String get skinSpotifySupporting;
+
   /// No description provided for @colorPaletteGroup.
   ///
   /// In en, this message translates to:
@@ -728,6 +758,48 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
+  /// No description provided for @settingsGroupInterface.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface'**
+  String get settingsGroupInterface;
+
+  /// No description provided for @settingsGroupPlayerContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Player & content'**
+  String get settingsGroupPlayerContent;
+
+  /// No description provided for @settingsGroupPersonalization.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalization'**
+  String get settingsGroupPersonalization;
+
+  /// No description provided for @settingsGroupPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback'**
+  String get settingsGroupPlayback;
+
+  /// No description provided for @settingsGroupDataAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & accounts'**
+  String get settingsGroupDataAccounts;
+
+  /// No description provided for @settingsGroupSystemAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'System & about'**
+  String get settingsGroupSystemAbout;
+
+  /// No description provided for @settingsGroupSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsGroupSystem;
+
   /// No description provided for @settingsAppearance.
   ///
   /// In en, this message translates to:
@@ -781,6 +853,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Storage & cache'**
   String get settingsStorage;
+
+  /// No description provided for @cacheCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current cache'**
+  String get cacheCurrent;
+
+  /// No description provided for @cacheLocalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Local cache'**
+  String get cacheLocalLabel;
+
+  /// No description provided for @cacheSubsonicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Subsonic cache'**
+  String get cacheSubsonicLabel;
+
+  /// No description provided for @cacheLxLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'LX cache'**
+  String get cacheLxLabel;
+
+  /// No description provided for @cacheUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get cacheUnlimited;
+
+  /// No description provided for @cacheClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cache'**
+  String get cacheClean;
+
+  /// No description provided for @cacheRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan'**
+  String get cacheRescan;
+
+  /// No description provided for @cacheClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear failed: {error}'**
+  String cacheClearFailed(String error);
 
   /// No description provided for @cacheManagement.
   ///
@@ -1016,6 +1136,30 @@ abstract class AppLocalizations {
   /// **'Reset equalizer'**
   String get equalizerReset;
 
+  /// No description provided for @audioProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio processing'**
+  String get audioProcessing;
+
+  /// No description provided for @equalizerDesktopUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalizer is not supported by the current desktop audio backend'**
+  String get equalizerDesktopUnsupported;
+
+  /// No description provided for @audioOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio output'**
+  String get audioOutput;
+
+  /// No description provided for @audioOutputSystemDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the system default output device'**
+  String get audioOutputSystemDefault;
+
   /// No description provided for @fadeInOut.
   ///
   /// In en, this message translates to:
@@ -1027,6 +1171,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fade out near the end and fade in when a track starts'**
   String get fadeInOutSupporting;
+
+  /// No description provided for @fadeInOutToggleSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoothly adjust volume when changing tracks or pausing'**
+  String get fadeInOutToggleSupporting;
 
   /// No description provided for @fadeIn.
   ///

@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/source_links.dart';
 import '../app_update/app_update_dialog.dart';
-import 'app_info_provider.dart';
+import '../../features/settings/app_info_provider.dart';
 import 'settings_pane.dart';
 
 //关于

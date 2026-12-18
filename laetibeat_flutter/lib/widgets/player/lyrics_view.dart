@@ -7,9 +7,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 
-import 'lyric_provider.dart';
-import 'player_provider.dart';
-import '../settings/lyrics_settings.dart';
+import '../../features/player/lyric_provider.dart';
+import '../../features/player/player_provider.dart';
+import '../../features/settings/lyrics_settings.dart';
 
 /// 歌词渲染视图(可复用):供播放面板内联展示使用。
 /// 同步歌词由 flutter_lyric 的 [LyricView] 渲染(Apple Music 预设);

@@ -4,9 +4,9 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import 'player/cover_provider.dart';
-import 'player/player_provider.dart';
-import 'remote_browser_provider.dart';
+import '../features/player/cover_provider.dart';
+import '../features/player/player_provider.dart';
+import '../features/library/remote_browser_provider.dart';
 
 /// 远端音乐库:艺术家 → 专辑 → 曲目,全部按需加载。
 class RemoteLibraryView extends ConsumerStatefulWidget {

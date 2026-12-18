@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/core/playback/audio_effects.dart';
 import 'package:laetibeat/core/providers/playback_backend_provider.dart';
-import 'package:laetibeat/widgets/settings/equalizer_settings.dart';
-import 'package:laetibeat/widgets/settings/persistence.dart';
-import 'package:laetibeat/widgets/player/playback_backend.dart';
+import 'package:laetibeat/features/settings/equalizer_settings.dart';
+import 'package:laetibeat/features/settings/persistence.dart';
+import 'package:laetibeat/core/playback/playback_backend.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

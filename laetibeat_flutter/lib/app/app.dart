@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'skin/app_skin.dart';
-import 'app_form_factor.dart';
+import 'skin/app_skin_provider.dart';
 import 'skin/app_skin_registry.dart';
 
 /// 应用根节点：只负责选择皮肤。
@@ -14,10 +14,7 @@ class LaetibeatApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final formFactor = ref.watch(appFormFactorProvider);
-    final skinId = formFactor == AppFormFactor.desktop
-        ? AppSkinId.spotifyDesktop
-        : AppSkinId.expressive;
+    final skinId = ref.watch(appSkinProvider);
     final skin = ref.watch(appSkinRegistryProvider).skinFor(skinId);
     return KeyedSubtree(
       key: ValueKey<AppSkinId>(skinId),

@@ -109,8 +109,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/music/lyric", get(lyric))
         .route("/api/v1/song/wiki", get(song_wiki))
         .route("/api/v1/song/wiki/info", get(song_wiki))
+        .route("/api/v1/style/list", get(style_list))
         .route("/api/v1/style/detail", get(style_detail))
         .route("/api/v1/style/songs", get(style_songs))
+        .route("/api/v1/album/newest", get(album_newest))
+        .route("/api/v1/album/new", get(album_new))
         .route("/api/v1/sheet/list", get(sheet_list))
         .route("/api/v1/sheet/preview", get(sheet_preview))
         .route("/api/v1/login/qr", get(qr_create))
@@ -165,11 +168,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/user/recent/songs", get(recent_songs))
         .route("/api/v1/user/recent/playlists", get(recent_playlists))
         .route("/api/v1/user/recent/albums", get(recent_albums))
+        .route("/api/v1/user/recent/artists", get(recent_artists))
         .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
         .route("/api/v1/playlist/status", get(playlist_favorite_status))
         .route("/api/v1/playlist/subscribe", post(set_playlist_favorite))
         .route("/api/v1/playlist/create", post(create_playlist))
+        .route("/api/v1/playlist/update", post(update_playlist))
+        .route("/api/v1/playlist/delete", post(delete_playlist))
         .route("/api/v1/playlist/tracks", post(set_playlist_tracks))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
@@ -888,6 +894,28 @@ async fn similar_songs(
     })))
 }
 
+fn first_array_at(value: &Value, paths: &[&str]) -> Vec<Value> {
+    for path in paths {
+        let found = value.pointer(path).and_then(Value::as_array);
+        if let Some(items) = found {
+            if !items.is_empty() {
+                return items.clone();
+            }
+        }
+    }
+    Vec::new()
+}
+
+fn online_albums_from_body(body: &Value) -> Vec<Value> {
+    for path in ["/albums", "/data/albums", "/data/newAlbums", "/newAlbums"] {
+        let items = array_at(body, path);
+        if !items.is_empty() {
+            return items;
+        }
+    }
+    Vec::new()
+}
+
 fn songs_at(body: &Value, paths: &[&str]) -> Vec<Value> {
     for path in paths {
         let songs = array_at(body, path);
@@ -1321,6 +1349,41 @@ async fn user_profile_playlists(
     })))
 }
 
+async fn style_list(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .style_list(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let raw = first_array_at(
+        data,
+        &["/tags", "/tagList", "/styleList", "/list", "/categories"],
+    );
+    let raw = if raw.is_empty() {
+        data.as_array().cloned().unwrap_or_default()
+    } else {
+        raw
+    };
+    let tags = raw
+        .into_iter()
+        .filter_map(|item| {
+            let name = first_string(&item, &["name", "tagName", "tag_name", "text", "title"]);
+            if name.trim().is_empty() {
+                return None;
+            }
+            let id = first_string(&item, &["id", "tagId", "tag_id"]);
+            Some(json!({ "id": id, "name": name }))
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "tags": tags }
+    })))
+}
+
 async fn style_detail(
     State(state): State<SharedState>,
     Query(params): Query<StyleParams>,
@@ -1364,6 +1427,76 @@ async fn style_songs(
         "code": 200,
         "msg": "ok",
         "data": { "songs": songs, "page": page }
+    })))
+}
+
+async fn album_newest(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .album_newest(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    let albums = online_albums_from_body(&response.body)
+        .into_iter()
+        .map(|item| map_ne_album(&item))
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "albums": albums }
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct AlbumNewParams {
+    area: Option<String>,
+    limit: Option<i64>,
+    offset: Option<i64>,
+}
+
+async fn album_new(
+    State(state): State<SharedState>,
+    Query(params): Query<AlbumNewParams>,
+) -> ApiResult {
+    let area = match params
+        .area
+        .as_deref()
+        .unwrap_or("ALL")
+        .to_uppercase()
+        .as_str()
+    {
+        "ZH" => "ZH",
+        "EA" => "EA",
+        "KR" => "KR",
+        "JP" => "JP",
+        _ => "ALL",
+    };
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .album_new(
+            &NcmQuery::new()
+                .param("area", area)
+                .param("limit", &limit.to_string())
+                .param("offset", &offset.to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    let albums = online_albums_from_body(&response.body)
+        .into_iter()
+        .map(|item| map_ne_album(&item))
+        .collect::<Vec<_>>();
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let total = first_i64(&response.body, &["total"])
+        .or_else(|| first_i64(data, &["total"]))
+        .unwrap_or(albums.len() as i64);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "albums": albums, "total": total }
     })))
 }
 
@@ -2790,9 +2923,6 @@ async fn create_playlist(
         .filter(|value| !value.is_empty())
         .map(str::to_string)
         .collect::<Vec<_>>();
-    if track_ids.is_empty() {
-        return Err(api_error(StatusCode::BAD_REQUEST, "歌曲 ID 不能为空"));
-    }
     if track_ids.len() > 1000 {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
@@ -2828,26 +2958,138 @@ async fn create_playlist(
         ));
     }
 
-    let added = client
-        .playlist_tracks(
-            &NcmQuery::new()
-                .param("op", "add")
-                .param("pid", &playlist_id)
-                .param("tracks", &track_ids.join(",")),
-        )
-        .await
-        .map_err(ncm_error)?;
-    if let Some(message) = ncm_failure_message(&added.body, "网易云未接受添加歌曲") {
-        let _ = client
-            .playlist_delete(&NcmQuery::new().param("id", &playlist_id))
-            .await;
-        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    if !track_ids.is_empty() {
+        let added = client
+            .playlist_tracks(
+                &NcmQuery::new()
+                    .param("op", "add")
+                    .param("pid", &playlist_id)
+                    .param("tracks", &track_ids.join(",")),
+            )
+            .await
+            .map_err(ncm_error)?;
+        if let Some(message) = ncm_failure_message(&added.body, "网易云未接受添加歌曲") {
+            let _ = client
+                .playlist_delete(&NcmQuery::new().param("id", &playlist_id))
+                .await;
+            return Err(api_error(StatusCode::BAD_GATEWAY, message));
+        }
     }
 
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
         "data": { "id": playlist_id, "name": name }
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdatePlaylistParams {
+    id: String,
+    name: Option<String>,
+    desc: Option<String>,
+}
+
+fn escape_json_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+async fn update_playlist(
+    State(state): State<SharedState>,
+    Query(params): Query<UpdatePlaylistParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let detail = client
+        .playlist_detail(&NcmQuery::new().param("id", id))
+        .await
+        .map_err(ncm_error)?;
+    let playlist = detail.body.get("playlist").unwrap_or(&Value::Null);
+    let current_name = first_string(playlist, &["name"]);
+    let current_desc = first_string(playlist, &["description"]);
+    let name = params
+        .name
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or(current_name.as_str());
+    let desc = params.desc.as_deref().unwrap_or(current_desc.as_str());
+    if name.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单名不能为空"));
+    }
+    if name.chars().count() > 40 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌单名不能超过 40 个字符",
+        ));
+    }
+    if desc.chars().count() > 1000 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌单简介不能超过 1000 个字符",
+        ));
+    }
+    let response = client
+        .playlist_update(
+            &NcmQuery::new()
+                .param("id", id)
+                .param("name", &escape_json_string(name))
+                .param("desc", &escape_json_string(desc))
+                .param("tags", ""),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受修改歌单") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "id": id, "name": name, "description": desc }
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct PlaylistIdParams {
+    id: String,
+}
+
+async fn delete_playlist(
+    State(state): State<SharedState>,
+    Query(params): Query<PlaylistIdParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .playlist_delete(&NcmQuery::new().param("id", id))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受删除歌单") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "id": id }
     })))
 }
 
@@ -3544,6 +3786,81 @@ async fn recent_playlists(
     })))
 }
 
+async fn recent_artists(
+    State(state): State<SharedState>,
+    Query(params): Query<ListParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(100).clamp(1, 200).to_string();
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .record_recent_song(&NcmQuery::new().param("limit", &limit))
+        .await
+        .map_err(ncm_error)?;
+    let songs = songs_at(
+        &response.body,
+        &["/data/list", "/data/songs", "/list", "/songs", "/data"],
+    );
+    let mut order: Vec<(String, String, String, i64)> = Vec::new();
+    let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for entry in songs {
+        let song = entry
+            .get("song")
+            .or_else(|| entry.get("songInfo"))
+            .or_else(|| entry.get("data"))
+            .unwrap_or(&entry);
+        let artists = song
+            .get("ar")
+            .or_else(|| song.get("artists"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for artist in artists {
+            let id = first_string(&artist, &["id"]);
+            let name = first_string(&artist, &["name"]);
+            if name.trim().is_empty() {
+                continue;
+            }
+            let cover = normalize_https(&first_string(
+                &artist,
+                &["picUrl", "img1v1Url", "avatar", "cover"],
+            ));
+            let key = if id.is_empty() {
+                format!("name:{name}")
+            } else {
+                id.clone()
+            };
+            if let Some(&position) = index.get(&key) {
+                order[position].3 += 1;
+                if order[position].2.is_empty() && !cover.is_empty() {
+                    order[position].2 = cover;
+                }
+                continue;
+            }
+            index.insert(key, order.len());
+            order.push((id, name, cover, 1));
+        }
+    }
+    let artists = order
+        .into_iter()
+        .take(50)
+        .map(|(id, name, cover, count)| {
+            json!({
+                "id": id,
+                "name": name,
+                "cover": cover,
+                "count": count,
+                "source": "netease",
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "artists": artists }
+    })))
+}
+
 async fn recent_albums(
     State(state): State<SharedState>,
     Query(params): Query<ListParams>,
@@ -3950,9 +4267,8 @@ fn map_search_body(body: &Value) -> Value {
 fn map_ne_song(song: &Value) -> Value {
     let id = first_value(song, &["id"]);
     let name = first_string(song, &["name"]);
-    let artists = song
-        .get("ar")
-        .or_else(|| song.get("artists"))
+    let artist_items = song.get("ar").or_else(|| song.get("artists"));
+    let artists = artist_items
         .and_then(Value::as_array)
         .map(|items| {
             items
@@ -3961,6 +4277,12 @@ fn map_ne_song(song: &Value) -> Value {
                 .collect::<Vec<_>>()
                 .join("/")
         })
+        .unwrap_or_default();
+    let artist_id = artist_items
+        .and_then(Value::as_array)
+        .and_then(|items| items.first())
+        .and_then(|item| item.get("id"))
+        .map(value_string)
         .unwrap_or_default();
     let album = song.get("al").or_else(|| song.get("album"));
     let album_name = album
@@ -4000,6 +4322,7 @@ fn map_ne_song(song: &Value) -> Value {
         "id": platform_id,
         "name": name,
         "artist": artists,
+        "artist_id": artist_id,
         "album": album_name,
         "album_id": album_id,
         "duration": duration,

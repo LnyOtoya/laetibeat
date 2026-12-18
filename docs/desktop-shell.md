@@ -1,7 +1,7 @@
 # 桌面端 Shell 设计
 
-> 最后更新：2026-12-06
-> 状态：Phase 1 Shell 骨架已落地；网易云内容页按目的地逐步接入。
+> 最后更新：2026-12-18
+> 状态：Expressive 桌面 Shell 位于 `lib/pages/expressive/desktop/`；Spotify 桌面端已统一为 `MockSpotifyShell`（见 `docs/spotify-desktop-skin.md`）。本文档中的 `lib/pages/desktop/` 为旧路径，对应文件已迁入 `lib/pages/expressive/desktop/`。
 
 ## 1. 目标
 
@@ -111,6 +111,14 @@ Phase 1 只保留一级导航：
 - 占据剩余空间；
 - 内容内部使用 `LayoutBuilder` / `AppSizeClass` 调整网格列数和信息密度。
 
+### 窄窗口收敛
+
+- 侧栏与播放器 Dock 不能同时放下时，按“播放优先”先收起侧栏；
+- 播放器 Dock 单独也放不下时收起 Dock，由底部 MiniPlayer 接管播放控制；
+- 两者都放不下时，内容区占满窗口；
+- 标题栏按钮反映实际显示状态；窄窗口下点击被收起的侧栏按钮会让 Dock 让位；
+- 用户原来的显隐偏好保留，窗口恢复宽度后自动按偏好重新显示。
+
 ### 拖拽手柄
 
 - 8px 命中区域；
@@ -152,7 +160,7 @@ desktop.dock.width
 ## 8. 目录规划
 
 ```text
-lib/pages/desktop/
+lib/pages/expressive/desktop/
   desktop_app.dart                 # 桌面 Shell 入口
   desktop_navigation.dart          # 目的地、侧栏分组、模式映射
   desktop_title_bar.dart           # 顶部栏

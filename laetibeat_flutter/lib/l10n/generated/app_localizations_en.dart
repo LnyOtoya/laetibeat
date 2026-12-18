@@ -234,6 +234,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Switch between light and dark, or follow the system default';
 
   @override
+  String get skinSettingsTitle => 'Interface theme';
+
+  @override
+  String get skinExpressive => 'Material 3 Expressive';
+
+  @override
+  String get skinExpressiveSupporting => 'Default theme';
+
+  @override
+  String get skinSpotify => 'Spotify';
+
+  @override
+  String get skinSpotifySupporting => 'Preview theme';
+
+  @override
   String get colorPaletteGroup => 'Color';
 
   @override
@@ -344,6 +359,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
+  String get settingsGroupInterface => 'Interface';
+
+  @override
+  String get settingsGroupPlayerContent => 'Player & content';
+
+  @override
+  String get settingsGroupPersonalization => 'Personalization';
+
+  @override
+  String get settingsGroupPlayback => 'Playback';
+
+  @override
+  String get settingsGroupDataAccounts => 'Data & accounts';
+
+  @override
+  String get settingsGroupSystemAbout => 'System & about';
+
+  @override
+  String get settingsGroupSystem => 'System';
+
+  @override
   String get settingsAppearance => 'Appearance';
 
   @override
@@ -371,6 +407,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStorage => 'Storage & cache';
+
+  @override
+  String get cacheCurrent => 'Current cache';
+
+  @override
+  String get cacheLocalLabel => 'Local cache';
+
+  @override
+  String get cacheSubsonicLabel => 'Subsonic cache';
+
+  @override
+  String get cacheLxLabel => 'LX cache';
+
+  @override
+  String get cacheUnlimited => 'Unlimited';
+
+  @override
+  String get cacheClean => 'Clear cache';
+
+  @override
+  String get cacheRescan => 'Rescan';
+
+  @override
+  String cacheClearFailed(String error) {
+    return 'Clear failed: $error';
+  }
 
   @override
   String get cacheManagement => 'Cache management';
@@ -490,11 +552,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get equalizerReset => 'Reset equalizer';
 
   @override
+  String get audioProcessing => 'Audio processing';
+
+  @override
+  String get equalizerDesktopUnsupported =>
+      'Equalizer is not supported by the current desktop audio backend';
+
+  @override
+  String get audioOutput => 'Audio output';
+
+  @override
+  String get audioOutputSystemDefault => 'Use the system default output device';
+
+  @override
   String get fadeInOut => 'Fade in/out';
 
   @override
   String get fadeInOutSupporting =>
       'Fade out near the end and fade in when a track starts';
+
+  @override
+  String get fadeInOutToggleSupporting =>
+      'Smoothly adjust volume when changing tracks or pausing';
 
   @override
   String get fadeIn => 'Fade in';

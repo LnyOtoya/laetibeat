@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/app/app_mode.dart';
-import 'package:laetibeat/widgets/settings/mode_host.dart';
-import 'package:laetibeat/widgets/settings/online_settings.dart';
-import 'package:laetibeat/widgets/settings/persistence.dart';
+import 'package:laetibeat/features/settings/mode_host.dart';
+import 'package:laetibeat/features/online/online_settings.dart';
+import 'package:laetibeat/features/settings/persistence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

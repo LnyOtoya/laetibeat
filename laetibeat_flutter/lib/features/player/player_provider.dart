@@ -1,0 +1,1504 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
+import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
+import 'package:laetibeat/src/rust/api/simple.dart' as rust;
+import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
+
+import '../../core/playback/playback_fade_controller.dart';
+import '../../core/providers/playback_backend_provider.dart';
+import '../settings/persistence.dart';
+import '../library/subsonic_provider.dart';
+import '../home/recommendation_provider.dart';
+import '../settings/fade_settings.dart';
+import '../settings/lx_settings.dart';
+import '../online/online_provider.dart';
+import '../online/online_settings.dart';
+import '../../core/playback/playback_backend.dart';
+import 'playback_session_tracker.dart';
+import '../online/lx_track.dart';
+import '../online/lx_search_provider.dart';
+import 'playback_stats.dart';
+
+//播放状态:当前曲目/播放中/进度/来源/队列
+//三页右侧播放面板 + 全屏页都读同一份,保证"相互联系"
+class PlayerState {
+  final List<rust.UiTrack> queue;
+  final int currentIndex;
+  final bool isPlaying;
+
+  /// 当前曲目是否只是试听片段（网易云未登录/无会员）。
+  final bool isPreview;
+  final Duration position;
+  final Duration duration;
+  final Duration bufferedPosition;
+  final PlaybackPhase phase;
+  final String source; //播放来源(如'曲目'/'recently add'),由启动播放处设置
+
+  /// 当前音频输出设备
+  final AudioDeviceInfo? audioDevice;
+
+  /// 当前可用音频设备列表
+  final List<AudioDeviceInfo> audioDevices;
+
+  /// 当前媒体音频参数(声道/采样率)
+  final AudioParamsInfo? audioParams;
+
+  /// 当前媒体音频码率(Kbps)
+  final double? audioBitrate;
+
+  /// 是否随机播放(打乱队列顺序切下一首)
+  final bool shuffle;
+
+  /// 当前重复模式(顺序/单曲/列表)
+  final PlaybackRepeatMode repeatMode;
+
+  /// 最近一次播放错误，供全局 SnackBar 提示；成功后清空。
+  final String? errorMessage;
+
+  const PlayerState({
+    this.queue = const <rust.UiTrack>[],
+    this.currentIndex = 0,
+    this.isPlaying = false,
+    this.isPreview = false,
+    this.position = Duration.zero,
+    this.duration = Duration.zero,
+    this.bufferedPosition = Duration.zero,
+    this.phase = PlaybackPhase.idle,
+    this.source = '曲目',
+    this.audioDevice,
+    this.audioDevices = const <AudioDeviceInfo>[],
+    this.audioParams,
+    this.audioBitrate,
+    this.shuffle = false,
+    this.repeatMode = PlaybackRepeatMode.off,
+    this.errorMessage,
+  });
+
+  rust.UiTrack? get current => queue.isEmpty ? null : queue[currentIndex];
+
+  /// copyWith 的"未传参"哨兵:用于区分"没传这个参数"与"显式传入 null"。
+  /// audioDevice / audioParams / audioBitrate 允许为 null,引擎清空时
+  /// 必须能把旧值清掉,否则会继续显示上一首的码率/参数。
+  static const Object _unset = Object();
+
+  PlayerState copyWith({
+    List<rust.UiTrack>? queue,
+    int? currentIndex,
+    bool? isPlaying,
+    bool? isPreview,
+    Duration? position,
+    Duration? duration,
+    Duration? bufferedPosition,
+    PlaybackPhase? phase,
+    String? source,
+    Object? audioDevice = _unset,
+    List<AudioDeviceInfo>? audioDevices,
+    Object? audioParams = _unset,
+    Object? audioBitrate = _unset,
+    bool? shuffle,
+    PlaybackRepeatMode? repeatMode,
+    Object? errorMessage = _unset,
+  }) {
+    return PlayerState(
+      queue: queue ?? this.queue,
+      currentIndex: currentIndex ?? this.currentIndex,
+      isPlaying: isPlaying ?? this.isPlaying,
+      isPreview: isPreview ?? this.isPreview,
+      position: position ?? this.position,
+      duration: duration ?? this.duration,
+      bufferedPosition: bufferedPosition ?? this.bufferedPosition,
+      phase: phase ?? this.phase,
+      source: source ?? this.source,
+      audioDevice: identical(audioDevice, _unset)
+          ? this.audioDevice
+          : audioDevice as AudioDeviceInfo?,
+      audioDevices: audioDevices ?? this.audioDevices,
+      audioParams: identical(audioParams, _unset)
+          ? this.audioParams
+          : audioParams as AudioParamsInfo?,
+      audioBitrate: identical(audioBitrate, _unset)
+          ? this.audioBitrate
+          : audioBitrate as double?,
+      shuffle: shuffle ?? this.shuffle,
+      repeatMode: repeatMode ?? this.repeatMode,
+      errorMessage: identical(errorMessage, _unset)
+          ? this.errorMessage
+          : errorMessage as String?,
+    );
+  }
+}
+
+/// 重复模式:off=顺序播完即停, single=单曲循环, all=列表循环
+enum PlaybackRepeatMode { off, single, all }
+
+class _LxUrlCacheEntry {
+  const _LxUrlCacheEntry(this.url, this.expiresAt);
+
+  final String url;
+  final DateTime expiresAt;
+}
+
+class PlayerNotifier extends Notifier<PlayerState> {
+  static const Duration _lxUrlTtl = Duration(minutes: 5);
+  static const int _maxAutoSkips = 3;
+
+  int _autoSkipCount = 0;
+  bool _handlingFailure = false;
+  String? _engineRetryTrackKey;
+
+  /// LX URLs are short-lived and source resolution is expensive. Keep only a
+  /// small in-memory cache; expired URLs are re-resolved before playback.
+  final Map<String, _LxUrlCacheEntry> _lxUrlCache =
+      <String, _LxUrlCacheEntry>{};
+
+  //真实播放后端(mpv_audio_kit)。只通过这一层接口驱动,不直接碰引擎。
+  late final PlaybackBackend _backend;
+
+  /// 播放会话统计
+  late final PlaybackSessionTracker _sessionTracker;
+  final List<StreamSubscription> _subs = [];
+
+  /// 随机播放选曲用
+  final Random _random = Random();
+
+  /// 本轮随机播放已经过的队列索引;用于保证 off 模式每首只播一次
+  final Set<int> _shuffleVisited = <int>{};
+
+  /// 引擎里是否已装载当前曲目。启动恢复时只恢复队列与进度,
+  /// 首次播放/seek 时再懒加载,避免启动就占用音频设备。
+  bool _mediaLoaded = false;
+
+  bool _currentNeteaseScrobbleEligible = false;
+  String? _currentPlaybackOrigin;
+
+  /// 尚未交给引擎的恢复进度
+  Duration _pendingPosition = Duration.zero;
+
+  /// 防止恢复时连点播放触发多次装载
+  bool _loadingMedia = false;
+
+  // 每次打开曲目递增;异步解析远端 URL 时用于丢弃过期结果
+  int _openGeneration = 0;
+  int _fadeCommandGeneration = 0;
+  int? _fadeOutTrackGeneration;
+  Completer<bool>? _playbackProgressWaiter;
+  bool _wantsPlayback = false;
+
+  bool _savingQueue = false;
+  bool _queueSavePending = false;
+  bool _savingState = false;
+  bool _stateSavePending = false;
+
+  late final PlaybackFadeController _fadeController;
+
+  /// 最近一次落盘的队列指纹,避免同一队列(如整库)每次点歌都重写大文件
+  int? _lastSavedQueueSignature;
+
+  @override
+  PlayerState build() {
+    _backend = ref.read(playbackBackendProvider);
+    _fadeController = PlaybackFadeController(_backend.setVolume);
+    _sessionTracker = PlaybackSessionTracker(
+      // 直接从持久化设置读取当前音乐库目录,启动恢复时也不会拿到空 sourceId
+      sourceId: () =>
+          ref.read(sharedPreferencesProvider).getString(kMusicDirectoryKey) ??
+          '',
+      queueSource: () => state.source,
+      onEvent: _recordPlayEvent,
+    );
+
+    // 订阅真实引擎的状态/进度流,彻底取代之前每秒跳一次的假 Timer
+    _subs.add(_backend.positionStream.listen(_onPosition));
+    _subs.add(_backend.durationStream.listen(_onDuration));
+    _subs.add(_backend.playingStream.listen(_onPlaying));
+    // 播完按重复模式处理:单曲循环重播当前曲,列表循环回到开头,
+    // 顺序播放到最后一首则停在末尾,不再无条件 next(否则永远停不下来)。
+    _subs.add(_backend.completedStream.listen((_) => _onCompleted()));
+    // 设备/输出:当前渲染器、可用设备、声道参数
+    _subs.add(
+      _backend.audioDeviceStream.listen((d) {
+        state = state.copyWith(audioDevice: d);
+      }),
+    );
+    _subs.add(
+      _backend.audioDevicesStream.listen((l) {
+        state = state.copyWith(audioDevices: l);
+      }),
+    );
+    _subs.add(
+      _backend.audioParamsStream.listen((p) {
+        state = state.copyWith(audioParams: p);
+      }),
+    );
+    _subs.add(
+      _backend.audioBitrateStream.listen((b) {
+        state = state.copyWith(audioBitrate: b);
+      }),
+    );
+    _subs.add(
+      _backend.phaseStream.listen((phase) {
+        // 错误后引擎可能紧接着发 idle；不要让通知栏状态把错误吞掉。
+        if (state.phase == PlaybackPhase.error && phase == PlaybackPhase.idle) {
+          return;
+        }
+        state = state.copyWith(phase: phase);
+      }),
+    );
+    _subs.add(
+      _backend.bufferedPositionStream.listen((position) {
+        state = state.copyWith(bufferedPosition: position);
+      }),
+    );
+    _subs.add(_backend.errorStream.listen(_onBackendError));
+
+    ref.onDispose(() {
+      _fadeCommandGeneration++;
+      _wantsPlayback = false;
+      _cancelFade();
+      for (final s in _subs) {
+        s.cancel();
+      }
+      _subs.clear();
+      unawaited(() async {
+        await _fadeController.flush();
+        await _backend.dispose();
+      }());
+    });
+
+    // 启动恢复:有上次播放快照则恢复队列/当前曲/进度/模式,但保持暂停。
+    // 引擎先不装载,首次播放时再由 _loadPendingAndPlay 懒加载。
+    final snapshot = ref.read(initialPlaybackSnapshotProvider);
+    if (snapshot != null && snapshot.queue.isNotEmpty) {
+      final idx = snapshot.currentIndex.clamp(0, snapshot.queue.length - 1);
+      final track = snapshot.queue[idx];
+      _mediaLoaded = false;
+      _pendingPosition = Duration.zero;
+      _lastSavedQueueSignature = _queueSignature(snapshot.queue);
+      if (snapshot.shuffle) {
+        _resetShuffleHistory(idx);
+      }
+      return PlayerState(
+        queue: snapshot.queue,
+        currentIndex: idx,
+        isPlaying: false,
+        duration: _durationOf(track),
+        source: snapshot.source,
+        shuffle: snapshot.shuffle,
+        repeatMode: _repeatModeFromName(snapshot.repeatMode),
+      );
+    }
+
+    return const PlayerState(queue: [], isPlaying: false);
+  }
+
+  void _onPosition(Duration p) {
+    if (state.queue.isEmpty) return; //空态不推进展示
+    final total = state.duration;
+    final clamped = (total > Duration.zero && p > total) ? total : p;
+    state = state.copyWith(position: clamped);
+    _sessionTracker.onPosition(clamped);
+    _maybeFadeOutAtTrackEnd(clamped, total);
+  }
+
+  void _onDuration(Duration d) {
+    state = state.copyWith(duration: d);
+    _maybeFadeOutAtTrackEnd(state.position, d);
+  }
+
+  void _onPlaying(bool on) {
+    state = state.copyWith(isPlaying: on);
+    _sessionTracker.onPlaying(on);
+  }
+
+  String _trackKey(rust.UiTrack track) =>
+      '${track.source}\u0000${track.sourceId}\u0000${track.id}';
+
+  void _onBackendError(String message) {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) return;
+    final track = state.current;
+    if (track == null) return;
+    final key = _trackKey(track);
+    if (_engineRetryTrackKey != key) {
+      _engineRetryTrackKey = key;
+      unawaited(_retryAfterEngineError(track, trimmed));
+      return;
+    }
+    unawaited(_handlePlaybackFailure(track, StateError(trimmed)));
+  }
+
+  Future<void> _retryAfterEngineError(
+    rust.UiTrack track,
+    String message,
+  ) async {
+    if (state.current != track) return;
+    debugPrint('播放引擎错误，尝试重试一次: $message');
+    state = state.copyWith(isPlaying: false, phase: PlaybackPhase.error);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (state.current != track) return;
+    if (track.source == 'lx') _invalidateLxUrl(track);
+    await _openResolved(track, attempt: 1);
+  }
+
+  Future<void> _handlePlaybackFailure(rust.UiTrack track, Object error) async {
+    if (_handlingFailure) return;
+    _handlingFailure = true;
+    try {
+      final queue = state.queue;
+      final index = state.currentIndex;
+      final key = _trackKey(track);
+      debugPrint('播放失败: $error; track=$key; autoSkips=$_autoSkipCount');
+      if (queue.length > 1 && _autoSkipCount < _maxAutoSkips) {
+        _autoSkipCount++;
+        final next = (index + 1) % queue.length;
+        play(next);
+        return;
+      }
+      _mediaLoaded = false;
+      state = state.copyWith(
+        isPlaying: false,
+        phase: PlaybackPhase.error,
+        errorMessage: _playbackErrorMessage(error),
+      );
+      try {
+        await _backend.stop();
+      } catch (_) {}
+    } finally {
+      _handlingFailure = false;
+    }
+  }
+
+  /// 播放会话达到阈值后写入 Rust 统计库
+  void _recordPlayEvent(PlaySessionEvent event) {
+    unawaited(() async {
+      try {
+        await ref.read(playbackStatsServiceProvider).record(event);
+        ref.read(statsRevisionProvider.notifier).bump();
+        unawaited(ref.read(discoveryCacheServiceProvider).ensureToday());
+      } catch (e) {
+        debugPrint('记录播放事件失败: $e');
+      }
+
+      // 远端曲目同步上报给 Navidrome,失败不影响本地统计
+      if (event.source == 'opensubsonic') {
+        try {
+          await rust_subsonic.subsonicScrobble(
+            sourceId: event.sourceId,
+            trackId: event.trackId,
+            timeMs: event.startedAt,
+            submission: true,
+          );
+        } catch (e) {
+          debugPrint('上报 scrobble 失败: $e');
+        }
+      }
+
+      if (event.source == 'netease' && event.neteaseScrobbleEligible) {
+        try {
+          final baseUrl = ref.read(onlineBaseUrlProvider);
+          if (baseUrl.isEmpty) {
+            throw StateError('网易云音源服务未配置');
+          }
+          final token = await ref.read(onlineTokenProvider.future);
+          await rust_online.onlineScrobble(
+            baseUrl: baseUrl,
+            token: token,
+            source: 'netease',
+            trackId: event.trackId,
+            playedSeconds: event.listenedMs ~/ 1000,
+          );
+        } catch (e) {
+          debugPrint('上报网易云听歌记录失败: $e');
+        }
+      } else if (event.source == 'netease') {
+        debugPrint('网易云试听或 LX 后备播放，不提交听歌记录');
+      }
+    }());
+  }
+
+  /// 远端曲目起播时上报 "now playing"
+  void _reportNowPlaying(rust.UiTrack? track) {
+    if (track == null ||
+        track.source != 'opensubsonic' ||
+        track.sourceId.isEmpty) {
+      return;
+    }
+    unawaited(() async {
+      try {
+        await rust_subsonic.subsonicScrobble(
+          sourceId: track.sourceId,
+          trackId: track.id,
+          timeMs: DateTime.now().millisecondsSinceEpoch,
+          submission: false,
+        );
+      } catch (e) {
+        debugPrint('上报 now playing 失败: $e');
+      }
+    }());
+  }
+
+  //播放/暂停切换:由真实引擎的实际状态决定,不再本地假翻
+  Future<void> toggle() async {
+    if (state.queue.isEmpty) return;
+    if (state.isPlaying) {
+      await _pauseImmediately();
+      return;
+    }
+    // 启动恢复的队列尚未装载:先懒加载到上次进度再播放
+    if (!_mediaLoaded) {
+      await _loadPendingAndPlay();
+      return;
+    }
+    // 顺序播完停在末尾后再次点播放:从头开始,而不是原地停在 EOF
+    if (state.duration > Duration.zero && state.position >= state.duration) {
+      await _backend.seek(Duration.zero);
+      _pendingPosition = Duration.zero;
+    }
+    await _playImmediately();
+  }
+
+  //供外部(如 MPRIS)强制暂停
+  Future<void> pause() async {
+    if (state.queue.isEmpty || (!_mediaLoaded && !state.isPlaying)) return;
+    await _pauseImmediately();
+  }
+
+  /// 供系统媒体服务停止播放；队列保留，下次播放重新装载。
+  Future<void> stop() async {
+    if (state.queue.isEmpty) return;
+    _fadeCommandGeneration++;
+    _wantsPlayback = false;
+    _cancelFade();
+    await _backend.stop();
+    _mediaLoaded = false;
+    _pendingPosition = Duration.zero;
+    await _fadeController.setVolume(1);
+    state = state.copyWith(
+      isPlaying: false,
+      position: Duration.zero,
+      bufferedPosition: Duration.zero,
+      phase: PlaybackPhase.idle,
+    );
+  }
+
+  //切换音频输出设备
+  Future<void> setAudioDevice(String id) => _backend.setAudioDevice(id);
+
+  //供外部恢复播放(已播放则为空操作)
+  Future<void> resume() async {
+    if (state.queue.isEmpty) return;
+    if (!_mediaLoaded) {
+      await _loadPendingAndPlay();
+      return;
+    }
+    await _playImmediately();
+  }
+
+  /// 恢复后首次播放:先把当前曲目以暂停状态装载,seek 到首次播放位置后再播放。
+  /// 先 open(play:false) 再 seek,避免从曲首先响一下再跳转。
+  Future<void> _loadPendingAndPlay() async {
+    if (_loadingMedia) return;
+    final track = state.current;
+    if (track == null) return;
+
+    _loadingMedia = true;
+    final generation = ++_openGeneration;
+    try {
+      final savedPosition = _pendingPosition;
+      final playbackTrack = await _resolveTrack(track);
+      if (generation != _openGeneration) return;
+      _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
+      _currentPlaybackOrigin = playbackTrack.playbackOrigin;
+      await _backend.open(playbackTrack, play: false);
+      if (generation != _openGeneration) return;
+      _mediaLoaded = true;
+
+      // 上次停在结尾(顺序播完)时,本次播放从头开始
+      var resumeAt = savedPosition;
+      final total = state.duration;
+      if (total > Duration.zero && resumeAt >= total) {
+        resumeAt = Duration.zero;
+      }
+
+      if (resumeAt > Duration.zero) {
+        await _backend.seek(resumeAt);
+      }
+      state = state.copyWith(
+        position: resumeAt,
+        duration: state.duration > Duration.zero
+            ? state.duration
+            : _durationOf(track),
+        isPreview: playbackTrack.isPreview,
+        errorMessage: null,
+      );
+      // 真正开始播放时才开启统计会话(懒加载恢复不算播放)
+      _sessionTracker.onTrackChanged(track);
+      _sessionTracker.setNeteaseScrobbleEligible(
+        _currentNeteaseScrobbleEligible,
+      );
+      _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
+      _sessionTracker.onSeek(resumeAt);
+      await _playImmediately();
+      _reportNowPlaying(track);
+      _pendingPosition = Duration.zero;
+    } catch (e) {
+      if (generation == _openGeneration) {
+        debugPrint('恢复播放失败: $e');
+        _mediaLoaded = false;
+        state = state.copyWith(
+          isPlaying: false,
+          phase: PlaybackPhase.error,
+          errorMessage: _playbackErrorMessage(e),
+        );
+        try {
+          await _backend.stop();
+        } catch (_) {}
+      }
+    } finally {
+      _loadingMedia = false;
+    }
+  }
+
+  //播放队列中指定曲目,同时记录来源
+  void play(int index, {String? source}) {
+    final queue = state.queue;
+    if (queue.isEmpty) return;
+    final idx = (index + queue.length) % queue.length;
+    _openAndPlay(idx, source ?? state.source);
+  }
+
+  //用真实扫描到的曲目整体替换队列并从 startIndex 开始播放
+  //shuffle 传 null 时保持当前随机状态,传值则同时切换随机模式
+  void load(
+    List<rust.UiTrack> tracks,
+    int startIndex, {
+    String? source,
+    bool? shuffle,
+  }) {
+    if (tracks.isEmpty) return;
+    final idx = (startIndex + tracks.length) % tracks.length;
+    state = state.copyWith(
+      queue: List<rust.UiTrack>.of(tracks),
+      currentIndex: idx,
+      isPlaying: true,
+      isPreview: false,
+      position: Duration.zero,
+      duration: _durationOf(tracks[idx]),
+      source: source ?? state.source,
+      shuffle: shuffle,
+      // 换曲先清空上一首的音频参数/码率,等新曲的引擎数据到达再填充,
+      // 避免面板短暂显示上一首的信息。
+      audioParams: null,
+      audioBitrate: null,
+      errorMessage: null,
+    );
+    // 队列已变化:随机轮次从当前起播曲目重新开始
+    if (state.shuffle) {
+      _resetShuffleHistory(idx);
+    } else {
+      _shuffleVisited.clear();
+    }
+    _mediaLoaded = true;
+    _pendingPosition = Duration.zero;
+    _currentNeteaseScrobbleEligible = false;
+    _currentPlaybackOrigin = null;
+    _engineRetryTrackKey = null;
+    _sessionTracker.onTrackChanged(tracks[idx]);
+    unawaited(_openResolved(tracks[idx]));
+    // 队列内容变化才写队列文件;状态文件另写
+    unawaited(_saveQueue());
+    unawaited(_saveState());
+  }
+
+  /// 将曲目追加到播放队列末尾；队列为空时直接开始播放。
+  void addToQueue(List<rust.UiTrack> tracks) {
+    if (tracks.isEmpty) return;
+    if (state.queue.isEmpty) {
+      load(tracks, 0, source: state.source);
+      return;
+    }
+    state = state.copyWith(queue: <rust.UiTrack>[...state.queue, ...tracks]);
+    unawaited(_saveQueue());
+  }
+
+  /// 将曲目插入到当前曲目之后，作为下一首播放。
+  void insertNext(List<rust.UiTrack> tracks) {
+    if (tracks.isEmpty) return;
+    if (state.queue.isEmpty) {
+      load(tracks, 0, source: state.source);
+      return;
+    }
+
+    final queue = List<rust.UiTrack>.of(state.queue);
+    final insertAt = (state.currentIndex + 1).clamp(0, queue.length);
+    queue.insertAll(insertAt, tracks);
+    state = state.copyWith(queue: queue);
+    unawaited(_saveQueue());
+  }
+
+  /// 从播放队列移除一项；只移除队列入口，不删除音乐文件。
+  ///
+  /// 删除当前播放项时自动播放移除后同一位置的下一首（末尾则回到开头）。
+  void removeFromQueue(int index) {
+    if (index < 0 || index >= state.queue.length) return;
+
+    final queue = List<rust.UiTrack>.of(state.queue);
+    final int oldCurrent = state.currentIndex;
+    final bool removingCurrent = index == oldCurrent;
+    queue.removeAt(index);
+
+    if (queue.isEmpty) {
+      _openGeneration++;
+      _wantsPlayback = false;
+      _cancelFade();
+      _mediaLoaded = false;
+      _pendingPosition = Duration.zero;
+      _shuffleVisited.clear();
+      _sessionTracker.onTrackChanged(null);
+      unawaited(_backend.stop());
+      state = state.copyWith(
+        queue: const <rust.UiTrack>[],
+        currentIndex: 0,
+        isPlaying: false,
+        isPreview: false,
+        position: Duration.zero,
+        bufferedPosition: Duration.zero,
+        duration: Duration.zero,
+        phase: PlaybackPhase.idle,
+        audioParams: null,
+        audioBitrate: null,
+      );
+      unawaited(_saveQueue());
+      unawaited(_saveState());
+      return;
+    }
+
+    if (removingCurrent) {
+      final int nextIndex = index % queue.length;
+      state = state.copyWith(queue: queue, currentIndex: nextIndex);
+      _shuffleVisited.clear();
+      if (state.shuffle) _resetShuffleHistory(nextIndex);
+      _openAndPlay(nextIndex, state.source);
+      unawaited(_saveQueue());
+      return;
+    }
+
+    final int nextIndex = index < oldCurrent ? oldCurrent - 1 : oldCurrent;
+    state = state.copyWith(queue: queue, currentIndex: nextIndex);
+    _shuffleVisited.clear();
+    if (state.shuffle) _resetShuffleHistory(nextIndex);
+    unawaited(_saveQueue());
+    unawaited(_saveState());
+  }
+
+  /// 将队列项移动到当前曲目之后，作为下一首播放。
+  void moveToNextInQueue(int index) {
+    if (index < 0 || index >= state.queue.length) return;
+    if (index == state.currentIndex) return;
+
+    final queue = List<rust.UiTrack>.of(state.queue);
+    final track = queue.removeAt(index);
+    int nextCurrent = state.currentIndex;
+    if (index < nextCurrent) nextCurrent -= 1;
+    final insertAt = (nextCurrent + 1).clamp(0, queue.length);
+    queue.insert(insertAt, track);
+
+    state = state.copyWith(queue: queue, currentIndex: nextCurrent);
+    _shuffleVisited.clear();
+    if (state.shuffle) _resetShuffleHistory(nextCurrent);
+    unawaited(_saveQueue());
+    unawaited(_saveState());
+  }
+
+  /// 拖动排序队列；索引遵循 Flutter ReorderableListView 的语义。
+  void reorderQueue(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= state.queue.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (newIndex < 0 || newIndex >= state.queue.length) return;
+    if (newIndex == oldIndex) return;
+
+    final queue = List<rust.UiTrack>.of(state.queue);
+    final track = queue.removeAt(oldIndex);
+    queue.insert(newIndex, track);
+
+    int nextCurrent = state.currentIndex;
+    if (oldIndex == nextCurrent) {
+      nextCurrent = newIndex;
+    } else if (oldIndex < nextCurrent && newIndex >= nextCurrent) {
+      nextCurrent -= 1;
+    } else if (oldIndex > nextCurrent && newIndex <= nextCurrent) {
+      nextCurrent += 1;
+    }
+
+    final currentTrack = state.current;
+    state = state.copyWith(queue: queue, currentIndex: nextCurrent);
+    _shuffleVisited.clear();
+    if (state.shuffle) _resetShuffleHistory(nextCurrent);
+    // 防御性检查：当前曲目身份必须保持不变。
+    assert(
+      identical(state.current, currentTrack) || state.current == currentTrack,
+    );
+    unawaited(_saveQueue());
+    unawaited(_saveState());
+  }
+
+  //以给定曲目为队列顺序播放(重置随机模式)
+  void playSequential(List<rust.UiTrack> tracks, {String? source}) {
+    if (tracks.isEmpty) return;
+    load(tracks, 0, source: source, shuffle: false);
+  }
+
+  //以给定曲目为队列随机播放:随机起点,之后 next/播完都随机选曲
+  void playShuffled(List<rust.UiTrack> tracks, {String? source}) {
+    if (tracks.isEmpty) return;
+    load(tracks, _random.nextInt(tracks.length), source: source, shuffle: true);
+  }
+
+  void _openAndPlay(int idx, String source) {
+    final track = state.queue[idx];
+    state = state.copyWith(
+      currentIndex: idx,
+      isPlaying: true,
+      isPreview: false,
+      position: Duration.zero,
+      duration: _durationOf(track),
+      source: source,
+      // 同上:换曲时清掉旧曲的音频参数/码率
+      audioParams: null,
+      audioBitrate: null,
+      errorMessage: null,
+    );
+    // 手动选曲也计入本次随机轮次,避免自动切歌时重复选中
+    if (state.shuffle) _shuffleVisited.add(idx);
+    _mediaLoaded = true;
+    _pendingPosition = Duration.zero;
+    _currentNeteaseScrobbleEligible = false;
+    _currentPlaybackOrigin = null;
+    _engineRetryTrackKey = null;
+    _sessionTracker.onTrackChanged(track);
+    unawaited(_openResolved(track));
+    unawaited(_saveState());
+  }
+
+  /// 异步解析播放源(本地文件或远端 stream URL)后打开。
+  /// 用 generation 防止快速切歌时旧请求覆盖新曲目。
+  Future<void> _openResolved(rust.UiTrack track, {int attempt = 0}) async {
+    final generation = ++_openGeneration;
+    _cancelFade();
+    _fadeOutTrackGeneration = null;
+    final fadeCommandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = true;
+    _mediaLoaded = false;
+    try {
+      // 远端要先解析 stream URL;期间暂停旧音频,避免旧曲继续出声
+      if (track.source == 'opensubsonic' ||
+          track.source == 'lx' ||
+          track.source == 'netease' ||
+          track.source == 'qq') {
+        await _backend.pause();
+        if (generation != _openGeneration) return;
+      }
+
+      final playbackTrack = await _resolveTrack(track, refreshLx: attempt > 0);
+      if (generation != _openGeneration) return;
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        _mediaLoaded = false;
+        return;
+      }
+      await _backend.pause();
+      if (generation != _openGeneration) return;
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        _mediaLoaded = false;
+        return;
+      }
+      _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
+      _currentPlaybackOrigin = playbackTrack.playbackOrigin;
+      _sessionTracker.setNeteaseScrobbleEligible(
+        _currentNeteaseScrobbleEligible,
+      );
+      _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
+      await _prepareVolumeForOpen();
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        _mediaLoaded = false;
+        return;
+      }
+      await _backend.open(playbackTrack, play: false);
+      if (generation != _openGeneration) return;
+      _mediaLoaded = true;
+      if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        await _backend.pause();
+        return;
+      }
+      state = state.copyWith(
+        isPreview: playbackTrack.isPreview,
+        errorMessage: null,
+      );
+      _autoSkipCount = 0;
+      _reportNowPlaying(track);
+      await _fadeAfterOpen(fadeCommandGeneration);
+    } catch (e) {
+      if (generation != _openGeneration) return;
+      if (attempt < 1) {
+        debugPrint('打开曲目失败，重试一次: $e');
+        if (track.source == 'lx') _invalidateLxUrl(track);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        if (generation != _openGeneration) return;
+        return _openResolved(track, attempt: attempt + 1);
+      }
+      await _handlePlaybackFailure(track, e);
+    }
+  }
+
+  void clearError() {
+    if (state.errorMessage == null) return;
+    state = state.copyWith(errorMessage: null);
+  }
+
+  /// Retry the current track, bypassing a possibly stale LX URL.
+  Future<void> retryCurrent() async {
+    final track = state.current;
+    if (track == null) return;
+    clearError();
+    _autoSkipCount = 0;
+    _engineRetryTrackKey = null;
+    if (track.source == 'lx') _invalidateLxUrl(track);
+    await _openResolved(track);
+  }
+
+  String _playbackErrorMessage(Object error) {
+    final raw = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    final message = raw.length > 320 ? '${raw.substring(0, 320)}…' : raw;
+    return message.isEmpty ? '播放失败' : '播放失败：$message';
+  }
+
+  FadeSettings get _fadeSettings => ref.read(fadeSettingsProvider);
+
+  void _cancelFade() {
+    _fadeController.cancel();
+    final waiter = _playbackProgressWaiter;
+    _playbackProgressWaiter = null;
+    if (waiter != null && !waiter.isCompleted) waiter.complete(false);
+  }
+
+  /// 播放前先把音量降到 0，避免引擎起播瞬间先以满音量响一下。
+  Future<void> _prepareVolumeForOpen() async {
+    _cancelFade();
+    final fade = _fadeSettings;
+    await _fadeController.setVolume(
+      fade.enabled && fade.fadeInSeconds > 0 ? 0 : 1,
+    );
+  }
+
+  Future<void> _fadeAfterOpen(int commandGeneration) async {
+    if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+    final fade = _fadeSettings;
+    if (!fade.enabled || fade.fadeInSeconds <= 0) {
+      await _fadeController.setVolume(1);
+      if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+      await _backend.play();
+      if (!_isCurrentPlaybackIntent(commandGeneration) && !_wantsPlayback) {
+        await _backend.pause();
+      }
+      return;
+    }
+    if (!await _playAndWaitForProgress(commandGeneration)) return;
+    await _fadeController.fadeTo(1, fade.fadeInSeconds);
+  }
+
+  Future<void> _playImmediately() async {
+    final commandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = true;
+    _fadeOutTrackGeneration = null;
+    _cancelFade();
+    await _fadeController.setVolume(1);
+    if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+    await _backend.play();
+  }
+
+  Future<void> _playWithFadeIn() async {
+    final commandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = true;
+    final fade = _fadeSettings;
+    if (!fade.enabled || fade.fadeInSeconds <= 0) {
+      await _fadeController.setVolume(1);
+      if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+      await _backend.play();
+      if (!_isCurrentPlaybackIntent(commandGeneration) && !_wantsPlayback) {
+        await _backend.pause();
+      }
+      return;
+    }
+
+    await _fadeController.setVolume(0);
+    if (!_isCurrentPlaybackIntent(commandGeneration)) return;
+    if (!await _playAndWaitForProgress(commandGeneration)) return;
+    await _fadeController.fadeTo(1, fade.fadeInSeconds);
+  }
+
+  Future<bool> _playAndWaitForProgress(int commandGeneration) async {
+    final progressFuture = _waitForPlaybackProgress(commandGeneration);
+    try {
+      await _backend.play();
+    } on Object {
+      _cancelFade();
+      rethrow;
+    }
+    if (!_isCurrentPlaybackIntent(commandGeneration)) {
+      _cancelFade();
+      return false;
+    }
+    return (await progressFuture) &&
+        _isCurrentPlaybackIntent(commandGeneration);
+  }
+
+  Future<bool> _waitForPlaybackProgress(int commandGeneration) async {
+    final waiter = Completer<bool>();
+    _playbackProgressWaiter = waiter;
+    final subscription = _backend.positionStream.listen(
+      (position) {
+        if (position > Duration.zero && !waiter.isCompleted) {
+          waiter.complete(true);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!waiter.isCompleted) waiter.completeError(error, stackTrace);
+      },
+      onDone: () {
+        if (!waiter.isCompleted) waiter.complete(false);
+      },
+    );
+    if (!_isCurrentPlaybackIntent(commandGeneration)) {
+      waiter.complete(false);
+    }
+    try {
+      return await waiter.future;
+    } finally {
+      await subscription.cancel();
+      if (identical(_playbackProgressWaiter, waiter)) {
+        _playbackProgressWaiter = null;
+      }
+    }
+  }
+
+  Future<void> _pauseImmediately() async {
+    final commandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = false;
+    _fadeOutTrackGeneration = null;
+    _backend.onPauseRequested();
+    _cancelFade();
+    await _backend.pause();
+    if (commandGeneration != _fadeCommandGeneration) return;
+    await _fadeController.setVolume(1);
+  }
+
+  void _maybeFadeOutAtTrackEnd(Duration position, Duration duration) {
+    if (!_mediaLoaded || !state.isPlaying || duration <= Duration.zero) return;
+    final fade = _fadeSettings;
+    if (!fade.enabled || fade.fadeOutSeconds <= 0) return;
+
+    final remaining = duration - position;
+    final remainingMs = remaining.inMilliseconds.clamp(0, 1 << 31);
+    if (remainingMs > (fade.fadeOutSeconds * 1000).round()) return;
+    if (_fadeOutTrackGeneration == _openGeneration) return;
+
+    _fadeOutTrackGeneration = _openGeneration;
+    unawaited(_fadeOutOver(remainingMs / 1000));
+  }
+
+  Future<void> _fadeOutOver(double seconds) async {
+    try {
+      await _fadeController.fadeTo(0, seconds);
+    } catch (error) {
+      debugPrint('歌曲结束前淡出失败: $error');
+    }
+  }
+
+  bool _isCurrentPlaybackIntent(int commandGeneration) =>
+      commandGeneration == _fadeCommandGeneration && _wantsPlayback;
+
+  String _lxUrlCacheKey(rust.UiTrack track, String quality) {
+    return '${track.sourceId}\u0000${track.id}\u0000$quality';
+  }
+
+  String? _cachedLxUrl(rust.UiTrack track, String quality) {
+    final key = _lxUrlCacheKey(track, quality);
+    final entry = _lxUrlCache[key];
+    if (entry == null) return null;
+    if (DateTime.now().isAfter(entry.expiresAt)) {
+      _lxUrlCache.remove(key);
+      return null;
+    }
+    return entry.url;
+  }
+
+  void _cacheLxUrl(rust.UiTrack track, String quality, String url) {
+    _lxUrlCache[_lxUrlCacheKey(track, quality)] = _LxUrlCacheEntry(
+      url,
+      DateTime.now().add(_lxUrlTtl),
+    );
+  }
+
+  void _invalidateLxUrl(rust.UiTrack track) {
+    final prefix = '${track.sourceId}\u0000${track.id}\u0000';
+    _lxUrlCache.removeWhere((key, _) => key.startsWith(prefix));
+  }
+
+  /// 本地曲目走 file://,远端曲目走 OpenSubsonic/LX 解析出的 stream URL。
+  Future<PlaybackTrack> _resolveTrack(
+    rust.UiTrack t, {
+    bool refreshLx = false,
+  }) async {
+    if (t.source == 'netease' || t.source == 'qq') {
+      final baseUrl = ref.read(onlineBaseUrlProvider);
+      if (baseUrl.isEmpty) {
+        throw StateError('请先在设置中配置在线音源服务');
+      }
+      final token = await ref.read(onlineTokenProvider.future);
+      final quality = ref.read(onlineDefaultQualityProvider);
+      final allowLxFallback = ref.read(onlineAllowLxFallbackProvider);
+      late final rust_online.UiOnlineResolvedAudio resolved;
+      try {
+        resolved = await rust_online.onlineResolveAudio(
+          baseUrl: baseUrl,
+          token: token,
+          source: t.source,
+          trackId: onlinePlatformId(t),
+          quality: quality,
+        );
+      } catch (error) {
+        if (error.toString().contains('需要登录')) rethrow;
+        if (allowLxFallback) {
+          final fallback = await _resolveOnlineLxFallback(t);
+          if (fallback != null) return fallback;
+        }
+        rethrow;
+      }
+      if (resolved.isPreview && allowLxFallback) {
+        final fallback = await _resolveOnlineLxFallback(t);
+        if (fallback != null) return fallback;
+        throw StateError('网易云返回试听音源，但洛雪后备未能解析完整音源');
+      }
+      return PlaybackTrack(
+        uri: resolved.url,
+        headers: _onlineHeaders(t.source),
+        fallbackDuration: _durationOf(t),
+        isPreview: resolved.isPreview,
+        isNeteaseScrobbleEligible: t.source == 'netease' && !resolved.isPreview,
+        playbackOrigin: t.source == 'netease'
+            ? (resolved.isPreview ? 'netease_preview' : 'netease_native')
+            : null,
+        enforceHttps: true,
+      );
+    }
+    if (t.source == 'lx' && t.sourceId.isNotEmpty) {
+      final music = lxMusicInfoFromTrack(t);
+      final preferred = ref.read(lxDefaultQualityProvider);
+      final available = lxAvailableQualities(t.sourceExtraJson);
+      // 有音质清单时只尝试真实存在的档位（从高到低），省掉注定失败的请求；
+      // 没有清单（老数据/平台未提供）则回退到「默认音质 + 元数据推断 + 128k」。
+      final qualities = <String>{};
+      if (available.isNotEmpty) {
+        if (available.contains(preferred)) qualities.add(preferred);
+        qualities.addAll(available);
+      } else {
+        qualities
+          ..add(preferred)
+          ..add(lxQualityForTrack(t));
+      }
+      qualities.add('128k');
+      final qualityLadder = qualities.toList(growable: false);
+      final totalWatch = Stopwatch()..start();
+      Object? lastError;
+      debugPrint(
+        'LX play resolve start source=${t.sourceId} songmid=${t.id} '
+        'qualities=$qualityLadder',
+      );
+      for (final quality in qualityLadder) {
+        if (!refreshLx) {
+          final cached = _cachedLxUrl(t, quality);
+          if (cached != null) {
+            debugPrint('LX play cache hit quality=$quality');
+            return PlaybackTrack(uri: cached, fallbackDuration: _durationOf(t));
+          }
+        }
+        final attemptWatch = Stopwatch()..start();
+        try {
+          debugPrint('LX play attempt start quality=$quality');
+          final url = await rust_lx.resolveLxMusicUrl(
+            source: t.sourceId,
+            music: music,
+            quality: quality,
+          );
+          _cacheLxUrl(t, quality, url);
+          debugPrint(
+            'LX play attempt ok quality=$quality '
+            'elapsed=${attemptWatch.elapsedMilliseconds}ms',
+          );
+          debugPrint(
+            'LX play resolve done source=${t.sourceId} songmid=${t.id} '
+            'total=${totalWatch.elapsedMilliseconds}ms',
+          );
+          return PlaybackTrack(uri: url, fallbackDuration: _durationOf(t));
+        } catch (error) {
+          lastError = error;
+          debugPrint(
+            'LX play attempt failed quality=$quality '
+            'elapsed=${attemptWatch.elapsedMilliseconds}ms error=$error',
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+      }
+      debugPrint(
+        'LX play resolve failed source=${t.sourceId} songmid=${t.id} '
+        'total=${totalWatch.elapsedMilliseconds}ms',
+      );
+      throw lastError ?? StateError('LX 解析失败');
+    }
+    if (t.source == 'opensubsonic' && t.sourceId.isNotEmpty) {
+      String url;
+      try {
+        url = await rust_subsonic.subsonicStreamUrl(
+          sourceId: t.sourceId,
+          trackId: t.id,
+        );
+      } catch (_) {
+        // 启动重连可能还没完成,按需配置后重试一次
+        await ensureSubsonicConfigured(ref, t.sourceId);
+        url = await rust_subsonic.subsonicStreamUrl(
+          sourceId: t.sourceId,
+          trackId: t.id,
+        );
+      }
+      return PlaybackTrack(uri: url, fallbackDuration: _durationOf(t));
+    }
+    final uri = t.path.isEmpty
+        ? t.id
+        : t.path.startsWith('content://')
+        ? t.path
+        : Uri.file(t.path).toString();
+    return PlaybackTrack(uri: uri, fallbackDuration: _durationOf(t));
+  }
+
+  Map<String, String> _onlineHeaders(String source) {
+    const userAgent =
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+    return switch (source) {
+      'netease' => <String, String>{
+        'Referer': 'https://music.163.com/',
+        'User-Agent': userAgent,
+      },
+      'qq' => <String, String>{
+        'Referer': 'https://y.qq.com/',
+        'User-Agent': userAgent,
+      },
+      _ => const <String, String>{},
+    };
+  }
+
+  /// 在线音源无版权/试听时，尝试对应平台的洛雪解析。
+  Future<PlaybackTrack?> _resolveOnlineLxFallback(rust.UiTrack track) async {
+    final platform = onlineLxPlatform(track.source);
+    if (platform == null) return null;
+    final ready = await ref
+        .read(lxRuntimeProvider.notifier)
+        .ensurePlayable(platform)
+        .timeout(const Duration(seconds: 12), onTimeout: () => false);
+    if (!ready) {
+      debugPrint('在线 LX fallback: $platform 不可用');
+      return null;
+    }
+
+    final singers = track.artist
+        .split('、')
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
+    final music = rust_lx.UiLxMusicInfo(
+      source: platform,
+      id: onlinePlatformId(track),
+      name: track.title,
+      singer: singers,
+      album: track.album,
+      albumId: track.albumId,
+      interval: track.durationSeconds.toInt(),
+      img: track.coverId,
+      extraJson: track.sourceExtraJson,
+    );
+    final preferred = ref.read(lxDefaultQualityProvider);
+    final qualities = <String>{preferred, '320k', '128k'};
+    for (final quality in qualities) {
+      try {
+        final url = await rust_lx.resolveLxMusicUrl(
+          source: platform,
+          music: music,
+          quality: quality,
+        );
+        if (url.isEmpty) continue;
+        debugPrint('在线 LX fallback 成功 source=$platform quality=$quality');
+        return PlaybackTrack(
+          uri: url,
+          fallbackDuration: _durationOf(track),
+          playbackOrigin: track.source == 'netease'
+              ? 'netease_lx_fallback'
+              : null,
+          enforceHttps: true,
+        );
+      } catch (error) {
+        debugPrint('在线 LX fallback 失败 quality=$quality: $error');
+      }
+    }
+    return null;
+  }
+
+  //从解析的'03:24'时长文本转成 Duration,失败则用整曲默认值
+  static Duration _durationOf(rust.UiTrack t) {
+    final parts = t.duration.split(':');
+    if (parts.length == 2) {
+      final m = int.tryParse(parts[0]);
+      final s = int.tryParse(parts[1]);
+      if (m != null && s != null) return Duration(minutes: m, seconds: s);
+    }
+    return const Duration(seconds: 0);
+  }
+
+  //拖拽进度条定位:只改位置并同步给真实引擎 seek,不改变播放状态。
+  //isPlaying 完全由引擎的 playingStream 驱动,避免"暂停时拖条被误判为播放"导致按钮状态失真。
+  void seek(Duration position) {
+    final total = state.duration.inMilliseconds;
+    final ms = position.inMilliseconds.clamp(0, total > 0 ? total : 0);
+    final target = Duration(milliseconds: ms);
+    state = state.copyWith(position: target);
+    _sessionTracker.onSeek(target);
+    final fade = _fadeSettings;
+    if (_fadeOutTrackGeneration == _openGeneration &&
+        state.duration - target >
+            Duration(milliseconds: (fade.fadeOutSeconds * 1000).round())) {
+      _fadeOutTrackGeneration = null;
+      _cancelFade();
+      unawaited(_restoreFullVolume());
+    }
+
+    if (!_mediaLoaded) {
+      // 引擎尚未装载:只记录首次播放时的起播位置
+      _pendingPosition = target;
+      return;
+    }
+    _backend.seek(target);
+  }
+
+  Future<void> _restoreFullVolume() async {
+    try {
+      await _fadeController.setVolume(1);
+    } catch (error) {
+      debugPrint('恢复播放音量失败: $error');
+    }
+  }
+
+  //手动"下一首":随机模式下随机选曲(避开当前曲),否则顺序下一首并首尾循环。
+  //手动切歌不受 repeatMode 影响,始终有下一首。
+  void next() {
+    if (state.queue.isEmpty) return;
+    if (state.shuffle && state.queue.length > 1) {
+      final idx = _nextShuffleIndex(manual: true);
+      if (idx != null) play(idx);
+      return;
+    }
+    play(state.currentIndex + 1);
+  }
+
+  //单曲播放完成:按 repeatMode 决定重播当前曲 / 下一首 / 停在末尾
+  void _onCompleted() {
+    if (state.queue.isEmpty) return;
+    // 先结算本次播放(完成态),后面若继续切歌会重新开会话
+    _sessionTracker.onCompleted();
+
+    // 单曲循环:原位从头重播,不重新装载文件
+    if (state.repeatMode == PlaybackRepeatMode.single) {
+      _replayCurrent();
+      return;
+    }
+
+    // 试听片段结束后仍然按队列继续；只有队列确实没有下一首时才停在末尾。
+    // 这样预览曲目不会阻塞整个队列的连续播放。
+    if (state.isPreview) {
+      debugPrint('试听片段结束，按当前队列继续');
+    }
+
+    // 随机模式:优先选本轮未播放过的曲目;本轮听完且非列表循环时停在末尾
+    if (state.shuffle && state.queue.length > 1) {
+      final idx = _nextShuffleIndex(manual: false);
+      if (idx != null) {
+        play(idx);
+      } else {
+        // 本轮随机已经播完，引擎已停止，状态也必须是暂停。
+        state = state.copyWith(position: state.duration, isPlaying: false);
+      }
+      return;
+    }
+
+    // 顺序模式:还没到最后一首就继续往后
+    if (state.currentIndex < state.queue.length - 1) {
+      play(state.currentIndex + 1);
+      return;
+    }
+
+    // 已到最后一首:列表循环回到开头;off 则停在末尾(引擎已停止)
+    if (state.repeatMode == PlaybackRepeatMode.all) {
+      play(0);
+      return;
+    }
+    state = state.copyWith(position: state.duration, isPlaying: false);
+  }
+
+  /// 随机播放选曲:优先选本轮未播放过的曲目,保证 off 模式下每首只播一次。
+  /// 本轮听完后:列表循环或手动切歌会开启新一轮;顺序播完返回 null(停在末尾)。
+  int? _nextShuffleIndex({required bool manual}) {
+    final length = state.queue.length;
+    final current = state.currentIndex;
+
+    final remaining = <int>[
+      for (var i = 0; i < length; i++)
+        if (i != current && !_shuffleVisited.contains(i)) i,
+    ];
+    if (remaining.isNotEmpty) {
+      final idx = remaining[_random.nextInt(remaining.length)];
+      _shuffleVisited.add(idx);
+      return idx;
+    }
+
+    // 本轮已听完:列表循环或手动切歌开启新一轮
+    if (state.repeatMode == PlaybackRepeatMode.all || manual) {
+      final candidates = <int>[
+        for (var i = 0; i < length; i++)
+          if (i != current) i,
+      ];
+      if (candidates.isEmpty) return null;
+      _shuffleVisited
+        ..clear()
+        ..add(current);
+      final idx = candidates[_random.nextInt(candidates.length)];
+      _shuffleVisited.add(idx);
+      return idx;
+    }
+    return null;
+  }
+
+  /// 重置随机轮次,把当前曲目标记为已播放
+  void _resetShuffleHistory(int current) {
+    _shuffleVisited
+      ..clear()
+      ..add(current);
+  }
+
+  //单曲循环:seek 回 0 再播,避免重新 open 整个文件
+  void _replayCurrent() {
+    _sessionTracker.onTrackChanged(state.current);
+    _sessionTracker.setNeteaseScrobbleEligible(_currentNeteaseScrobbleEligible);
+    _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
+    state = state.copyWith(position: Duration.zero, isPlaying: true);
+    _fadeOutTrackGeneration = null;
+    _backend.seek(Duration.zero);
+    unawaited(_playWithFadeIn());
+    _reportNowPlaying(state.current);
+  }
+
+  //上一首
+  void prev() => play(state.currentIndex - 1);
+
+  //随机播放开关
+  void toggleShuffle() {
+    final enabled = !state.shuffle;
+    state = state.copyWith(shuffle: enabled);
+    if (enabled) {
+      _resetShuffleHistory(state.currentIndex);
+    } else {
+      _shuffleVisited.clear();
+    }
+    unawaited(_saveState());
+  }
+
+  //重复模式轮换: 顺序 -> 单曲 -> 列表 -> 顺序
+  void cycleRepeat() {
+    final next = switch (state.repeatMode) {
+      PlaybackRepeatMode.off => PlaybackRepeatMode.single,
+      PlaybackRepeatMode.single => PlaybackRepeatMode.all,
+      PlaybackRepeatMode.all => PlaybackRepeatMode.off,
+    };
+    state = state.copyWith(repeatMode: next);
+    unawaited(_saveState());
+  }
+
+  /// 从持久化的 name 还原重复模式
+  static PlaybackRepeatMode _repeatModeFromName(String name) {
+    return PlaybackRepeatMode.values.firstWhere(
+      (mode) => mode.name == name,
+      orElse: () => PlaybackRepeatMode.off,
+    );
+  }
+
+  /// 只写小状态文件(索引/当前曲 id/来源/模式),不记录播放进度
+  Future<void> _saveState() async {
+    if (state.queue.isEmpty) return;
+    if (_savingState) {
+      _stateSavePending = true;
+      return;
+    }
+    final current = state.current;
+    final snapshot = PlaybackStateSnapshot(
+      currentIndex: state.currentIndex,
+      currentTrackId: current?.id,
+      source: state.source,
+      shuffle: state.shuffle,
+      repeatMode: state.repeatMode.name,
+    );
+    _savingState = true;
+    try {
+      await ref.read(playbackSnapshotStoreProvider).saveState(snapshot);
+    } finally {
+      _savingState = false;
+      // 写入期间状态又变了:补写一次最新状态
+      if (_stateSavePending) {
+        _stateSavePending = false;
+        unawaited(_saveState());
+      }
+    }
+  }
+
+  /// 队列文件可能较大,只在队列内容变化时写
+  Future<void> _saveQueue() async {
+    if (state.queue.isEmpty) return;
+    if (_savingQueue) {
+      _queueSavePending = true;
+      return;
+    }
+    final queue = state.queue;
+    final signature = _queueSignature(queue);
+    if (signature == _lastSavedQueueSignature) return;
+
+    _savingQueue = true;
+    try {
+      await ref.read(playbackSnapshotStoreProvider).saveQueue(queue);
+      _lastSavedQueueSignature = signature;
+    } finally {
+      _savingQueue = false;
+      // 写入期间队列又变了:补写最新队列
+      if (_queueSavePending) {
+        _queueSavePending = false;
+        unawaited(_saveQueue());
+      }
+    }
+  }
+
+  /// 队列指纹:按曲目 id 顺序哈希。整库点歌时队列不变,可跳过重复写盘。
+  static int _queueSignature(List<rust.UiTrack> queue) =>
+      Object.hashAll(queue.map((t) => t.id));
+}
+
+//全局播放状态
+final playerProvider = NotifierProvider<PlayerNotifier, PlayerState>(
+  PlayerNotifier.new,
+);

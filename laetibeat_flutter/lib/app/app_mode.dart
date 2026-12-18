@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../widgets/settings/persistence.dart';
+import '../features/settings/persistence.dart';
 import 'app_destination.dart';
 
 const String kAppModeKey = 'app.mode';

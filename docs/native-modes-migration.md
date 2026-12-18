@@ -461,5 +461,5 @@ NDK r28c
 - `reference/QQMusicApi-rs/README.md`
 - `reference/ncm-api-rs/README.md`
 - `reference/ncm-api-rs/docs/API.md`
-- `docs/musicapi-migration.md`（仅适用于 gomusic 分支）
+- gomusic 分支的旧迁移设计文档（已从当前分支删除，仅保留在 `gomusic` 分支历史）
 - `ARCHITECTURE.md`

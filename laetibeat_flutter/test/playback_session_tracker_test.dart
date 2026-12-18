@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
-import 'package:laetibeat/widgets/player/playback_session_tracker.dart';
+import 'package:laetibeat/features/player/playback_session_tracker.dart';
 
 void main() {
   test('网易云播放达到阈值后记录平台曲目 ID', () {

@@ -4,8 +4,8 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../widgets/player/playback_backend.dart';
-import '../../widgets/player/player_provider.dart';
+import 'playback_backend.dart';
+import '../../features/player/player_provider.dart';
 import 'audio_interruption_resume_intent.dart';
 
 /// 音频焦点补偿服务。

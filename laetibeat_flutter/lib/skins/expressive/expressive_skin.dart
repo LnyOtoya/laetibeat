@@ -6,15 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_form_factor.dart';
 import '../../app/app_locale.dart';
 import '../../app/skin/app_skin.dart';
-import '../../design/design.dart';
+import 'design/design.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../../pages/desktop/desktop_app.dart';
-import '../../pages/mobile/mobile_app.dart';
-import '../../pages/mobile/mobile_navigation.dart';
+import '../../pages/expressive/desktop/desktop_app.dart';
+import '../../pages/expressive/mobile/mobile_app.dart';
+import '../../pages/expressive/mobile/mobile_navigation.dart';
 import '../../widgets/player/player_error_listener.dart';
-import '../../widgets/settings/appearance_color_settings.dart';
-import '../../widgets/settings/color_palette_settings.dart';
-import '../../widgets/settings/settings_provider.dart';
+import '../../features/settings/appearance_color_settings.dart';
+import 'design/theme/color_palette_settings.dart';
+import '../../features/settings/theme_mode.dart';
 
 /// 当前默认主题：Material 3 Expressive。
 ///

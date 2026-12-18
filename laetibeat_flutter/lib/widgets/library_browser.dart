@@ -4,10 +4,10 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import '../animations.dart';
 import 'remote_library_view.dart';
-import 'settings/music_library_provider.dart';
-import 'settings/subsonic_provider.dart';
-import 'player/player_provider.dart';
-import 'player/cover_provider.dart';
+import '../features/library/music_library_provider.dart';
+import '../features/library/subsonic_provider.dart';
+import '../features/player/player_provider.dart';
+import '../features/player/cover_provider.dart';
 import '../shared/layout/app_bottom_inset.dart';
 
 //音乐库浏览筛选

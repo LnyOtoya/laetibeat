@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
-import 'subsonic_provider.dart';
+import '../../features/library/subsonic_provider.dart';
 
 /// 打开 Navidrome 连接配置弹层。
 /// 单服务器模式:已有配置时直接编辑唯一配置,不进入独立页面。

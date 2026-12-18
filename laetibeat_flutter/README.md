@@ -33,5 +33,5 @@ flutter build apk --debug --target-platform android-arm64
 - `lib/ARCHITECTURE.md`：前端结构、共享层与依赖规则
 - `../docs/mode-pages.md`：各音源模式的导航与页面矩阵
 - `../docs/native-modes-migration.md`：Rust sidecar 与模式设计
-- `../docs/ui-skins.md`：皮肤架构
+- `../docs/spotify-desktop-skin.md`：Spotify 桌面皮肤架构与数据接入
 - `../CHANGELOG.md`：版本说明

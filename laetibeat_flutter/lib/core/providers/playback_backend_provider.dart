@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../widgets/player/playback_backend.dart';
+import '../playback/playback_backend.dart';
 
 /// 播放后端由 bootstrap 按平台注入，播放状态层不再直接 new 具体引擎。
 final playbackBackendProvider = Provider<PlaybackBackend>((ref) {

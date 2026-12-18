@@ -1,0 +1,82 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+
+import '../../../../../features/settings/fade_settings.dart';
+import '../../../../../l10n/generated/app_localizations.dart';
+import '../../../../../widgets/settings/audio_settings_controls.dart';
+import '../../../../../widgets/settings/settings_pane.dart';
+
+/// 桌面端播放器与音频设置。
+class DesktopAudioSettingsPage extends ConsumerWidget {
+  const DesktopAudioSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final fade = ref.watch(fadeSettingsProvider);
+    final fadeNotifier = ref.read(fadeSettingsProvider.notifier);
+
+    Widget group(String title, List<Widget> children) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: theme.typeScale.labelMedium.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          SizedBox(height: theme.spacing.sm),
+          ...children,
+        ],
+      );
+    }
+
+    return SettingsPane(
+      title: l10n.settingsPlaybackAudio,
+      children: <Widget>[
+        group(l10n.fadeInOut, <Widget>[
+          M3EListItem(
+            headline: l10n.fadeInOut,
+            supportingText: l10n.fadeInOutToggleSupporting,
+            leading: const Icon(M3EIcons.graphic_eq),
+            trailing: M3ESwitch(
+              value: fade.enabled,
+              onChanged: fadeNotifier.setEnabled,
+            ),
+          ),
+          SizedBox(height: theme.spacing.sm),
+          FadeSettingsSlider(
+            label: l10n.fadeIn,
+            seconds: fade.fadeInSeconds,
+            enabled: fade.enabled,
+            onChanged: fadeNotifier.setFadeInSeconds,
+          ),
+          FadeSettingsSlider(
+            label: l10n.fadeOut,
+            seconds: fade.fadeOutSeconds,
+            enabled: fade.enabled,
+            onChanged: fadeNotifier.setFadeOutSeconds,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
+        group(l10n.audioProcessing, <Widget>[
+          M3EListItem(
+            headline: l10n.equalizer,
+            supportingText: l10n.equalizerDesktopUnsupported,
+            leading: const Icon(M3EIcons.equalizer),
+          ),
+          SizedBox(height: theme.spacing.sm),
+          M3EListItem(
+            headline: l10n.audioOutput,
+            supportingText: l10n.audioOutputSystemDefault,
+            leading: const Icon(M3EIcons.audiotrack),
+          ),
+        ]),
+      ],
+    );
+  }
+}

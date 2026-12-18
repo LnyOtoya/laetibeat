@@ -4,12 +4,12 @@ import 'package:material_3_expressive/components/lists/components/m3e_list_item_
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/design.dart';
-import '../../../l10n/generated/app_localizations.dart';
-import '../settings/appearance_color_settings.dart';
-import '../settings/color_palette_settings.dart';
-import 'cover_provider.dart';
-import 'player_provider.dart';
+import '../../skins/expressive/design/design.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../../features/settings/appearance_color_settings.dart';
+import '../../skins/expressive/design/theme/color_palette_settings.dart';
+import '../../features/player/cover_provider.dart';
+import '../../features/player/player_provider.dart';
 
 /// 播放队列面板。
 ///

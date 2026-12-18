@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app_update_service.dart';
+import '../../features/settings/app_update_service.dart';
 
 bool _startupChecked = false;
 
@@ -13,7 +13,7 @@ Future<void> maybeCheckAppUpdate(BuildContext context, WidgetRef ref) async {
   if (Platform.environment['FLUTTER_TEST'] == 'true') return;
   _startupChecked = true;
   try {
-    final info = await fetchAppUpdate(ref);
+    final info = await ref.read(appUpdateServiceProvider).fetch();
     if (info == null || !context.mounted) return;
     await showAppUpdateDialog(context, info);
   } catch (error) {
@@ -23,7 +23,7 @@ Future<void> maybeCheckAppUpdate(BuildContext context, WidgetRef ref) async {
 
 Future<void> checkAppUpdateManually(BuildContext context, WidgetRef ref) async {
   try {
-    final info = await fetchAppUpdate(ref);
+    final info = await ref.read(appUpdateServiceProvider).fetch();
     if (!context.mounted) return;
     if (info == null) {
       await M3EDialog.show<void>(

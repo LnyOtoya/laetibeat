@@ -9,22 +9,19 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import '../../l10n/generated/app_localizations.dart';
 import '../../animations.dart';
-import '../../design/theme/artwork_scheme_cache.dart';
-import '../../design/theme/material_you_color.dart';
-import '../settings/appearance_color_settings.dart';
-import '../settings/color_palette_settings.dart';
-import '../settings/cover_shape_settings.dart';
-import '../settings/favorites_provider.dart';
-import '../settings/music_library_provider.dart';
-import 'cover_provider.dart';
-import 'player_provider.dart';
+import '../../skins/expressive/design/theme/artwork_scheme_cache.dart';
+import '../../skins/expressive/design/theme/material_you_color.dart';
+import '../../features/settings/appearance_color_settings.dart';
+import '../../skins/expressive/design/theme/color_palette_settings.dart';
+import '../../skins/expressive/design/theme/cover_shape_settings.dart';
+import '../../features/library/favorites_provider.dart';
+import '../../features/library/music_library_provider.dart';
+import '../../features/player/cover_provider.dart';
+import '../../features/player/player_provider.dart';
 import 'squish_button_row.dart';
 import 'lyrics_search_dialog.dart';
 import 'lyrics_view.dart';
 import 'queue_panel.dart';
-import '../../pages/mobile/library/online/online_song_wiki_page.dart';
-import '../../pages/mobile/mobile_navigation.dart';
-import '../../pages/mobile/routes.dart';
 
 //共享播放面板:三个区域(来源区/播放显示区/控制区)
 //主页/搜索/音乐库右侧默认显示;全屏页复用同一面板
@@ -35,6 +32,7 @@ class PlaybackPanel extends ConsumerStatefulWidget {
     this.onOpenFullscreen,
     this.heroTag,
     this.onOpenQueue,
+    this.onOpenSongWiki,
   });
 
   //是否处于全屏布局
@@ -48,6 +46,9 @@ class PlaybackPanel extends ConsumerStatefulWidget {
 
   /// Mobile full-screen player 注入：打开第三队列 detent。
   final VoidCallback? onOpenQueue;
+
+  /// 由平台页面注入歌曲百科导航，共享面板不直接依赖移动端路由。
+  final ValueChanged<rust.UiTrack>? onOpenSongWiki;
 
   @override
   ConsumerState<PlaybackPanel> createState() => _PlaybackPanelState();
@@ -586,13 +587,13 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     setState(() => _favoriteBusy = true);
     try {
       if (track.source == 'netease') {
-        await toggleNeteaseSongFavorite(ref, _favoriteTrackId(track));
+        await ref
+            .read(libraryFavoriteActionsProvider)
+            .toggleNeteaseSong(_favoriteTrackId(track));
       } else {
-        await toggleSubsonicSongFavorite(
-          ref,
-          track.sourceId,
-          _favoriteTrackId(track),
-        );
+        await ref
+            .read(libraryFavoriteActionsProvider)
+            .toggleSubsonicSong(track.sourceId, _favoriteTrackId(track));
       }
     } catch (error) {
       if (!context.mounted) return;
@@ -921,14 +922,12 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
       position: M3EMenuAnchorPosition.bottomEnd,
       entries: [
         M3EMenuEntry(label: l10n.addToQueue),
-        if (track != null && track.source == 'netease')
+        if (track != null &&
+            track.source == 'netease' &&
+            widget.onOpenSongWiki != null)
           M3EMenuEntry(
             label: '歌曲百科',
-            onPressed: () => pushMobileRootPage(
-              context,
-              OnlineSongWikiPage(track: track),
-              name: MobileRoutes.songWiki,
-            ),
+            onPressed: () => widget.onOpenSongWiki!(track),
           ),
         M3EMenuEntry(
           label: l10n.searchLyrics,

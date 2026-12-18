@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
-import '../../widgets/player/playback_backend.dart';
+import 'playback_backend.dart';
 import 'audio_effects.dart';
 import 'online_audio_https_proxy.dart';
 

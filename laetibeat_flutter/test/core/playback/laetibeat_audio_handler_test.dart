@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/core/playback/laetibeat_audio_handler.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
-import 'package:laetibeat/widgets/player/player_provider.dart';
+import 'package:laetibeat/features/player/player_provider.dart';
 
 class _MutablePlayerNotifier extends PlayerNotifier {
   _MutablePlayerNotifier(this.initialState);
