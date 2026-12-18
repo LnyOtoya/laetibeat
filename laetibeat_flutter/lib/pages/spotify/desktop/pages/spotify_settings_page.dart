@@ -5,16 +5,21 @@ import '../../../../app/app_mode.dart';
 import '../../../../app/skin/app_skin.dart';
 import '../../../../app/skin/app_skin_provider.dart';
 import '../../../../src/rust/api/online.dart' as rust_online;
+import '../../../../features/settings/display_settings.dart';
 import '../../../../features/settings/fade_settings.dart';
 import '../../../../features/settings/mode_host.dart';
 import '../../../../features/settings/spotify_preview_settings.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/online/online_settings.dart';
+import '../widgets/spotify_shortcuts_dialog.dart';
 import 'spotify_login_page.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
 class SpotifySettingsPage extends ConsumerStatefulWidget {
-  const SpotifySettingsPage({super.key});
+  const SpotifySettingsPage({super.key, this.onImport, this.onDownloads});
+
+  final VoidCallback? onImport;
+  final VoidCallback? onDownloads;
 
   @override
   ConsumerState<SpotifySettingsPage> createState() =>
@@ -130,6 +135,62 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
     await ref.read(onlineSettingsProvider.notifier).setDefaultQuality(value);
   }
 
+  Future<void> _pickFadeSeconds({required bool fadeIn}) async {
+    const options = <int>[1, 2, 3, 5, 8];
+    final fade = ref.read(fadeSettingsProvider);
+    final current = fadeIn ? fade.fadeInSeconds : fade.fadeOutSeconds;
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) {
+        return SimpleDialog(
+          backgroundColor: SpotifyTokens.backgroundElevatedBase,
+          title: Text(
+            fadeIn ? '淡入时长' : '淡出时长',
+            style: const TextStyle(color: SpotifyTokens.textBase),
+          ),
+          children: <Widget>[
+            for (final seconds in options)
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(context).pop(seconds),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        '$seconds 秒',
+                        style: const TextStyle(color: SpotifyTokens.textBase),
+                      ),
+                    ),
+                    if (current == seconds)
+                      const Icon(
+                        Icons.check,
+                        color: SpotifyTokens.green,
+                        size: 18,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+    if (picked == null) return;
+    final notifier = ref.read(fadeSettingsProvider.notifier);
+    if (fadeIn) {
+      notifier.setFadeInSeconds(picked.toDouble());
+    } else {
+      notifier.setFadeOutSeconds(picked.toDouble());
+    }
+  }
+
+  Future<void> _clearCache() async {
+    try {
+      await ref.read(onlineActionsProvider).clearCache();
+      if (mounted) _toast('在线缓存已清除');
+    } catch (error) {
+      if (mounted) _toast('清除缓存失败：$error');
+    }
+  }
+
   void _toast(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -153,6 +214,7 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
     );
     final quality = ref.watch(onlineSettingsProvider).defaultQuality;
     final fade = ref.watch(fadeSettingsProvider);
+    final highRefreshRate = ref.watch(highRefreshRateProvider);
     final useMockPreview = ref.watch(spotifyMockPreviewProvider);
 
     return ColoredBox(
@@ -229,6 +291,90 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
                   value: fade.enabled,
                   onChanged: ref.read(fadeSettingsProvider.notifier).setEnabled,
                 ),
+              ),
+              _SettingsRow(
+                title: '淡入时长',
+                subtitle:
+                    '${fade.fadeInSeconds.toStringAsFixed(fade.fadeInSeconds == fade.fadeInSeconds.roundToDouble() ? 0 : 1)} 秒',
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: SpotifyTokens.textSubdued,
+                ),
+                onTap: () => _pickFadeSeconds(fadeIn: true),
+              ),
+              _SettingsRow(
+                title: '淡出时长',
+                subtitle:
+                    '${fade.fadeOutSeconds.toStringAsFixed(fade.fadeOutSeconds == fade.fadeOutSeconds.roundToDouble() ? 0 : 1)} 秒',
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: SpotifyTokens.textSubdued,
+                ),
+                onTap: () => _pickFadeSeconds(fadeIn: false),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SettingsSection(
+            title: '显示',
+            children: <Widget>[
+              _SettingsRow(
+                title: '高刷新率',
+                subtitle: '请求设备支持的最高刷新率（部分平台不生效）',
+                trailing: _SpotifySwitch(
+                  value: highRefreshRate,
+                  onChanged: ref
+                      .read(highRefreshRateProvider.notifier)
+                      .setEnabled,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SettingsSection(
+            title: '导入与存储',
+            children: <Widget>[
+              _SettingsRow(
+                title: '从 Spotify 导入',
+                subtitle: '导入喜欢的歌曲、歌单、专辑和关注的艺术家',
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: SpotifyTokens.textSubdued,
+                ),
+                onTap: widget.onImport,
+              ),
+              _SettingsRow(
+                title: '下载管理',
+                subtitle: '管理已下载的歌曲',
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: SpotifyTokens.textSubdued,
+                ),
+                onTap: widget.onDownloads,
+              ),
+              _SettingsRow(
+                title: '在线缓存',
+                subtitle: '清除 sidecar 持久化的接口缓存',
+                trailing: TextButton(
+                  onPressed: _clearCache,
+                  child: const Text('清除'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _SettingsSection(
+            title: '快捷键',
+            children: <Widget>[
+              _SettingsRow(
+                title: '键盘快捷键',
+                subtitle: '查看并自定义所有快捷键',
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: SpotifyTokens.textSubdued,
+                ),
+                onTap: () =>
+                    showSpotifyShortcutsDialog(context, editable: true),
               ),
             ],
           ),

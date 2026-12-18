@@ -1,18 +1,96 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../features/settings/spotify_shortcuts_settings.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
-Future<void> showSpotifyShortcutsDialog(BuildContext context) {
+Future<void> showSpotifyShortcutsDialog(
+  BuildContext context, {
+  bool editable = false,
+}) {
   return showDialog<void>(
     context: context,
     builder: (BuildContext context) {
-      return Dialog(
+      return _SpotifyShortcutsDialog(editable: editable);
+    },
+  );
+}
+
+class _SpotifyShortcutsDialog extends ConsumerStatefulWidget {
+  const _SpotifyShortcutsDialog({required this.editable});
+
+  final bool editable;
+
+  @override
+  ConsumerState<_SpotifyShortcutsDialog> createState() =>
+      _SpotifyShortcutsDialogState();
+}
+
+class _SpotifyShortcutsDialogState
+    extends ConsumerState<_SpotifyShortcutsDialog> {
+  final FocusNode _keyboardFocus = FocusNode(debugLabel: 'shortcut-recorder');
+  SpotifyShortcutAction? _recording;
+
+  @override
+  void dispose() {
+    _keyboardFocus.dispose();
+    super.dispose();
+  }
+
+  void _startRecording(SpotifyShortcutAction action) {
+    setState(() => _recording = action);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _keyboardFocus.requestFocus();
+    });
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    final action = _recording;
+    if (action == null || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      setState(() => _recording = null);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.control ||
+        key == LogicalKeyboardKey.shift ||
+        key == LogicalKeyboardKey.alt ||
+        key == LogicalKeyboardKey.meta ||
+        key == LogicalKeyboardKey.controlLeft ||
+        key == LogicalKeyboardKey.controlRight ||
+        key == LogicalKeyboardKey.shiftLeft ||
+        key == LogicalKeyboardKey.shiftRight ||
+        key == LogicalKeyboardKey.altLeft ||
+        key == LogicalKeyboardKey.altRight) {
+      return KeyEventResult.handled;
+    }
+    final combo = SpotifyKeyCombo(
+      key: key,
+      ctrl: HardwareKeyboard.instance.isControlPressed,
+      shift: HardwareKeyboard.instance.isShiftPressed,
+      alt: HardwareKeyboard.instance.isAltPressed,
+    );
+    ref.read(spotifyShortcutsProvider.notifier).setCombo(action, combo);
+    setState(() => _recording = null);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final combos = ref.watch(spotifyShortcutsProvider);
+    return Focus(
+      focusNode: _keyboardFocus,
+      onKeyEvent: _onKeyEvent,
+      child: Dialog(
         backgroundColor: SpotifyTokens.backgroundElevatedBase,
         shape: const RoundedRectangleBorder(
           borderRadius: SpotifyTokens.radiusLarger2All,
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+          constraints: const BoxConstraints(maxWidth: 600, maxHeight: 680),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
             child: Column(
@@ -31,6 +109,15 @@ Future<void> showSpotifyShortcutsDialog(BuildContext context) {
                         ),
                       ),
                     ),
+                    if (widget.editable && _recording == null)
+                      TextButton(
+                        onPressed: () =>
+                            ref.read(spotifyShortcutsProvider.notifier).reset(),
+                        style: TextButton.styleFrom(
+                          foregroundColor: SpotifyTokens.textSubdued,
+                        ),
+                        child: const Text('恢复默认'),
+                      ),
                     IconButton(
                       tooltip: '关闭',
                       icon: const Icon(Icons.close),
@@ -39,19 +126,35 @@ Future<void> showSpotifyShortcutsDialog(BuildContext context) {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                const Expanded(
+                if (widget.editable) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    _recording == null
+                        ? '点击“更改”后按下新的按键组合，Esc 取消。'
+                        : '正在为「${_recording!.label}」录制快捷键…按 Esc 取消',
+                    style: const TextStyle(
+                      color: SpotifyTokens.textSubdued,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Expanded(
                   child: SingleChildScrollView(
                     child: Column(
                       children: <Widget>[
-                        _ShortcutRow(label: '播放 / 暂停', keys: <String>['Space']),
-                        _ShortcutRow(label: '上一首', keys: <String>['Ctrl', '←']),
-                        _ShortcutRow(label: '下一首', keys: <String>['Ctrl', '→']),
-                        _ShortcutRow(label: '随机播放', keys: <String>['S']),
-                        _ShortcutRow(label: '循环模式', keys: <String>['R']),
-                        _ShortcutRow(label: '打开队列', keys: <String>['Q']),
-                        _ShortcutRow(label: '全屏播放', keys: <String>['F']),
-                        _ShortcutRow(label: '关闭右侧面板', keys: <String>['Esc']),
+                        for (final action in SpotifyShortcutAction.values)
+                          _ShortcutRow(
+                            label: action.label,
+                            combo:
+                                combos[action] ??
+                                SpotifyShortcutsDefaults.combos[action]!,
+                            editable: widget.editable,
+                            recording: _recording == action,
+                            onEdit: _recording == null
+                                ? () => _startRecording(action)
+                                : null,
+                          ),
                       ],
                     ),
                   ),
@@ -60,16 +163,25 @@ Future<void> showSpotifyShortcutsDialog(BuildContext context) {
             ),
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 class _ShortcutRow extends StatelessWidget {
-  const _ShortcutRow({required this.label, required this.keys});
+  const _ShortcutRow({
+    required this.label,
+    required this.combo,
+    required this.editable,
+    required this.recording,
+    this.onEdit,
+  });
 
   final String label;
-  final List<String> keys;
+  final SpotifyKeyCombo combo;
+  final bool editable;
+  final bool recording;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +198,37 @@ class _ShortcutRow extends StatelessWidget {
               ),
             ),
           ),
-          for (final key in keys) ...<Widget>[
-            _KeyCap(label: key),
-            const SizedBox(width: 6),
-          ],
+          if (recording)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                '请按新快捷键…',
+                style: TextStyle(
+                  color: SpotifyTokens.green,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          else
+            for (final key in combo.labels) ...<Widget>[
+              _KeyCap(label: key),
+              const SizedBox(width: 6),
+            ],
+          if (editable)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: TextButton(
+                onPressed: onEdit,
+                style: TextButton.styleFrom(
+                  foregroundColor: SpotifyTokens.textBase,
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('更改'),
+              ),
+            ),
         ],
       ),
     );

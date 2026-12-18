@@ -13,6 +13,7 @@ import '../../../../features/library/favorites_provider.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/player/player_provider.dart';
 import '../../../../features/settings/spotify_preview_settings.dart';
+import '../../../../features/settings/spotify_shortcuts_settings.dart';
 import '../pages/spotify_settings_page.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
@@ -908,88 +909,123 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         ? player!.repeatMode != PlaybackRepeatMode.off
         : _repeat;
     final libraryItems = _realMode ? _buildRealLibraryItems() : null;
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.space): _guarded(_togglePlay),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
-            _guarded(_previous),
-        const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
-            _guarded(_next),
-        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _guarded(
-          _toggleShuffle,
-        ),
-        const SingleActivator(LogicalKeyboardKey.keyR, control: true): _guarded(
-          _cycleRepeat,
-        ),
-        const SingleActivator(LogicalKeyboardKey.keyS): _guarded(
-          _toggleShuffle,
-        ),
-        const SingleActivator(LogicalKeyboardKey.keyR): _guarded(_cycleRepeat),
-        const SingleActivator(LogicalKeyboardKey.keyQ): _guarded(
+    final shortcutCombos = ref.watch(spotifyShortcutsProvider);
+    VoidCallback handlerFor(SpotifyShortcutAction action) {
+      return switch (action) {
+        SpotifyShortcutAction.togglePlay => _guarded(_togglePlay),
+        SpotifyShortcutAction.previous => _guarded(_previous),
+        SpotifyShortcutAction.next => _guarded(_next),
+        SpotifyShortcutAction.shuffle => _guarded(_toggleShuffle),
+        SpotifyShortcutAction.repeat => _guarded(_cycleRepeat),
+        SpotifyShortcutAction.queue => _guarded(
           () => setState(() {
             _rightVisible = true;
             _panel = _MockPanel.queue;
           }),
         ),
-        const SingleActivator(LogicalKeyboardKey.keyF): _guarded(
+        SpotifyShortcutAction.fullscreen => _guarded(
           () => setState(() => _fullscreen = !_fullscreen),
         ),
-        const SingleActivator(LogicalKeyboardKey.keyM): _guarded(_toggleMute),
-        const SingleActivator(LogicalKeyboardKey.keyL, control: true):
-            _focusSearch,
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-            _focusSearch,
-        const SingleActivator(LogicalKeyboardKey.keyE, control: true): _guarded(
-          _openExplore,
+        SpotifyShortcutAction.mute => _guarded(_toggleMute),
+        SpotifyShortcutAction.focusSearch => _focusSearch,
+        SpotifyShortcutAction.explore => _guarded(_openExplore),
+        SpotifyShortcutAction.settings => _guarded(
+          () => _navigate(_MockRoute.settings),
         ),
-        const SingleActivator(LogicalKeyboardKey.comma, control: true):
-            _guarded(() => _navigate(_MockRoute.settings)),
-        const SingleActivator(
-          LogicalKeyboardKey.keyL,
-          control: true,
-          shift: true,
-        ): _guarded(
-          _openLyrics,
+        SpotifyShortcutAction.lyrics => _guarded(_openLyrics),
+        SpotifyShortcutAction.back => _guarded(_back),
+        SpotifyShortcutAction.forward => _guarded(_forward),
+        SpotifyShortcutAction.home => _guarded(_goHome),
+        SpotifyShortcutAction.liked => _guarded(_openLiked),
+        SpotifyShortcutAction.likeCurrent => _guarded(_toggleCurrentLike),
+        SpotifyShortcutAction.toggleLeftSidebar => _guarded(
+          () => setState(() => _leftCollapsed = !_leftCollapsed),
         ),
-        const SingleActivator(LogicalKeyboardKey.bracketLeft, control: true):
-            _guarded(_back),
-        const SingleActivator(LogicalKeyboardKey.bracketRight, control: true):
-            _guarded(_forward),
-        const SingleActivator(LogicalKeyboardKey.keyH, alt: true, shift: true):
-            _guarded(_goHome),
-        const SingleActivator(LogicalKeyboardKey.keyS, alt: true, shift: true):
-            _guarded(_openLiked),
-        const SingleActivator(LogicalKeyboardKey.keyB, alt: true, shift: true):
-            _guarded(_toggleCurrentLike),
-        const SingleActivator(LogicalKeyboardKey.keyL, alt: true, shift: true):
-            _guarded(() => setState(() => _leftCollapsed = !_leftCollapsed)),
-        const SingleActivator(LogicalKeyboardKey.keyR, alt: true, shift: true):
-            _guarded(() => setState(() => _rightVisible = !_rightVisible)),
-        const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true):
-            _guarded(() => _seekBy(10)),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true):
-            _guarded(() => _seekBy(-10)),
-        const SingleActivator(LogicalKeyboardKey.slash, shift: true): _guarded(
+        SpotifyShortcutAction.toggleRightPanel => _guarded(
+          () => setState(() => _rightVisible = !_rightVisible),
+        ),
+        SpotifyShortcutAction.seekForward => _guarded(() => _seekBy(10)),
+        SpotifyShortcutAction.seekBack => _guarded(() => _seekBy(-10)),
+        SpotifyShortcutAction.help => _guarded(
           () => showSpotifyShortcutsDialog(context),
         ),
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_isTyping) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            _shellFocusNode.requestFocus();
-            return;
-          }
-          if (_fullscreen) {
-            setState(() {
-              _fullscreen = false;
-              _fullscreenLyrics = false;
-            });
-          } else if (_route == _MockRoute.lyrics && _history.isNotEmpty) {
-            _back();
-          } else if (_rightVisible) {
-            setState(() => _rightVisible = false);
-          }
-        },
-      },
+      };
+    }
+
+    final bindings = <ShortcutActivator, VoidCallback>{
+      for (final action in SpotifyShortcutAction.values)
+        SingleActivator(
+          (shortcutCombos[action] ?? SpotifyShortcutsDefaults.combos[action]!)
+              .key,
+          control:
+              (shortcutCombos[action] ??
+                      SpotifyShortcutsDefaults.combos[action]!)
+                  .ctrl,
+          shift:
+              (shortcutCombos[action] ??
+                      SpotifyShortcutsDefaults.combos[action]!)
+                  .shift,
+          alt:
+              (shortcutCombos[action] ??
+                      SpotifyShortcutsDefaults.combos[action]!)
+                  .alt,
+        ): handlerFor(
+          action,
+        ),
+    };
+    bool hasActivator(SingleActivator activator) {
+      return bindings.keys.any(
+        (existing) =>
+            existing is SingleActivator &&
+            existing.trigger == activator.trigger &&
+            existing.control == activator.control &&
+            existing.shift == activator.shift &&
+            existing.alt == activator.alt &&
+            existing.meta == activator.meta,
+      );
+    }
+
+    final searchAlias = const SingleActivator(
+      LogicalKeyboardKey.keyL,
+      control: true,
+    );
+    if (!hasActivator(searchAlias)) {
+      bindings[searchAlias] = _focusSearch;
+    }
+    final shuffleAlias = const SingleActivator(
+      LogicalKeyboardKey.keyS,
+      control: true,
+    );
+    if (!hasActivator(shuffleAlias)) {
+      bindings[shuffleAlias] = _guarded(_toggleShuffle);
+    }
+    final repeatAlias = const SingleActivator(
+      LogicalKeyboardKey.keyR,
+      control: true,
+    );
+    if (!hasActivator(repeatAlias)) {
+      bindings[repeatAlias] = _guarded(_cycleRepeat);
+    }
+    bindings[const SingleActivator(LogicalKeyboardKey.escape)] = () {
+      if (_isTyping) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        _shellFocusNode.requestFocus();
+        return;
+      }
+      if (_fullscreen) {
+        setState(() {
+          _fullscreen = false;
+          _fullscreenLyrics = false;
+        });
+      } else if (_route == _MockRoute.lyrics && _history.isNotEmpty) {
+        _back();
+      } else if (_rightVisible) {
+        setState(() => _rightVisible = false);
+      }
+    };
+
+    return CallbackShortcuts(
+      bindings: bindings,
       child: Focus(
         focusNode: _shellFocusNode,
         autofocus: true,
@@ -1793,7 +1829,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       ),
       _MockRoute.settings =>
         _realMode
-            ? const SpotifySettingsPage()
+            ? SpotifySettingsPage(
+                onImport: () => _navigate(_MockRoute.transfer),
+                onDownloads: () => _navigate(_MockRoute.downloads),
+              )
             : MockSettingsPage(
                 onDownloads: () => _navigate(_MockRoute.downloads),
                 onTransfer: () => _navigate(_MockRoute.transfer),
