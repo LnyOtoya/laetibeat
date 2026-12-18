@@ -10,7 +10,6 @@ import '../../../../features/online/online_provider.dart';
 import '../../../../features/settings/spotify_preview_settings.dart';
 import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
-import '../widgets/spotify_shortcuts_dialog.dart';
 import 'mock_data.dart';
 import 'mock_real_adapter.dart';
 import 'mock_widgets.dart';
@@ -2104,15 +2103,6 @@ class _MockSettingsPageState extends State<MockSettingsPage> {
                   subtitle: 'Spotify Desktop Skin',
                 ),
                 const _SettingsRow(title: '版本', subtitle: 'UI Prototype'),
-                _SettingsRow(
-                  title: '键盘快捷键',
-                  subtitle: '查看所有快捷键',
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: SpotifyTokens.textSubdued,
-                  ),
-                  onTap: () => showSpotifyShortcutsDialog(context),
-                ),
               ],
             ),
           ],

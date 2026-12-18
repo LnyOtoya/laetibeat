@@ -2,7 +2,7 @@
 
 > 记录范围：从 `main`（`d7c09a6`）分出后的全部重构提交，到当前分支状态。
 > 分支：`refactor/pages-features-layout`
-> 当前进展：`51b0648` 已回退三次全屏封面背景尝试并删除旧文档；随后 `4234eea` 修复全屏歌词溢出/统一全屏入口，`135403f` 将全屏封面遮罩改为纯黑色 45% 透明遮罩；`cbff72f`、`28345a2`、`a910b68`、`cb2d6a4`、`b2dafad`、`75d66fc`、`4fab7e7` 继续修复列表/卡片/折叠侧栏/首页刷新/分页，并新增当前用户头像与用户详情页。
+> 当前进展：`51b0648` 已回退三次全屏封面背景尝试并删除旧文档；随后 `4234eea` 修复全屏歌词溢出/统一全屏入口，`135403f` 将全屏封面遮罩改为纯黑色 45% 透明遮罩；`cbff72f`、`28345a2`、`a910b68`、`cb2d6a4`、`b2dafad`、`75d66fc`、`4fab7e7` 继续修复列表/卡片/折叠侧栏/首页刷新/分页，并新增当前用户头像与用户详情页；最近补齐音源配置并整体移除键盘快捷键功能。
 
 ## 1. 阶段总览
 
@@ -10,7 +10,7 @@
 |---|---|---|
 | 结构重构 | `04c88b4` → `8446e49` | 页面/业务分层、皮肤目录统一、主题与设计 token 拆分、共享设置与 MiniPlayer、桌面窄窗口布局、相关测试 |
 | Spotify Mock 桌面 UI | `4ad13d8`、`1fdefc5`、`a171304` | Mock 壳稳定性、像素审计对齐、缺失页面与交互补齐 |
-| 真实数据与统一壳 | `080f58e` → `5fcee12` | 网易云 host 接口、共享 Provider、Mock UI 壳接入真实数据、音乐库/歌单/歌词/艺术家/设置/Transfer、自定义快捷键 |
+| 真实数据与统一壳 | `080f58e` → `5fcee12` | 网易云 host 接口、共享 Provider、Mock UI 壳接入真实数据、音乐库/歌单/歌词/艺术家/设置/Transfer、自定义快捷键（后续已移除） |
 | 已回退的尝试 | `5ca7f77`、`9ad278e`、`23cbe4e` | 全屏封面背景遮罩/模糊三次调整，已在 `51b0648` 回退到 `5fcee12` 实现 |
 | 后续修复与完善 | `4234eea` → `4fab7e7` | 全屏歌词布局/遮罩、歌曲序号/卡片溢出、首页刷新、音乐库分页与折叠/拖拽、最近播放完整数据、用户头像与用户详情页、旧文档清理 |
 
@@ -201,24 +201,16 @@
   - 真实模式使用 `onlineLyricProvider`（键使用 `onlinePlatformId(track)`），包含加载、失败重试、纯音乐/空歌词状态。
 - Mock 预览保留“第 X 行歌词”占位。
 
-设置与快捷键：
+设置：
 
 - `lib/pages/spotify/desktop/pages/spotify_settings_page.dart` 扩展：
   - 主题、音源与账号、默认音质、模式切换、登录/退出、在线服务状态；
   - 播放：淡入淡出开关、淡入/淡出时长；
   - 显示：高刷新率；
   - 导入与存储：从 Spotify 导入、下载管理、清除在线缓存；
-  - 快捷键入口（可编辑）；
   - 预览：Mock 预览开关；
   - 关于。
-- 新增 `lib/features/settings/spotify_shortcuts_settings.dart`：
-  - 22 个 `SpotifyShortcutAction` 默认组合；
-  - 持久化到 `spotify.shortcuts`；
-  - 冲突自动交换、重置默认。
-- `lib/pages/spotify/desktop/widgets/spotify_shortcuts_dialog.dart` 重写：
-  - 展示全部快捷键当前组合；
-  - 可编辑模式下支持“更改”录制、Esc 取消、冲突交换、恢复默认；
-  - Mock 壳快捷键绑定改为从 `spotifyShortcutsProvider` 读取。
+- 键盘快捷键功能（`spotify_shortcuts_settings.dart`、`spotify_shortcuts_dialog.dart`、设置/头像菜单入口与壳内快捷键绑定）后续已整体移除。
 
 Transfer：
 
@@ -231,7 +223,7 @@ Transfer：
 - 文档：本文件、`docs/spotify-desktop-skin.md`、`ARCHITECTURE.md`、`laetibeat_flutter/lib/ARCHITECTURE.md`、`CHANGELOG.md` 更新。
 - 测试新增/扩展：
   - `test/spotify_mock_stability_test.dart`（Mock 预览壳稳定性）；
-  - `test/spotify_shell_stability_test.dart`（真实壳/统一壳渲染、无 sidecar 降级、Provider 数据渲染进 Mock 首页、Mock 开关持久化、皮肤根切换、快捷键默认/冲突/持久化、全屏/设置等）；
+  - `test/spotify_shell_stability_test.dart`（真实壳/统一壳渲染、无 sidecar 降级、Provider 数据渲染进 Mock 首页、Mock 开关持久化、皮肤根切换、全屏/设置等）；
   - host 单测 `cargo test` 8 项通过；
   - `flutter analyze --no-fatal-infos` 0 error（仅遗留 4 个既有 warning：`mobile_library_page.dart` 3、`album_card.dart` 1）。
 
@@ -258,12 +250,12 @@ Transfer：
 
 ### 5.3 后续交互修复与用户详情（`4234eea` → `4fab7e7`）
 
-- `4234eea`：全屏歌词改为夹在顶部信息行与底部控制区之间的 `Expanded + ClipRect` 滚动区域，修复歌词滚动覆盖/超出；从内容区歌词页进入全屏（底部全屏按钮或 `F`）默认显示歌词，其他页面进入全屏仍显示封面。
+- `4234eea`：全屏歌词改为夹在顶部信息行与底部控制区之间的 `Expanded + ClipRect` 滚动区域，修复歌词滚动覆盖/超出；从内容区歌词页进入全屏（底部全屏按钮）默认显示歌词，其他页面进入全屏仍显示封面。
 - `135403f`：全屏封面改用纯黑色半透明遮罩。
 - `cbff72f`：
   - 歌曲列表序号列加宽到 24 并使用 `FittedBox(scaleDown)` 单行显示，修复两位及以上序号上下换行；
   - 首页卡片副标题改为单行省略号，卡片额外高度先调为 52；
-  - 首页数据 Provider 在页面切换期间保持存活，返回首页不自动刷新；点击顶部主页按钮/主页快捷键清空 host 缓存并 invalidate 首页相关 Provider，返回兜底回首页不刷新。
+  - 首页数据 Provider 在页面切换期间保持存活，返回首页不自动刷新；点击顶部主页按钮清空 host 缓存并 invalidate 首页相关 Provider，返回兜底回首页不刷新。
 - `28345a2`：首页卡片 `shelfCardExtraHeight` 52 → 56，给单行副标题留字体行高安全余量，修复 1px RenderFlex 溢出。
 - `a910b68`：折叠态音乐库移除 `.take(12)`，改用完整可见列表并支持上下滚动。
 - `cb2d6a4`：左侧音乐库默认分页大小对齐移动端：创建/收藏歌单 30、收藏专辑 25、关注艺术家 30；保存到歌单弹窗同步为 30。
@@ -274,14 +266,22 @@ Transfer：
   - 测试更新折叠/拖拽/右侧折叠重开用例。
 - `4fab7e7`：
   - 顶部右侧头像读取 `onlineUserProfileProvider` 的当前用户头像，未登录/加载失败回退人物图标；
-  - 移除头像菜单“探索”项及对应 `Ctrl+E` Explore 快捷键；
+  - 移除头像菜单“探索”项；
   - 头像菜单新增“用户详情”入口；
   - 新增 `spotify_user_page.dart`：用户封面使用头像，显示用户权限（普通用户 / 会员标签）、用户名、签名、等级/关注/粉丝/听歌数；移除热门歌曲；改为“用户喜欢的音乐 / 创建的歌单 / 收藏的歌单 / 收藏的专辑”四个 shelf；未加载 liked 歌单时点击播放会解析喜欢的歌单后播放。
 - `51b0648` 之后同时删除了 6 篇过时历史文档，并清理了 `ARCHITECTURE.md`、`PLAN.md`、`README.md`、`docs/desktop-shell.md` 等文档引用；`docs/spotify-desktop-skin.md` 在 `.gitignore` 中，本地已同步但未纳入版本控制。
 
+### 5.4 移除键盘快捷键功能（本轮）
+
+- 删除 `lib/features/settings/spotify_shortcuts_settings.dart` 与 `lib/pages/spotify/desktop/widgets/spotify_shortcuts_dialog.dart`；
+- 移除 Spotify 桌面设置页“快捷键”分组与 Mock 设置页“键盘快捷键”入口；
+- 移除头像菜单“键盘快捷键”项；
+- 移除 `MockSpotifyShell` 与旧 `SpotifyShell` 的 `CallbackShortcuts` 绑定、快捷键录制/持久化引用及仅用于快捷键的辅助方法；
+- 更新 `test/spotify_mock_stability_test.dart`（全屏/歌词流程改用界面按钮，校验无快捷键入口）并移除 `test/spotify_shell_stability_test.dart` 的快捷键 Provider 测试；同步更新 `ARCHITECTURE.md` 与 `CHANGELOG.md`。
+
 ## 6. 当前未完成/后续项
 
-- Explore 入口已从头像菜单和快捷键移除（旧路由/`MockExplorePage` 代码仍保留）；Mood、Browse、Downloads 仍是 Mock 数据展示。
+- Explore 入口已从头像菜单移除（旧路由/`MockExplorePage` 代码仍保留）；Mood、Browse、Downloads 仍是 Mock 数据展示。
 - 和弦 UI（吉他/尤克里里/钢琴和弦图、和弦栏/谱、乐器切换、悬停和弦形状、设置项）未实现。
 - Transfer 的导入进度与结果目前为 Mock 流程，未接真实导入后端。
 - 下载按钮/下载队列/离线下载未接入，Downloads 页仍为 Mock。

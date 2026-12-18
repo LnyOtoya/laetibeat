@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,7 +16,6 @@ import '../pages/spotify_home_view.dart';
 import '../pages/spotify_search_page.dart';
 import '../pages/spotify_settings_page.dart';
 import '../widgets/spotify_cover.dart';
-import '../widgets/spotify_shortcuts_dialog.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
 /// Spotify 桌面壳：TopBar + 左侧 Library + 主内容 + Now Playing + PlayerBar。
@@ -82,164 +80,115 @@ class _SpotifyShellState extends ConsumerState<SpotifyShell> {
     );
   }
 
-  bool get _isEditingText =>
-      FocusManager.instance.primaryFocus?.context?.widget is EditableText;
-
-  void _runShortcut(VoidCallback action) {
-    if (_isEditingText) return;
-    action();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final notifier = ref.read(playerProvider.notifier);
     return Scaffold(
       backgroundColor: SpotifyTokens.black,
-      body: CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.space): () =>
-              _runShortcut(notifier.toggle),
-          const SingleActivator(
-            LogicalKeyboardKey.arrowLeft,
-            control: true,
-          ): () =>
-              _runShortcut(notifier.prev),
-          const SingleActivator(
-            LogicalKeyboardKey.arrowRight,
-            control: true,
-          ): () =>
-              _runShortcut(notifier.next),
-          const SingleActivator(LogicalKeyboardKey.keyS): () =>
-              _runShortcut(notifier.toggleShuffle),
-          const SingleActivator(LogicalKeyboardKey.keyR): () =>
-              _runShortcut(notifier.cycleRepeat),
-          const SingleActivator(LogicalKeyboardKey.keyQ): () => _runShortcut(
-            () => setState(() {
-              _rightVisible = true;
-              _rightPanel = _RightPanelKind.queue;
-            }),
+      body: Column(
+        children: <Widget>[
+          SizedBox(
+            height: SpotifyTokens.topBarHeight,
+            child: _TopBar(
+              onBack: () {
+                final navigator = _mainNavigatorKey.currentState;
+                if (navigator?.canPop() == true) navigator!.pop();
+              },
+              onSearch: (query) {
+                _mainNavigatorKey.currentState?.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SpotifySearchPage(initialQuery: query),
+                  ),
+                );
+              },
+              onHome: _goHome,
+              onSettings: () {
+                _mainNavigatorKey.currentState?.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SpotifySettingsPage(),
+                  ),
+                );
+              },
+            ),
           ),
-          const SingleActivator(LogicalKeyboardKey.keyF): () =>
-              _runShortcut(() => _openFullscreen(context)),
-          const SingleActivator(LogicalKeyboardKey.slash, shift: true): () =>
-              _runShortcut(() => showSpotifyShortcutsDialog(context)),
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              _runShortcut(() => setState(() => _rightVisible = false)),
-        },
-        child: Focus(
-          autofocus: true,
-          child: Column(
-            children: <Widget>[
-              SizedBox(
-                height: SpotifyTokens.topBarHeight,
-                child: _TopBar(
-                  onBack: () {
-                    final navigator = _mainNavigatorKey.currentState;
-                    if (navigator?.canPop() == true) navigator!.pop();
-                  },
-                  onSearch: (query) {
-                    _mainNavigatorKey.currentState?.push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => SpotifySearchPage(initialQuery: query),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final showRight = _rightVisible && constraints.maxWidth >= 980;
+                final collapsed = _leftCollapsed || constraints.maxWidth < 860;
+                final leftWidth = collapsed
+                    ? SpotifyTokens.sidebarCollapsedWidth
+                    : SpotifyTokens.sidebarWidth;
+                final rightWidth = (constraints.maxWidth * 0.24).clamp(
+                  SpotifyTokens.rightPanelMinWidth,
+                  SpotifyTokens.rightPanelMaxWidth,
+                );
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SpotifyTokens.panelGap,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      SizedBox(
+                        width: leftWidth,
+                        child: _LibraryPanel(
+                          collapsed: collapsed,
+                          onToggleLibrary: () =>
+                              setState(() => _leftCollapsed = !_leftCollapsed),
+                          onPlaylist: _openPlaylist,
+                          onAlbum: _openAlbum,
+                        ),
                       ),
-                    );
-                  },
-                  onHome: _goHome,
-                  onSettings: () {
-                    _mainNavigatorKey.currentState?.push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const SpotifySettingsPage(),
+                      const SizedBox(width: SpotifyTokens.panelGap),
+                      Expanded(
+                        child: _MainPanel(navigatorKey: _mainNavigatorKey),
                       ),
-                    );
-                  },
-                  onShortcuts: () => showSpotifyShortcutsDialog(context),
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints constraints) {
-                    final showRight =
-                        _rightVisible && constraints.maxWidth >= 980;
-                    final collapsed =
-                        _leftCollapsed || constraints.maxWidth < 860;
-                    final leftWidth = collapsed
-                        ? SpotifyTokens.sidebarCollapsedWidth
-                        : SpotifyTokens.sidebarWidth;
-                    final rightWidth = (constraints.maxWidth * 0.24).clamp(
-                      SpotifyTokens.rightPanelMinWidth,
-                      SpotifyTokens.rightPanelMaxWidth,
-                    );
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: SpotifyTokens.panelGap,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          SizedBox(
-                            width: leftWidth,
-                            child: _LibraryPanel(
-                              collapsed: collapsed,
-                              onToggleLibrary: () => setState(
-                                () => _leftCollapsed = !_leftCollapsed,
-                              ),
-                              onPlaylist: _openPlaylist,
-                              onAlbum: _openAlbum,
+                      if (showRight) ...<Widget>[
+                        const SizedBox(width: SpotifyTokens.panelGap),
+                        SizedBox(
+                          width: rightWidth,
+                          child: _RightPanel(
+                            panel: _rightPanel,
+                            onClose: () =>
+                                setState(() => _rightVisible = false),
+                            onShowQueue: () => setState(
+                              () => _rightPanel = _RightPanelKind.queue,
+                            ),
+                            onShowNowPlaying: () => setState(
+                              () => _rightPanel = _RightPanelKind.nowPlaying,
                             ),
                           ),
-                          const SizedBox(width: SpotifyTokens.panelGap),
-                          Expanded(
-                            child: _MainPanel(navigatorKey: _mainNavigatorKey),
-                          ),
-                          if (showRight) ...<Widget>[
-                            const SizedBox(width: SpotifyTokens.panelGap),
-                            SizedBox(
-                              width: rightWidth,
-                              child: _RightPanel(
-                                panel: _rightPanel,
-                                onClose: () =>
-                                    setState(() => _rightVisible = false),
-                                onShowQueue: () => setState(
-                                  () => _rightPanel = _RightPanelKind.queue,
-                                ),
-                                onShowNowPlaying: () => setState(
-                                  () =>
-                                      _rightPanel = _RightPanelKind.nowPlaying,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              SizedBox(
-                height: SpotifyTokens.playerBarHeight,
-                child: _PlayerBar(
-                  onToggleRight: () {
-                    if (_rightVisible &&
-                        _rightPanel == _RightPanelKind.nowPlaying) {
-                      setState(() => _rightVisible = false);
-                    } else {
-                      setState(() {
-                        _rightVisible = true;
-                        _rightPanel = _RightPanelKind.nowPlaying;
-                      });
-                    }
-                  },
-                  onOpenQueue: () => setState(() {
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          SizedBox(
+            height: SpotifyTokens.playerBarHeight,
+            child: _PlayerBar(
+              onToggleRight: () {
+                if (_rightVisible &&
+                    _rightPanel == _RightPanelKind.nowPlaying) {
+                  setState(() => _rightVisible = false);
+                } else {
+                  setState(() {
                     _rightVisible = true;
-                    _rightPanel = _RightPanelKind.queue;
-                  }),
-                  onFullScreen: () => _openFullscreen(context),
-                  onLyrics: () => _openFullscreen(context, lyrics: true),
-                ),
-              ),
-            ],
+                    _rightPanel = _RightPanelKind.nowPlaying;
+                  });
+                }
+              },
+              onOpenQueue: () => setState(() {
+                _rightVisible = true;
+                _rightPanel = _RightPanelKind.queue;
+              }),
+              onFullScreen: () => _openFullscreen(context),
+              onLyrics: () => _openFullscreen(context, lyrics: true),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -251,14 +200,12 @@ class _TopBar extends ConsumerStatefulWidget {
     required this.onSearch,
     required this.onHome,
     required this.onSettings,
-    required this.onShortcuts,
   });
 
   final VoidCallback onBack;
   final ValueChanged<String> onSearch;
   final VoidCallback onHome;
   final VoidCallback onSettings;
-  final VoidCallback onShortcuts;
 
   @override
   ConsumerState<_TopBar> createState() => _TopBarState();
@@ -379,11 +326,9 @@ class _TopBarState extends ConsumerState<_TopBar> {
             tooltip: '账号',
             onSelected: (value) {
               if (value == 'settings') widget.onSettings();
-              if (value == 'shortcuts') widget.onShortcuts();
             },
             itemBuilder: (_) => const <PopupMenuEntry<String>>[
               PopupMenuItem<String>(value: 'settings', child: Text('设置')),
-              PopupMenuItem<String>(value: 'shortcuts', child: Text('键盘快捷键')),
             ],
             child: Container(
               width: 48,

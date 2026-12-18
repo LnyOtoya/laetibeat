@@ -104,7 +104,6 @@ lib/pages/
         spotify_cover.dart
         spotify_media.dart
         spotify_track_row.dart
-        spotify_shortcuts_dialog.dart
     mobile/
       spotify_mobile_app.dart
 ```
@@ -162,7 +161,6 @@ features/
     app_update_service.dart
     theme_mode.dart
     spotify_preview_settings.dart
-    spotify_shortcuts_settings.dart
   stats/
     local_listen_footprint_provider.dart
 ```
@@ -218,10 +216,10 @@ lib/widgets/
 - 播放：真实 `playerProvider` 驱动播放控制、队列、进度、随机/循环、音量、Now Playing 面板、PlayerBar、全屏页；`PlayerNotifier.addToQueue` 用于追加队列。
 - 歌词：`spotify_lyrics.dart` 解析 LRC（时间、翻译、罗马音），支持高亮、自动滚动、点击 seek；独立歌词页/全屏歌词/Now Playing 歌词卡共用。
 - 艺术家卡片：`spotify_about_artist.dart` 加载 `onlineArtistDetailProvider`；无 `artistId` 时按名称搜索艺术家；点击打开艺术家页。
-- 用户详情：`spotify_user_page.dart` 展示当前用户头像封面、权限标签（普通用户/会员）、昵称、签名、等级/关注/粉丝/听歌数；不显示热门歌曲，改为“用户喜欢的音乐 / 创建的歌单 / 收藏的歌单 / 收藏的专辑”四个 shelf；顶部头像读取 `onlineUserProfileProvider` 头像，菜单提供“用户详情 / 设置 / 键盘快捷键”（Explore 入口已移除）。
+- 用户详情：`spotify_user_page.dart` 展示当前用户头像封面、权限标签（普通用户/会员）、昵称、签名、等级/关注/粉丝/听歌数；不显示热门歌曲，改为“用户喜欢的音乐 / 创建的歌单 / 收藏的歌单 / 收藏的专辑”四个 shelf；顶部头像读取 `onlineUserProfileProvider` 头像，菜单提供“用户详情 / 设置”（Explore 入口已移除）。
 - 首页与侧栏：首页数据在页面切换期间保持存活，点击顶部主页按钮刷新（清 host 缓存并 invalidate 首页相关 Provider）；左侧音乐库分页大小对齐移动端（歌单 30 / 专辑 25 / 艺术家 30），折叠态保留拖拽把手并支持拖拽展开/折叠；右侧栏支持拖拽收缩并在过阈值后隐藏。
 - 全屏与歌词：全屏歌词为顶部信息与底部控制之间的独立裁剪滚动区；从歌词页进入全屏默认显示歌词；全屏封面使用模糊封面背景 + 整屏黑色 45% 透明遮罩（无渐变）。
-- 设置页：真实设置（主题/音源账号/音质/模式/登录/淡入淡出/高刷新率/导入/下载入口/缓存/快捷键/预览/关于）；快捷键 Provider 支持录制、冲突交换、恢复默认（Explore 动作已移除）。
+- 设置页：真实设置（主题/音源账号/音质/模式/登录/淡入淡出/高刷新率/导入/下载入口/缓存/预览/关于）；桌面端不提供键盘快捷键功能。
 - Transfer：当前为完整 Mock 流程（选择 → 进度 → 结果/未找到/待确认），尚未接真实导入后端。
 - Host 接口：`laetibeat_netease_host` 新增 `style/list`、`album/newest`、`album/new`、`user/recent/artists`、`playlist/update`、`playlist/delete`，`playlist/create` 支持空歌单，曲目映射新增 `artist_id`。
 
@@ -251,7 +249,7 @@ spotify pages    -> expressive pages / skins/expressive
 
 ```text
 test/spotify_mock_stability_test.dart      # Mock 预览壳稳定性
-test/spotify_shell_stability_test.dart     # 统一壳/真实数据/快捷键/歌词解析
+test/spotify_shell_stability_test.dart     # 统一壳/真实数据/歌词解析
 test/desktop_shell_layout_test.dart        # Expressive 桌面壳布局
 test/desktop_settings_compact_test.dart    # 桌面设置紧凑布局
 test/settings_shared_components_test.dart  # 共享设置组件

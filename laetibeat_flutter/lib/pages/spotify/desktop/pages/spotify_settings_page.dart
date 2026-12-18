@@ -11,7 +11,6 @@ import '../../../../features/settings/mode_host.dart';
 import '../../../../features/settings/spotify_preview_settings.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/online/online_settings.dart';
-import '../widgets/spotify_shortcuts_dialog.dart';
 import 'spotify_login_page.dart';
 import 'spotify_source_settings.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
@@ -372,22 +371,6 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
                   onPressed: _clearCache,
                   child: const Text('清除'),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _SettingsSection(
-            title: '快捷键',
-            children: <Widget>[
-              _SettingsRow(
-                title: '键盘快捷键',
-                subtitle: '查看并自定义所有快捷键',
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: SpotifyTokens.textSubdued,
-                ),
-                onTap: () =>
-                    showSpotifyShortcutsDialog(context, editable: true),
               ),
             ],
           ),

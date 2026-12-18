@@ -13,10 +13,8 @@ import '../../../../features/library/favorites_provider.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/player/player_provider.dart';
 import '../../../../features/settings/spotify_preview_settings.dart';
-import '../../../../features/settings/spotify_shortcuts_settings.dart';
 import '../pages/spotify_settings_page.dart';
 import '../widgets/spotify_cover.dart';
-import '../widgets/spotify_shortcuts_dialog.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import 'mock_data.dart';
 import 'mock_pages.dart';
@@ -208,7 +206,6 @@ class MockSpotifyShell extends ConsumerStatefulWidget {
 class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  final FocusNode _shellFocusNode = FocusNode(debugLabel: 'spotify-mock-shell');
   final ScrollController _mainScrollController = ScrollController();
   Timer? _ticker;
 
@@ -248,16 +245,6 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
 
   MockTrack get _current => _queue[_index.clamp(0, _queue.length - 1)];
 
-  MockTrack _effectiveCurrent() {
-    if (!_realMode) return _current;
-    final track = ref.read(playerProvider).current;
-    if (track == null) return mockPlaceholderTrack;
-    return mockTrackFromReal(
-      track,
-      liked: _realLikedIds.contains(track.id) || _liked.contains(track.id),
-    );
-  }
-
   @override
   void initState() {
     super.initState();
@@ -291,7 +278,6 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     _ticker?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
-    _shellFocusNode.dispose();
     _mainScrollController.dispose();
     super.dispose();
   }
@@ -412,29 +398,6 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     setState(() => _playing = !_playing);
   }
 
-  void _seekBy(int seconds) {
-    if (_realMode) {
-      final state = ref.read(playerProvider);
-      final next = state.position + Duration(seconds: seconds);
-      final clamped = next < Duration.zero
-          ? Duration.zero
-          : next > state.duration
-          ? state.duration
-          : next;
-      ref.read(playerProvider.notifier).seek(clamped);
-      return;
-    }
-    final duration = _parseDuration(_current.duration);
-    setState(() {
-      final next = _position + Duration(seconds: seconds);
-      _position = next < Duration.zero
-          ? Duration.zero
-          : next > duration
-          ? duration
-          : next;
-    });
-  }
-
   void _seekFraction(double value, Duration duration) {
     if (_realMode) {
       ref
@@ -519,36 +482,9 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     return _liked.contains(track.id);
   }
 
-  bool get _isTyping {
-    final context = FocusManager.instance.primaryFocus?.context;
-    if (context == null) return false;
-    if (context.widget is EditableText) return true;
-    return context.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
-
-  VoidCallback _guarded(VoidCallback action) => () {
-    if (_isTyping) return;
-    action();
-  };
-
-  void _focusSearch() {
-    _searchFocusNode.requestFocus();
-    _searchController.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: _searchController.text.length,
-    );
-  }
-
   void _toggleMute() {
     _setVolume(_volume == 0 ? .8 : 0);
     showMockToast(_volume == 0 ? '已静音' : '已取消静音');
-  }
-
-  void _toggleCurrentLike() {
-    final track = _effectiveCurrent();
-    final wasLiked = _isLiked(track);
-    _toggleLike(track);
-    showMockToast(wasLiked ? '已从喜欢的歌曲移除' : '已添加到喜欢的歌曲');
   }
 
   void _playNextTrack(MockTrack track) {
@@ -679,30 +615,6 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       return;
     }
     _openCollection(album);
-  }
-
-  void _openLiked() {
-    if (_realMode) {
-      unawaited(_openRealLiked());
-      return;
-    }
-    final tracks = mockTracks
-        .where((track) => _liked.contains(track.id))
-        .toList(growable: false);
-    _navigate(
-      _MockRoute.collection,
-      collection: MockCollection(
-        id: 'liked',
-        title: '喜欢的歌曲',
-        subtitle: '播放列表',
-        kind: MockKind.playlist,
-        color: const Color(0xFF533B6B),
-        icon: Icons.favorite,
-        tracks: tracks.isEmpty
-            ? mockTracks.take(3).toList(growable: false)
-            : tracks,
-      ),
-    );
   }
 
   Future<void> _openRealLiked() async {
@@ -1032,456 +944,318 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         ? player!.repeatMode != PlaybackRepeatMode.off
         : _repeat;
     final libraryItems = _realMode ? _buildRealLibraryItems() : null;
-    final shortcutCombos = ref.watch(spotifyShortcutsProvider);
-    VoidCallback handlerFor(SpotifyShortcutAction action) {
-      return switch (action) {
-        SpotifyShortcutAction.togglePlay => _guarded(_togglePlay),
-        SpotifyShortcutAction.previous => _guarded(_previous),
-        SpotifyShortcutAction.next => _guarded(_next),
-        SpotifyShortcutAction.shuffle => _guarded(_toggleShuffle),
-        SpotifyShortcutAction.repeat => _guarded(_cycleRepeat),
-        SpotifyShortcutAction.queue => _guarded(
-          () => setState(() {
-            _rightVisible = true;
-            _panel = _MockPanel.queue;
-          }),
-        ),
-        SpotifyShortcutAction.fullscreen => _guarded(_toggleFullscreen),
-        SpotifyShortcutAction.mute => _guarded(_toggleMute),
-        SpotifyShortcutAction.focusSearch => _focusSearch,
-        SpotifyShortcutAction.settings => _guarded(
-          () => _navigate(_MockRoute.settings),
-        ),
-        SpotifyShortcutAction.lyrics => _guarded(_openLyrics),
-        SpotifyShortcutAction.back => _guarded(_back),
-        SpotifyShortcutAction.forward => _guarded(_forward),
-        SpotifyShortcutAction.home => _guarded(_goHome),
-        SpotifyShortcutAction.liked => _guarded(_openLiked),
-        SpotifyShortcutAction.likeCurrent => _guarded(_toggleCurrentLike),
-        SpotifyShortcutAction.toggleLeftSidebar => _guarded(
-          () => setState(() => _leftCollapsed = !_leftCollapsed),
-        ),
-        SpotifyShortcutAction.toggleRightPanel => _guarded(
-          () => setState(() => _rightVisible = !_rightVisible),
-        ),
-        SpotifyShortcutAction.seekForward => _guarded(() => _seekBy(10)),
-        SpotifyShortcutAction.seekBack => _guarded(() => _seekBy(-10)),
-        SpotifyShortcutAction.help => _guarded(
-          () => showSpotifyShortcutsDialog(context),
-        ),
-      };
-    }
-
-    final bindings = <ShortcutActivator, VoidCallback>{
-      for (final action in SpotifyShortcutAction.values)
-        SingleActivator(
-          (shortcutCombos[action] ?? SpotifyShortcutsDefaults.combos[action]!)
-              .key,
-          control:
-              (shortcutCombos[action] ??
-                      SpotifyShortcutsDefaults.combos[action]!)
-                  .ctrl,
-          shift:
-              (shortcutCombos[action] ??
-                      SpotifyShortcutsDefaults.combos[action]!)
-                  .shift,
-          alt:
-              (shortcutCombos[action] ??
-                      SpotifyShortcutsDefaults.combos[action]!)
-                  .alt,
-        ): handlerFor(
-          action,
-        ),
-    };
-    bool hasActivator(SingleActivator activator) {
-      return bindings.keys.any(
-        (existing) =>
-            existing is SingleActivator &&
-            existing.trigger == activator.trigger &&
-            existing.control == activator.control &&
-            existing.shift == activator.shift &&
-            existing.alt == activator.alt &&
-            existing.meta == activator.meta,
-      );
-    }
-
-    final searchAlias = const SingleActivator(
-      LogicalKeyboardKey.keyL,
-      control: true,
-    );
-    if (!hasActivator(searchAlias)) {
-      bindings[searchAlias] = _focusSearch;
-    }
-    final shuffleAlias = const SingleActivator(
-      LogicalKeyboardKey.keyS,
-      control: true,
-    );
-    if (!hasActivator(shuffleAlias)) {
-      bindings[shuffleAlias] = _guarded(_toggleShuffle);
-    }
-    final repeatAlias = const SingleActivator(
-      LogicalKeyboardKey.keyR,
-      control: true,
-    );
-    if (!hasActivator(repeatAlias)) {
-      bindings[repeatAlias] = _guarded(_cycleRepeat);
-    }
-    bindings[const SingleActivator(LogicalKeyboardKey.escape)] = () {
-      if (_isTyping) {
-        FocusManager.instance.primaryFocus?.unfocus();
-        _shellFocusNode.requestFocus();
-        return;
-      }
-      if (_fullscreen) {
-        setState(() {
-          _fullscreen = false;
-          _fullscreenLyrics = false;
-        });
-      } else if (_route == _MockRoute.lyrics && _history.isNotEmpty) {
-        _back();
-      } else if (_rightVisible) {
-        setState(() => _rightVisible = false);
-      }
-    };
-
-    return CallbackShortcuts(
-      bindings: bindings,
-      child: Focus(
-        focusNode: _shellFocusNode,
-        autofocus: true,
-        child: Stack(
-          children: <Widget>[
-            Scaffold(
-              backgroundColor: SpotifyTokens.black,
-              body: Column(
-                children: <Widget>[
-                  SizedBox(
-                    height: 64,
-                    child: _MockTopBar(
-                      window: window,
-                      controller: _searchController,
-                      searchFocusNode: _searchFocusNode,
-                      onBack: _back,
-                      onForward: _forward,
-                      canBack: _history.isNotEmpty,
-                      canForward: _forwardHistory.isNotEmpty,
-                      onHome: _goHome,
-                      homeActive: _route == _MockRoute.home,
-                      browseActive:
-                          _route == _MockRoute.search &&
-                          _searchQuery.trim().isEmpty,
-                      onQueryChanged: (value) => setState(() {
-                        if (value.isNotEmpty && _route != _MockRoute.search) {
-                          _history.add(_historyEntry());
-                        }
-                        if (value.isNotEmpty) _route = _MockRoute.search;
-                        _forwardHistory.clear();
-                        _searchQuery = value;
-                      }),
-                      onSearch: _openSearch,
-                      onSettings: () => _navigate(_MockRoute.settings),
-                      onProfile: _realMode ? _openUser : null,
-                      userAvatarUrl: userProfile?.avatarUrl,
-                      onShortcuts: () => showSpotifyShortcutsDialog(context),
-                    ),
-                  ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder:
-                          (BuildContext context, BoxConstraints constraints) {
-                            final collapsed = _leftCollapsed;
-                            final leftBase = collapsed
-                                ? SpotifyTokens.sidebarCollapsedWidth
-                                : _leftWidth.clamp(
+    return Stack(
+      children: <Widget>[
+        Scaffold(
+          backgroundColor: SpotifyTokens.black,
+          body: Column(
+            children: <Widget>[
+              SizedBox(
+                height: 64,
+                child: _MockTopBar(
+                  window: window,
+                  controller: _searchController,
+                  searchFocusNode: _searchFocusNode,
+                  onBack: _back,
+                  onForward: _forward,
+                  canBack: _history.isNotEmpty,
+                  canForward: _forwardHistory.isNotEmpty,
+                  onHome: _goHome,
+                  homeActive: _route == _MockRoute.home,
+                  browseActive:
+                      _route == _MockRoute.search &&
+                      _searchQuery.trim().isEmpty,
+                  onQueryChanged: (value) => setState(() {
+                    if (value.isNotEmpty && _route != _MockRoute.search) {
+                      _history.add(_historyEntry());
+                    }
+                    if (value.isNotEmpty) _route = _MockRoute.search;
+                    _forwardHistory.clear();
+                    _searchQuery = value;
+                  }),
+                  onSearch: _openSearch,
+                  onSettings: () => _navigate(_MockRoute.settings),
+                  onProfile: _realMode ? _openUser : null,
+                  userAvatarUrl: userProfile?.avatarUrl,
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    final collapsed = _leftCollapsed;
+                    final leftBase = collapsed
+                        ? SpotifyTokens.sidebarCollapsedWidth
+                        : _leftWidth.clamp(SpotifyTokens.sidebarWidth, 400.0);
+                    // Side panels yield before the main view drops below
+                    // SpotifyTokens.mainMinWidth.
+                    const overhead =
+                        SpotifyTokens.panelGap *
+                        4; // padding + 2 resizers + gap
+                    final canShowRight =
+                        constraints.maxWidth -
+                            overhead -
+                            leftBase -
+                            SpotifyTokens.mainMinWidth >=
+                        SpotifyTokens.rightPanelMinWidth;
+                    final showRight = _rightVisible && canShowRight;
+                    final rightLimit =
+                        (constraints.maxWidth -
+                                leftBase -
+                                (showRight ? SpotifyTokens.mainMinWidth : 0) -
+                                overhead)
+                            .clamp(
+                              SpotifyTokens.rightPanelMinWidth,
+                              SpotifyTokens.rightPanelMaxWidth,
+                            );
+                    final rightWidth = showRight
+                        ? (_rightWidth ?? (constraints.maxWidth * .24)).clamp(
+                            SpotifyTokens.rightPanelMinWidth,
+                            rightLimit,
+                          )
+                        : 0.0;
+                    final leftLimit =
+                        (constraints.maxWidth -
+                                (showRight ? rightWidth : 0.0) -
+                                SpotifyTokens.mainMinWidth -
+                                overhead)
+                            .clamp(SpotifyTokens.sidebarWidth, 400.0);
+                    final leftWidth = collapsed
+                        ? SpotifyTokens.sidebarCollapsedWidth
+                        : leftBase.clamp(SpotifyTokens.sidebarWidth, leftLimit);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          SizedBox(
+                            width: leftWidth,
+                            child: _MockLibrary(
+                              key: const ValueKey<String>(
+                                'spotify-mock-library-panel',
+                              ),
+                              collapsed: collapsed,
+                              items: libraryItems,
+                              onToggle: () => setState(
+                                () => _leftCollapsed = !_leftCollapsed,
+                              ),
+                              onOpen: _openCollection,
+                              onImport: () => _navigate(_MockRoute.transfer),
+                              onCreatePlaylist: _realMode
+                                  ? _createRealPlaylist
+                                  : null,
+                            ),
+                          ),
+                          _MockResizer(
+                            key: const ValueKey<String>(
+                              'spotify-mock-resizer-left',
+                            ),
+                            onDragStart: () {
+                              _leftDragWidth = _leftCollapsed
+                                  ? SpotifyTokens.sidebarCollapsedWidth
+                                  : _leftWidth;
+                            },
+                            onDrag: (delta) {
+                              _leftDragWidth = (_leftDragWidth + delta).clamp(
+                                72.0,
+                                400.0,
+                              );
+                              final next = _leftDragWidth;
+                              if (next < 200) {
+                                setState(() {
+                                  _leftCollapsed = true;
+                                  _leftWidth = SpotifyTokens.sidebarWidth;
+                                });
+                              } else {
+                                setState(() {
+                                  _leftCollapsed = false;
+                                  _leftWidth = next.clamp(
                                     SpotifyTokens.sidebarWidth,
                                     400.0,
                                   );
-                            // Side panels yield before the main view drops below
-                            // SpotifyTokens.mainMinWidth.
-                            const overhead =
-                                SpotifyTokens.panelGap *
-                                4; // padding + 2 resizers + gap
-                            final canShowRight =
-                                constraints.maxWidth -
-                                    overhead -
-                                    leftBase -
-                                    SpotifyTokens.mainMinWidth >=
-                                SpotifyTokens.rightPanelMinWidth;
-                            final showRight = _rightVisible && canShowRight;
-                            final rightLimit =
-                                (constraints.maxWidth -
-                                        leftBase -
-                                        (showRight
-                                            ? SpotifyTokens.mainMinWidth
-                                            : 0) -
-                                        overhead)
-                                    .clamp(
-                                      SpotifyTokens.rightPanelMinWidth,
-                                      SpotifyTokens.rightPanelMaxWidth,
-                                    );
-                            final rightWidth = showRight
-                                ? (_rightWidth ?? (constraints.maxWidth * .24))
-                                      .clamp(
-                                        SpotifyTokens.rightPanelMinWidth,
-                                        rightLimit,
-                                      )
-                                : 0.0;
-                            final leftLimit =
-                                (constraints.maxWidth -
-                                        (showRight ? rightWidth : 0.0) -
-                                        SpotifyTokens.mainMinWidth -
-                                        overhead)
-                                    .clamp(SpotifyTokens.sidebarWidth, 400.0);
-                            final leftWidth = collapsed
-                                ? SpotifyTokens.sidebarCollapsedWidth
-                                : leftBase.clamp(
-                                    SpotifyTokens.sidebarWidth,
-                                    leftLimit,
+                                });
+                              }
+                            },
+                          ),
+                          Expanded(
+                            child: _MockMainPanel(
+                              key: const ValueKey<String>(
+                                'spotify-mock-main-panel',
+                              ),
+                              child: _buildMainContent(
+                                current: current,
+                                position: position,
+                                duration: duration,
+                              ),
+                            ),
+                          ),
+                          if (showRight) ...<Widget>[
+                            _MockResizer(
+                              key: const ValueKey<String>(
+                                'spotify-mock-resizer-right',
+                              ),
+                              onDragStart: () {
+                                _rightDragWidth = rightWidth;
+                              },
+                              onDrag: (delta) {
+                                final next = (_rightDragWidth - delta).clamp(
+                                  0.0,
+                                  rightLimit,
+                                );
+                                _rightDragWidth = next;
+                                if (next < 200) {
+                                  setState(() {
+                                    _rightVisible = false;
+                                  });
+                                } else {
+                                  setState(
+                                    () => _rightWidth = next.clamp(
+                                      280.0,
+                                      rightLimit,
+                                    ),
                                   );
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                }
+                              },
+                            ),
+                            SizedBox(
+                              key: const ValueKey<String>(
+                                'spotify-mock-right-panel',
                               ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: <Widget>[
-                                  SizedBox(
-                                    width: leftWidth,
-                                    child: _MockLibrary(
-                                      key: const ValueKey<String>(
-                                        'spotify-mock-library-panel',
-                                      ),
-                                      collapsed: collapsed,
-                                      items: libraryItems,
-                                      onToggle: () => setState(
-                                        () => _leftCollapsed = !_leftCollapsed,
-                                      ),
-                                      onOpen: _openCollection,
-                                      onImport: () =>
-                                          _navigate(_MockRoute.transfer),
-                                      onCreatePlaylist: _realMode
-                                          ? _createRealPlaylist
-                                          : null,
-                                    ),
-                                  ),
-                                  _MockResizer(
-                                    key: const ValueKey<String>(
-                                      'spotify-mock-resizer-left',
-                                    ),
-                                    onDragStart: () {
-                                      _leftDragWidth = _leftCollapsed
-                                          ? SpotifyTokens.sidebarCollapsedWidth
-                                          : _leftWidth;
-                                    },
-                                    onDrag: (delta) {
-                                      _leftDragWidth = (_leftDragWidth + delta)
-                                          .clamp(72.0, 400.0);
-                                      final next = _leftDragWidth;
-                                      if (next < 200) {
-                                        setState(() {
-                                          _leftCollapsed = true;
-                                          _leftWidth =
-                                              SpotifyTokens.sidebarWidth;
-                                        });
-                                      } else {
-                                        setState(() {
-                                          _leftCollapsed = false;
-                                          _leftWidth = next.clamp(
-                                            SpotifyTokens.sidebarWidth,
-                                            400.0,
-                                          );
-                                        });
-                                      }
-                                    },
-                                  ),
-                                  Expanded(
-                                    child: _MockMainPanel(
-                                      key: const ValueKey<String>(
-                                        'spotify-mock-main-panel',
-                                      ),
-                                      child: _buildMainContent(
-                                        current: current,
-                                        position: position,
-                                        duration: duration,
-                                      ),
-                                    ),
-                                  ),
-                                  if (showRight) ...<Widget>[
-                                    _MockResizer(
-                                      key: const ValueKey<String>(
-                                        'spotify-mock-resizer-right',
-                                      ),
-                                      onDragStart: () {
-                                        _rightDragWidth = rightWidth;
-                                      },
-                                      onDrag: (delta) {
-                                        final next = (_rightDragWidth - delta)
-                                            .clamp(0.0, rightLimit);
-                                        _rightDragWidth = next;
-                                        if (next < 200) {
-                                          setState(() {
-                                            _rightVisible = false;
-                                          });
-                                        } else {
-                                          setState(
-                                            () => _rightWidth = next.clamp(
-                                              280.0,
-                                              rightLimit,
-                                            ),
-                                          );
-                                        }
-                                      },
-                                    ),
-                                    SizedBox(
-                                      key: const ValueKey<String>(
-                                        'spotify-mock-right-panel',
-                                      ),
-                                      width: rightWidth,
-                                      child: _MockRightPanel(
-                                        panel: _panel,
-                                        current: current,
-                                        queue: queue,
-                                        index: queueIndex,
-                                        position: position,
-                                        liked: _isLiked(current),
-                                        onClose: () => setState(
-                                          () => _rightVisible = false,
-                                        ),
-                                        onShowQueue: () => setState(
-                                          () => _panel = _MockPanel.queue,
-                                        ),
-                                        onShowNowPlaying: () => setState(
-                                          () => _panel = _MockPanel.nowPlaying,
-                                        ),
-                                        onPlayAt: _playAt,
-                                        onRemoveAt: _removeQueueAt,
-                                        onToggleLike: () =>
-                                            _toggleLike(current),
-                                        onToggleTrackLike: _toggleLike,
-                                        onIsLiked: _isLiked,
-                                        onPlayNextTrack: _playNextTrack,
-                                        onAddToQueueTrack: _addToQueueTrack,
-                                        onGoArtistTrack: _openArtistForTrack,
-                                        onGoAlbumTrack: _openAlbumForTrack,
-                                        onSaveToPlaylist: _saveTrackToPlaylist,
-                                        onOpenLyrics: _openLyrics,
-                                        onFullscreenLyrics: () => setState(() {
-                                          _fullscreen = true;
-                                          _fullscreenLyrics = true;
-                                        }),
-                                        onReorder: (oldIndex, newIndex) {
-                                          if (_realMode) {
-                                            ref
-                                                .read(playerProvider.notifier)
-                                                .reorderQueue(
-                                                  oldIndex,
-                                                  newIndex,
-                                                );
-                                            return;
-                                          }
-                                          setState(() {
-                                            if (newIndex > oldIndex) newIndex--;
-                                            final item = _queue.removeAt(
-                                              oldIndex,
-                                            );
-                                            _queue.insert(newIndex, item);
-                                            if (_index > oldIndex) _index--;
-                                            if (_index < newIndex) _index++;
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                ],
+                              width: rightWidth,
+                              child: _MockRightPanel(
+                                panel: _panel,
+                                current: current,
+                                queue: queue,
+                                index: queueIndex,
+                                position: position,
+                                liked: _isLiked(current),
+                                onClose: () =>
+                                    setState(() => _rightVisible = false),
+                                onShowQueue: () =>
+                                    setState(() => _panel = _MockPanel.queue),
+                                onShowNowPlaying: () => setState(
+                                  () => _panel = _MockPanel.nowPlaying,
+                                ),
+                                onPlayAt: _playAt,
+                                onRemoveAt: _removeQueueAt,
+                                onToggleLike: () => _toggleLike(current),
+                                onToggleTrackLike: _toggleLike,
+                                onIsLiked: _isLiked,
+                                onPlayNextTrack: _playNextTrack,
+                                onAddToQueueTrack: _addToQueueTrack,
+                                onGoArtistTrack: _openArtistForTrack,
+                                onGoAlbumTrack: _openAlbumForTrack,
+                                onSaveToPlaylist: _saveTrackToPlaylist,
+                                onOpenLyrics: _openLyrics,
+                                onFullscreenLyrics: () => setState(() {
+                                  _fullscreen = true;
+                                  _fullscreenLyrics = true;
+                                }),
+                                onReorder: (oldIndex, newIndex) {
+                                  if (_realMode) {
+                                    ref
+                                        .read(playerProvider.notifier)
+                                        .reorderQueue(oldIndex, newIndex);
+                                    return;
+                                  }
+                                  setState(() {
+                                    if (newIndex > oldIndex) newIndex--;
+                                    final item = _queue.removeAt(oldIndex);
+                                    _queue.insert(newIndex, item);
+                                    if (_index > oldIndex) _index--;
+                                    if (_index < newIndex) _index++;
+                                  });
+                                },
                               ),
-                            );
-                          },
-                    ),
-                  ),
-                  SizedBox(
-                    height: 72,
-                    child: _MockPlayerBar(
-                      track: current,
-                      playing: playing,
-                      position: position,
-                      duration: duration,
-                      shuffle: shuffle,
-                      repeat: repeat,
-                      volume: _volume,
-                      liked: _isLiked(current),
-                      panel: _panel,
-                      onTogglePlay: _togglePlay,
-                      onPrevious: _previous,
-                      onNext: _next,
-                      onSeek: (value) => _seekFraction(value, duration),
-                      onVolume: _setVolume,
-                      onShuffle: _toggleShuffle,
-                      onRepeat: _cycleRepeat,
-                      onLike: () => _toggleLike(current),
-                      onPlayNext: () => _playNextTrack(current),
-                      onAddQueue: () => _addToQueueTrack(current),
-                      onGoArtist: () => _openArtistForTrack(current),
-                      onGoAlbum: () => _openAlbumForTrack(current),
-                      onNowPlaying: () {
-                        if (_rightVisible && _panel == _MockPanel.nowPlaying) {
-                          setState(() => _rightVisible = false);
-                        } else {
-                          setState(() {
-                            _rightVisible = true;
-                            _panel = _MockPanel.nowPlaying;
-                          });
-                        }
-                      },
-                      onQueue: () => setState(() {
-                        _rightVisible = true;
-                        _panel = _MockPanel.queue;
-                      }),
-                      onLyrics: _openLyrics,
-                      onFullscreen: _toggleFullscreen,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_fullscreen)
-              Positioned.fill(
-                child: Material(
-                  color: SpotifyTokens.black,
-                  child: _MockFullscreen(
-                    track: current,
-                    playing: playing,
-                    position: position,
-                    duration: duration,
-                    shuffle: shuffle,
-                    repeat: repeat,
-                    volume: _volume,
-                    showLyrics: _fullscreenLyrics,
-                    onToggleLyrics: () =>
-                        setState(() => _fullscreenLyrics = !_fullscreenLyrics),
-                    onClose: () => setState(() {
-                      _fullscreen = false;
-                      _fullscreenLyrics = false;
-                    }),
-                    onTogglePlay: _togglePlay,
-                    onPrevious: _previous,
-                    onNext: _next,
-                    onShuffle: _toggleShuffle,
-                    onRepeat: _cycleRepeat,
-                    onToggleMute: _toggleMute,
-                    onAddToPlaylist: () => _saveTrackToPlaylist(current),
-                    onSeek: (value) => _seekFraction(value, duration),
-                  ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 96,
-              child: Center(child: MockToastHost()),
-            ),
-          ],
+              SizedBox(
+                height: 72,
+                child: _MockPlayerBar(
+                  track: current,
+                  playing: playing,
+                  position: position,
+                  duration: duration,
+                  shuffle: shuffle,
+                  repeat: repeat,
+                  volume: _volume,
+                  liked: _isLiked(current),
+                  panel: _panel,
+                  onTogglePlay: _togglePlay,
+                  onPrevious: _previous,
+                  onNext: _next,
+                  onSeek: (value) => _seekFraction(value, duration),
+                  onVolume: _setVolume,
+                  onShuffle: _toggleShuffle,
+                  onRepeat: _cycleRepeat,
+                  onLike: () => _toggleLike(current),
+                  onPlayNext: () => _playNextTrack(current),
+                  onAddQueue: () => _addToQueueTrack(current),
+                  onGoArtist: () => _openArtistForTrack(current),
+                  onGoAlbum: () => _openAlbumForTrack(current),
+                  onNowPlaying: () {
+                    if (_rightVisible && _panel == _MockPanel.nowPlaying) {
+                      setState(() => _rightVisible = false);
+                    } else {
+                      setState(() {
+                        _rightVisible = true;
+                        _panel = _MockPanel.nowPlaying;
+                      });
+                    }
+                  },
+                  onQueue: () => setState(() {
+                    _rightVisible = true;
+                    _panel = _MockPanel.queue;
+                  }),
+                  onLyrics: _openLyrics,
+                  onFullscreen: _toggleFullscreen,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+        if (_fullscreen)
+          Positioned.fill(
+            child: Material(
+              color: SpotifyTokens.black,
+              child: _MockFullscreen(
+                track: current,
+                playing: playing,
+                position: position,
+                duration: duration,
+                shuffle: shuffle,
+                repeat: repeat,
+                volume: _volume,
+                showLyrics: _fullscreenLyrics,
+                onToggleLyrics: () =>
+                    setState(() => _fullscreenLyrics = !_fullscreenLyrics),
+                onClose: () => setState(() {
+                  _fullscreen = false;
+                  _fullscreenLyrics = false;
+                }),
+                onTogglePlay: _togglePlay,
+                onPrevious: _previous,
+                onNext: _next,
+                onShuffle: _toggleShuffle,
+                onRepeat: _cycleRepeat,
+                onToggleMute: _toggleMute,
+                onAddToPlaylist: () => _saveTrackToPlaylist(current),
+                onSeek: (value) => _seekFraction(value, duration),
+              ),
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 96,
+          child: Center(child: MockToastHost()),
+        ),
+      ],
     );
   }
 
@@ -2075,7 +1849,6 @@ class _MockTopBar extends StatelessWidget {
     required this.onSettings,
     required this.onProfile,
     required this.userAvatarUrl,
-    required this.onShortcuts,
   });
 
   final WindowService window;
@@ -2093,7 +1866,6 @@ class _MockTopBar extends StatelessWidget {
   final VoidCallback onSettings;
   final VoidCallback? onProfile;
   final String? userAvatarUrl;
-  final VoidCallback onShortcuts;
 
   @override
   Widget build(BuildContext context) {
@@ -2184,7 +1956,6 @@ class _MockTopBar extends StatelessWidget {
                 onSettings: onSettings,
                 onProfile: onProfile,
                 userAvatarUrl: userAvatarUrl,
-                onShortcuts: onShortcuts,
               ),
             ],
           ),
@@ -2360,13 +2131,11 @@ class _MockAvatarMenu extends StatefulWidget {
     required this.onSettings,
     required this.onProfile,
     required this.userAvatarUrl,
-    required this.onShortcuts,
   });
 
   final VoidCallback onSettings;
   final VoidCallback? onProfile;
   final String? userAvatarUrl;
-  final VoidCallback onShortcuts;
 
   @override
   State<_MockAvatarMenu> createState() => _MockAvatarMenuState();
@@ -2385,13 +2154,11 @@ class _MockAvatarMenuState extends State<_MockAvatarMenu> {
         onSelected: (value) {
           if (value == 'profile') widget.onProfile?.call();
           if (value == 'settings') widget.onSettings();
-          if (value == 'shortcuts') widget.onShortcuts();
         },
         itemBuilder: (_) => <PopupMenuEntry<String>>[
           if (widget.onProfile != null)
             const PopupMenuItem<String>(value: 'profile', child: Text('用户详情')),
           const PopupMenuItem<String>(value: 'settings', child: Text('设置')),
-          const PopupMenuItem<String>(value: 'shortcuts', child: Text('键盘快捷键')),
         ],
         child: Container(
           width: SpotifyTokens.avatarSize,

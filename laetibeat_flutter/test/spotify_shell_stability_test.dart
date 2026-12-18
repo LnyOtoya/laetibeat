@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/core/providers/playback_backend_provider.dart';
@@ -8,7 +7,6 @@ import 'package:laetibeat/features/settings/persistence.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:laetibeat/features/settings/spotify_preview_settings.dart';
-import 'package:laetibeat/features/settings/spotify_shortcuts_settings.dart';
 import 'package:laetibeat/features/online/online_provider.dart';
 import 'package:laetibeat/pages/spotify/desktop/mock/mock_shell.dart';
 import 'package:laetibeat/pages/spotify/desktop/shell/spotify_shell.dart';
@@ -224,31 +222,6 @@ void main() {
     await tester.pumpAndSettle();
     _expectNoErrors(tester, 'style placeholder');
     expect(find.text('曲风详情页暂未开放'), findsOneWidget);
-  });
-
-  test('spotify shortcuts default, conflict swap and persist', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final container = ProviderContainer(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-    );
-    addTearDown(container.dispose);
-    final initial = container.read(spotifyShortcutsProvider);
-    expect(
-      initial[SpotifyShortcutAction.fullscreen]?.key,
-      LogicalKeyboardKey.keyF,
-    );
-    const newFullscreen = SpotifyKeyCombo(key: LogicalKeyboardKey.keyG);
-    container
-        .read(spotifyShortcutsProvider.notifier)
-        .setCombo(SpotifyShortcutAction.fullscreen, newFullscreen);
-    final updated = container.read(spotifyShortcutsProvider);
-    expect(
-      updated[SpotifyShortcutAction.fullscreen]?.key,
-      LogicalKeyboardKey.keyG,
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(prefs.getString(kSpotifyShortcutsKey), contains('"fullscreen"'));
   });
 
   test('spotify mock preview setting defaults off and persists', () async {

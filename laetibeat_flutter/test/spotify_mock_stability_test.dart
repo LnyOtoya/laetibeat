@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/core/services/window_service.dart';
@@ -219,35 +218,22 @@ void main() {
       }
       await _back(tester);
 
-      // Settings: scroll to the bottom and open the shortcuts dialog.
+      // Settings: scroll to the bottom; keyboard shortcuts entry is removed.
       await tester.tap(find.byTooltip('账号'));
       await tester.pumpAndSettle();
+      expect(find.text('键盘快捷键'), findsNothing);
       await tester.tap(find.text('设置').last);
       await tester.pumpAndSettle();
       _expectNoErrors(tester, 'settings');
       for (var i = 0; i < 8; i++) {
         await _dragPanel(tester, _main, -500);
         _expectNoErrors(tester, 'settings scroll $i');
-        if (find.text('键盘快捷键').evaluate().isNotEmpty) break;
       }
-      expect(find.text('键盘快捷键'), findsOneWidget);
-      await tester.ensureVisible(find.text('键盘快捷键'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('键盘快捷键'));
-      await tester.pumpAndSettle();
-      expect(find.text('键盘快捷键'), findsNWidgets(2));
-      _expectNoErrors(tester, 'shortcuts dialog');
-      await tester.tap(find.byTooltip('关闭').last);
-      await tester.pumpAndSettle();
-      _expectNoErrors(tester, 'close shortcuts dialog');
+      expect(find.text('键盘快捷键'), findsNothing);
       await _back(tester);
 
       // Fullscreen and lyrics.
-      if (find.byIcon(Icons.fullscreen).evaluate().isNotEmpty) {
-        await tester.tap(find.byIcon(Icons.fullscreen));
-      } else {
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      }
+      await tester.tap(find.byTooltip('全屏'));
       await tester.pumpAndSettle();
       _expectNoErrors(tester, 'fullscreen');
       await tester.tap(find.byTooltip('显示歌词'));
@@ -501,7 +487,7 @@ void main() {
     _expectNoErrors(tester, '400px queue');
   });
 
-  testWidgets('mock shell phase 3 search, lyrics and keyboard flows', (
+  testWidgets('mock shell phase 3 search, lyrics and fullscreen flows', (
     WidgetTester tester,
   ) async {
     await _pumpShell(tester, const Size(1280, 800));
@@ -530,21 +516,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第一行歌词'), findsOneWidget);
     _expectNoErrors(tester, 'standalone lyrics route');
-    // The first Escape leaves the still-focused search box, the second
-    // leaves the lyrics route.
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.text('第一行歌词'), findsNothing);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.tap(find.byTooltip('全屏'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('退出全屏'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(find.byTooltip('退出全屏'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('退出全屏'), findsNothing);
-    _expectNoErrors(tester, 'fullscreen shortcuts');
+    _expectNoErrors(tester, 'fullscreen');
   });
 
   testWidgets('mock shell import transfer flow stays stable', (
