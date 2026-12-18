@@ -285,6 +285,33 @@ void main() {
     },
   );
 
+  test('queue mutation cancels the stale preloaded next track', () async {
+    final backend = _FakeGaplessBackend();
+    final container = await _createContainer(backend);
+    addTearDown(container.dispose);
+
+    final player = container.read(playerProvider.notifier);
+    player.load(
+      <rust.UiTrack>[_track(0), _track(1), _track(2)],
+      0,
+      source: 'test',
+    );
+    await _waitUntil(
+      () =>
+          backend.queuedTrack != null &&
+          backend.queuedTrack!.uri.endsWith('track-1.mp3'),
+    );
+    backend.clearNextCount = 0;
+
+    player.insertNext(<rust.UiTrack>[_track(9)]);
+    await _waitUntil(
+      () =>
+          backend.clearNextCount > 0 &&
+          backend.queuedTrack != null &&
+          backend.queuedTrack!.uri.endsWith('track-9.mp3'),
+    );
+  });
+
   test(
     'does not preload the next track while repeat single is active',
     () async {

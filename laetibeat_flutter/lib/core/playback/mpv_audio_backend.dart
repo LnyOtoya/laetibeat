@@ -28,11 +28,48 @@ class MpvAudioBackend
         autoPlay: false,
         // 音乐播放器语义：每次 open 都从头播，绝不静默续播。
         resumePlayback: false,
+        // HTTP 直播流/无 Range 的音频也支持在已缓存范围内 seek。
+        forceSeekable: true,
       ),
     );
     _playlistSubscription = _player.stream.playlist.listen(_onPlaylistChanged);
     unawaited(_applyAudioEffects());
+    unawaited(_applyNetworkDefaults());
     unawaited(setGaplessEnabled(_gaplessEnabled));
+  }
+
+  /// 网络波动下的缓冲/断线重连默认值。
+  /// mpv_audio_kit 自带 HTTP 断线重连（0/1/3/7s，最多 5 次），这里延长
+  /// 最大重连间隔并扩大预读缓冲，减少弱网下的卡顿和直接切歌。
+  Future<void> _applyNetworkDefaults() async {
+    try {
+      await _player.setNetworkTimeout(const Duration(seconds: 15));
+      await _player.setCache(
+        const mpv.CacheSettings(
+          mode: mpv.Cache.auto,
+          secs: Duration(minutes: 10),
+          onDisk: false,
+          pause: true,
+          pauseWait: Duration(seconds: 1),
+          pauseInitial: false,
+        ),
+      );
+      await _player.setDemuxer(
+        const mpv.DemuxerSettings(
+          maxBytes: 64 * 1024 * 1024,
+          maxBackBytes: 16 * 1024 * 1024,
+          readahead: Duration(seconds: 5),
+        ),
+      );
+      await _player.sendRawCommand(<String>[
+        'change-list',
+        'stream-lavf-o',
+        'add',
+        'reconnect_delay_max=30',
+      ]);
+    } catch (error) {
+      debugPrint('应用网络缓冲设置失败: $error');
+    }
   }
 
   static const List<double> _equalizerFrequencies = <double>[

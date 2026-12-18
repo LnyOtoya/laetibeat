@@ -175,6 +175,7 @@ class _PreparedGaplessNext {
 class PlayerNotifier extends Notifier<PlayerState> {
   static const Duration _lxUrlTtl = Duration(minutes: 5);
   static const int _maxAutoSkips = 3;
+  static const int _maxPlaybackRetries = 3;
 
   int _autoSkipCount = 0;
   bool _handlingFailure = false;
@@ -385,9 +386,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
     String message,
   ) async {
     if (state.current != track) return;
-    debugPrint('播放引擎错误，尝试重试一次: $message');
+    debugPrint('播放引擎错误，准备重新解析并重试: $message');
     state = state.copyWith(isPlaying: false, phase: PlaybackPhase.error);
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     if (state.current != track) return;
     if (track.source == 'lx') _invalidateLxUrl(track);
     await _openResolved(track, attempt: 1);
@@ -564,7 +565,29 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _currentPlaybackToken = null;
     try {
       final savedPosition = _pendingPosition;
-      final playbackTrack = await _resolveTrack(track);
+      late final PlaybackTrack playbackTrack;
+      var resolveAttempt = 0;
+      while (true) {
+        try {
+          playbackTrack = await _resolveTrack(track);
+          break;
+        } catch (error) {
+          if (generation != _openGeneration) return;
+          if (resolveAttempt >= _maxPlaybackRetries ||
+              !_isRetryablePlaybackError(error)) {
+            rethrow;
+          }
+          final delay = Duration(milliseconds: 500 * (1 << resolveAttempt));
+          debugPrint(
+            '恢复播放解析失败，${delay.inMilliseconds}ms 后重试 '
+            '(${resolveAttempt + 1}/$_maxPlaybackRetries): $error',
+          );
+          if (track.source == 'lx') _invalidateLxUrl(track);
+          await Future<void>.delayed(delay);
+          if (generation != _openGeneration) return;
+          resolveAttempt++;
+        }
+      }
       if (generation != _openGeneration) return;
       _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
       _currentPlaybackOrigin = playbackTrack.playbackOrigin;
@@ -688,7 +711,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
     state = state.copyWith(queue: <rust.UiTrack>[...state.queue, ...tracks]);
     unawaited(_saveQueue());
-    _scheduleGaplessPrepare();
+    _invalidateGaplessNext();
   }
 
   /// 将曲目插入到当前曲目之后，作为下一首播放。
@@ -704,7 +727,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     queue.insertAll(insertAt, tracks);
     state = state.copyWith(queue: queue);
     unawaited(_saveQueue());
-    _scheduleGaplessPrepare();
+    _invalidateGaplessNext();
   }
 
   /// 从播放队列移除一项；只移除队列入口，不删除音乐文件。
@@ -762,7 +785,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (state.shuffle) _resetShuffleHistory(nextIndex);
     unawaited(_saveQueue());
     unawaited(_saveState());
-    _scheduleGaplessPrepare();
+    _invalidateGaplessNext();
   }
 
   /// 将队列项移动到当前曲目之后，作为下一首播放。
@@ -782,7 +805,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (state.shuffle) _resetShuffleHistory(nextCurrent);
     unawaited(_saveQueue());
     unawaited(_saveState());
-    _scheduleGaplessPrepare();
+    _invalidateGaplessNext();
   }
 
   /// 拖动排序队列；索引遵循 Flutter ReorderableListView 的语义。
@@ -815,7 +838,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
     unawaited(_saveQueue());
     unawaited(_saveState());
-    _scheduleGaplessPrepare();
+    _invalidateGaplessNext();
   }
 
   //以给定曲目为队列顺序播放(重置随机模式)
@@ -926,15 +949,31 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _playAfterOpen(fadeCommandGeneration);
     } catch (e) {
       if (generation != _openGeneration) return;
-      if (attempt < 1) {
-        debugPrint('打开曲目失败，重试一次: $e');
+      if (attempt < _maxPlaybackRetries && _isRetryablePlaybackError(e)) {
+        final delay = Duration(milliseconds: 500 * (1 << attempt));
+        debugPrint(
+          '打开曲目失败，${delay.inMilliseconds}ms 后重试 '
+          '(${attempt + 1}/$_maxPlaybackRetries) source=${track.source} '
+          'id=${track.id}: $e',
+        );
         if (track.source == 'lx') _invalidateLxUrl(track);
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        await Future<void>.delayed(delay);
         if (generation != _openGeneration) return;
         return _openResolved(track, attempt: attempt + 1);
       }
       await _handlePlaybackFailure(track, e);
     }
+  }
+
+  bool _isRetryablePlaybackError(Object error) {
+    final text = error.toString();
+    if (text.contains('需要登录')) return false;
+    if (text.contains('未启用') ||
+        text.contains('未导入') ||
+        text.contains('no enabled source')) {
+      return false;
+    }
+    return true;
   }
 
   void clearError() {
@@ -1017,6 +1056,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
         debugPrint('准备无缝播放下一首失败: $error');
       }),
     );
+  }
+
+  /// 队列/循环/随机变化时，先立刻撤销旧的预装载，避免旧 token 的曲目被
+  /// mpv 抢先自动切换到（新队列已不需要它）。
+  void _invalidateGaplessNext() {
+    _cancelGaplessPreparation();
+    if (!_gaplessEnabled || !_mediaLoaded || _currentPlaybackToken == null) {
+      return;
+    }
+    final controller = _gaplessController;
+    final token = _currentPlaybackToken;
+    if (controller != null && token != null) {
+      unawaited(_clearGaplessNext(controller, token));
+    }
+    _scheduleGaplessPrepare();
   }
 
   ({int index, bool startsNewRound})? _selectGaplessNext() {
@@ -1329,6 +1383,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
           quality: quality,
         );
       } catch (error) {
+        debugPrint(
+          '在线音源直链解析失败 source=${t.source} id=${onlinePlatformId(t)} '
+          'error=$error',
+        );
         if (error.toString().contains('需要登录')) rethrow;
         if (allowLxFallback) {
           final fallback = await _resolveOnlineLxFallback(t);
@@ -1381,7 +1439,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
           final cached = _cachedLxUrl(t, quality);
           if (cached != null) {
             debugPrint('LX play cache hit quality=$quality');
-            return PlaybackTrack(uri: cached, fallbackDuration: _durationOf(t));
+            return PlaybackTrack(
+              uri: cached,
+              fallbackDuration: _durationOf(t),
+              enforceHttps: true,
+            );
           }
         }
         final attemptWatch = Stopwatch()..start();
@@ -1401,7 +1463,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
             'LX play resolve done source=${t.sourceId} songmid=${t.id} '
             'total=${totalWatch.elapsedMilliseconds}ms',
           );
-          return PlaybackTrack(uri: url, fallbackDuration: _durationOf(t));
+          return PlaybackTrack(
+            uri: url,
+            fallbackDuration: _durationOf(t),
+            enforceHttps: true,
+          );
         } catch (error) {
           lastError = error;
           debugPrint(
@@ -1463,10 +1529,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<PlaybackTrack?> _resolveOnlineLxFallback(rust.UiTrack track) async {
     final platform = onlineLxPlatform(track.source);
     if (platform == null) return null;
+    // 首次启动时洛雪可能需要十几秒加载脚本，不能过早把后备音源判为不可用。
     final ready = await ref
         .read(lxRuntimeProvider.notifier)
         .ensurePlayable(platform)
-        .timeout(const Duration(seconds: 12), onTimeout: () => false);
+        .timeout(const Duration(seconds: 60), onTimeout: () => false);
     if (!ready) {
       debugPrint('在线 LX fallback: $platform 不可用');
       return null;
@@ -1679,7 +1746,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _shuffleVisited.clear();
     }
     unawaited(_saveState());
-    _scheduleGaplessPrepare();
+    _invalidateGaplessNext();
   }
 
   //重复模式轮换: 顺序 -> 单曲 -> 列表 -> 顺序
@@ -1691,7 +1758,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     };
     state = state.copyWith(repeatMode: next);
     unawaited(_saveState());
-    _scheduleGaplessPrepare();
+    _invalidateGaplessNext();
   }
 
   /// 从持久化的 name 还原重复模式
