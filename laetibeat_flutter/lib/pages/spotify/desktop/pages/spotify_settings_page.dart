@@ -13,6 +13,7 @@ import '../../../../features/online/online_provider.dart';
 import '../../../../features/online/online_settings.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import 'spotify_login_page.dart';
+import 'spotify_source_settings.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 
 class SpotifySettingsPage extends ConsumerStatefulWidget {
@@ -280,6 +281,18 @@ class _SpotifySettingsPageState extends ConsumerState<SpotifySettingsPage> {
               ),
             ],
           ),
+          if (mode == AppMode.local) ...<Widget>[
+            const SizedBox(height: 24),
+            const SpotifyLocalSourceSection(),
+          ],
+          if (mode == AppMode.subsonic) ...<Widget>[
+            const SizedBox(height: 24),
+            const SpotifySubsonicSourceSection(),
+          ],
+          if (mode.usesOnlineHost) ...<Widget>[
+            const SizedBox(height: 24),
+            const SpotifyLxFallbackSection(),
+          ],
           const SizedBox(height: 24),
           _SettingsSection(
             title: '播放',
