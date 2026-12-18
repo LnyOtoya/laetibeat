@@ -14,6 +14,7 @@ import '../widgets/spotify_shortcuts_dialog.dart';
 import 'mock_data.dart';
 import 'mock_real_adapter.dart';
 import 'mock_widgets.dart';
+import 'spotify_lyrics.dart';
 
 class MockHomePage extends StatefulWidget {
   const MockHomePage({
@@ -3308,19 +3309,6 @@ class MockLyricsPage extends StatelessWidget {
     return '$minutes:$seconds';
   }
 
-  static const List<String> _lines = <String>[
-    '第一行歌词',
-    '第二行歌词',
-    '第三行歌词',
-    '第四行歌词',
-    '第五行歌词',
-    '第六行歌词',
-    '第七行歌词',
-    '第八行歌词',
-    '第九行歌词',
-    '第十行歌词',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final maxMs = duration.inMilliseconds;
@@ -3383,45 +3371,45 @@ class MockLyricsPage extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: ListView(
-              key: PageStorageKey<String>('mock-lyrics-${track.id}'),
-              padding: const EdgeInsets.fromLTRB(48, 32, 48, 48),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text(
-                  track.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: SpotifyTokens.textBase,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  track.artist,
-                  style: const TextStyle(
-                    color: Color(0xB3FFFFFF),
-                    fontSize: 18,
-                  ),
-                ),
-                const SizedBox(height: 32),
-                for (var index = 0; index < _lines.length; index++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Text(
-                      _lines[index],
-                      style: TextStyle(
-                        color: index == 0
-                            ? SpotifyTokens.textBase
-                            : const Color(0xB3FFFFFF),
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(48, 24, 48, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        track.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: SpotifyTokens.textBase,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      Text(
+                        track.artist,
+                        style: const TextStyle(
+                          color: Color(0xB3FFFFFF),
+                          fontSize: 18,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                Expanded(
+                  child: SpotifyLyricsView(
+                    key: ValueKey<String>('mock-lyrics-${track.id}'),
+                    track: track,
+                    position: position,
+                    duration: duration,
+                    padding: const EdgeInsets.fromLTRB(48, 16, 48, 48),
+                  ),
+                ),
               ],
             ),
           ),

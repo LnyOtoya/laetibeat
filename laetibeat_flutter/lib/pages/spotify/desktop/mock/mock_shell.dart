@@ -20,6 +20,7 @@ import 'mock_data.dart';
 import 'mock_pages.dart';
 import 'mock_real_adapter.dart';
 import 'mock_widgets.dart';
+import 'spotify_lyrics.dart';
 
 enum _MockRoute {
   home,
@@ -1163,6 +1164,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                         current: current,
                                         queue: queue,
                                         index: queueIndex,
+                                        position: position,
                                         liked: _isLiked(current),
                                         onClose: () => setState(
                                           () => _rightVisible = false,
@@ -3205,6 +3207,7 @@ class _MockRightPanel extends StatelessWidget {
     required this.current,
     required this.queue,
     required this.index,
+    required this.position,
     required this.liked,
     required this.onClose,
     required this.onShowQueue,
@@ -3228,6 +3231,7 @@ class _MockRightPanel extends StatelessWidget {
   final MockTrack current;
   final List<MockTrack> queue;
   final int index;
+  final Duration position;
   final bool liked;
   final VoidCallback onClose;
   final ValueChanged<MockTrack> onSaveToPlaylist;
@@ -3257,6 +3261,7 @@ class _MockRightPanel extends StatelessWidget {
         _MockPanel.nowPlaying => _MockNowPlaying(
           current: current,
           upNext: queue.skip(index + 1).take(3).toList(growable: false),
+          position: position,
           liked: liked,
           onClose: onClose,
           onSaveToPlaylist: onSaveToPlaylist,
@@ -3299,6 +3304,7 @@ class _MockNowPlaying extends StatelessWidget {
   const _MockNowPlaying({
     required this.current,
     required this.upNext,
+    required this.position,
     required this.liked,
     required this.onClose,
     required this.onSaveToPlaylist,
@@ -3319,6 +3325,7 @@ class _MockNowPlaying extends StatelessWidget {
 
   final MockTrack current;
   final List<MockTrack> upNext;
+  final Duration position;
   final bool liked;
   final VoidCallback onClose;
   final ValueChanged<MockTrack> onSaveToPlaylist;
@@ -3523,20 +3530,10 @@ class _MockNowPlaying extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    InkWell(
-                      onTap: onOpenLyrics,
-                      child: const Text(
-                        '当前歌词会显示在这里\n下一句歌词会显示在这里',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: SpotifyTokens.textBase,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          height: 1.3,
-                          letterSpacing: -.24,
-                        ),
-                      ),
+                    SpotifyNowPlayingLyrics(
+                      track: current,
+                      position: position,
+                      onOpen: onOpenLyrics,
                     ),
                   ],
                 ),
@@ -4485,30 +4482,17 @@ class _MockFullscreen extends StatelessWidget {
             children: <Widget>[
               if (showLyrics)
                 Positioned.fill(
-                  child: ListView(
+                  child: SpotifyLyricsView(
+                    track: track,
+                    position: position,
+                    duration: duration,
+                    fontSize: 32,
                     padding: EdgeInsets.fromLTRB(
                       64,
                       height * .25,
                       64,
                       height * .45,
                     ),
-                    children: const <Widget>[
-                      Text(
-                        '这里是歌词\n\n'
-                        '随着播放进度高亮\n'
-                        '第二行歌词\n'
-                        '第三行歌词\n'
-                        '第四行歌词\n'
-                        '第五行歌词',
-                        style: TextStyle(
-                          color: SpotifyTokens.textBase,
-                          fontSize: 32,
-                          height: 1.3,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -.32,
-                        ),
-                      ),
-                    ],
                   ),
                 )
               else
