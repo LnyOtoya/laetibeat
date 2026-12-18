@@ -18,7 +18,6 @@ enum SpotifyShortcutAction {
   fullscreen('全屏播放'),
   mute('静音 / 取消静音'),
   focusSearch('搜索'),
-  explore('Explore'),
   settings('设置'),
   lyrics('显示歌词'),
   back('后退'),
@@ -130,10 +129,6 @@ class SpotifyShortcutsDefaults {
     SpotifyShortcutAction.mute: SpotifyKeyCombo(key: LogicalKeyboardKey.keyM),
     SpotifyShortcutAction.focusSearch: SpotifyKeyCombo(
       key: LogicalKeyboardKey.keyK,
-      ctrl: true,
-    ),
-    SpotifyShortcutAction.explore: SpotifyKeyCombo(
-      key: LogicalKeyboardKey.keyE,
       ctrl: true,
     ),
     SpotifyShortcutAction.settings: SpotifyKeyCombo(

@@ -24,6 +24,7 @@ import 'mock_real_adapter.dart';
 import 'mock_widgets.dart';
 import 'spotify_about_artist.dart';
 import 'spotify_lyrics.dart';
+import 'spotify_user_page.dart';
 
 enum _MockRoute {
   home,
@@ -36,6 +37,7 @@ enum _MockRoute {
   downloads,
   transfer,
   lyrics,
+  user,
 }
 
 enum _MockPanel { nowPlaying, queue }
@@ -318,6 +320,18 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   }
 
   Future<List<rust.UiTrack>> _fetchRealTracks(MockCollection collection) async {
+    if (collection.id == 'liked') {
+      final liked = await ref.read(onlineLikedPlaylistProvider.future);
+      if (liked == null) return const <rust.UiTrack>[];
+      return ref.read(
+        onlinePlaylistTracksPageProvider((
+          source: liked.source,
+          id: liked.id,
+          limit: 500,
+          offset: 0,
+        )).future,
+      );
+    }
     final source = collection.onlineSource ?? 'netease';
     switch (collection.kind) {
       case MockKind.playlist:
@@ -875,7 +889,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     _navigate(_MockRoute.mood, moodTitle: title, moodShelves: shelves);
   }
 
-  void _openExplore() => _navigate(_MockRoute.explore);
+  void _openUser() => _navigate(_MockRoute.user);
 
   void _openLyrics() {
     if (_route == _MockRoute.lyrics) {
@@ -984,6 +998,9 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       ref.watch(onlineNeteaseRecentAlbumsProvider);
       ref.watch(onlineNeteaseRecentArtistsProvider);
     }
+    final userProfile = _realMode
+        ? ref.watch(onlineUserProfileProvider).value
+        : null;
     final current = _realMode
         ? (player!.current == null
               ? mockPlaceholderTrack
@@ -1032,7 +1049,6 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         SpotifyShortcutAction.fullscreen => _guarded(_toggleFullscreen),
         SpotifyShortcutAction.mute => _guarded(_toggleMute),
         SpotifyShortcutAction.focusSearch => _focusSearch,
-        SpotifyShortcutAction.explore => _guarded(_openExplore),
         SpotifyShortcutAction.settings => _guarded(
           () => _navigate(_MockRoute.settings),
         ),
@@ -1164,7 +1180,8 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                       }),
                       onSearch: _openSearch,
                       onSettings: () => _navigate(_MockRoute.settings),
-                      onExplore: _openExplore,
+                      onProfile: _realMode ? _openUser : null,
+                      userAvatarUrl: userProfile?.avatarUrl,
                       onShortcuts: () => showSpotifyShortcutsDialog(context),
                     ),
                   ),
@@ -1982,6 +1999,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         onPlay: _playCollection,
       ),
       _MockRoute.transfer => const MockTransferPage(),
+      _MockRoute.user => SpotifyUserPage(
+        onOpen: _openCollection,
+        onPlay: _playCollection,
+      ),
       _MockRoute.lyrics => MockLyricsPage(
         track: current,
         position: position,
@@ -2052,7 +2073,8 @@ class _MockTopBar extends StatelessWidget {
     required this.onQueryChanged,
     required this.onSearch,
     required this.onSettings,
-    required this.onExplore,
+    required this.onProfile,
+    required this.userAvatarUrl,
     required this.onShortcuts,
   });
 
@@ -2069,7 +2091,8 @@ class _MockTopBar extends StatelessWidget {
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<String> onSearch;
   final VoidCallback onSettings;
-  final VoidCallback onExplore;
+  final VoidCallback? onProfile;
+  final String? userAvatarUrl;
   final VoidCallback onShortcuts;
 
   @override
@@ -2159,7 +2182,8 @@ class _MockTopBar extends StatelessWidget {
               ),
               _MockAvatarMenu(
                 onSettings: onSettings,
-                onExplore: onExplore,
+                onProfile: onProfile,
+                userAvatarUrl: userAvatarUrl,
                 onShortcuts: onShortcuts,
               ),
             ],
@@ -2334,12 +2358,14 @@ class _MockSearchBoxState extends State<_MockSearchBox> {
 class _MockAvatarMenu extends StatefulWidget {
   const _MockAvatarMenu({
     required this.onSettings,
-    required this.onExplore,
+    required this.onProfile,
+    required this.userAvatarUrl,
     required this.onShortcuts,
   });
 
   final VoidCallback onSettings;
-  final VoidCallback onExplore;
+  final VoidCallback? onProfile;
+  final String? userAvatarUrl;
   final VoidCallback onShortcuts;
 
   @override
@@ -2357,14 +2383,15 @@ class _MockAvatarMenuState extends State<_MockAvatarMenu> {
       child: PopupMenuButton<String>(
         tooltip: '账号',
         onSelected: (value) {
+          if (value == 'profile') widget.onProfile?.call();
           if (value == 'settings') widget.onSettings();
-          if (value == 'explore') widget.onExplore();
           if (value == 'shortcuts') widget.onShortcuts();
         },
-        itemBuilder: (_) => const <PopupMenuEntry<String>>[
-          PopupMenuItem<String>(value: 'explore', child: Text('探索')),
-          PopupMenuItem<String>(value: 'settings', child: Text('设置')),
-          PopupMenuItem<String>(value: 'shortcuts', child: Text('键盘快捷键')),
+        itemBuilder: (_) => <PopupMenuEntry<String>>[
+          if (widget.onProfile != null)
+            const PopupMenuItem<String>(value: 'profile', child: Text('用户详情')),
+          const PopupMenuItem<String>(value: 'settings', child: Text('设置')),
+          const PopupMenuItem<String>(value: 'shortcuts', child: Text('键盘快捷键')),
         ],
         child: Container(
           width: SpotifyTokens.avatarSize,
@@ -2376,13 +2403,22 @@ class _MockAvatarMenuState extends State<_MockAvatarMenu> {
                 : SpotifyTokens.backgroundElevatedBase,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            Icons.person,
-            size: 20,
-            color: _hovered
-                ? SpotifyTokens.textBase
-                : SpotifyTokens.textSubdued,
-          ),
+          clipBehavior: Clip.antiAlias,
+          child: (widget.userAvatarUrl?.trim().isNotEmpty ?? false)
+              ? MockArtwork(
+                  color: SpotifyTokens.backgroundElevatedHighlight,
+                  icon: Icons.person,
+                  size: SpotifyTokens.avatarSize,
+                  circular: true,
+                  coverUrl: widget.userAvatarUrl,
+                )
+              : Icon(
+                  Icons.person,
+                  size: 20,
+                  color: _hovered
+                      ? SpotifyTokens.textBase
+                      : SpotifyTokens.textSubdued,
+                ),
         ),
       ),
     );
