@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,7 +92,10 @@ class SpotifyCover extends ConsumerWidget {
   }
 }
 
-/// 全屏播放器封面页背景：铺满并用封面生成模糊背景。
+/// 全屏播放器封面页背景：铺满并用低分辨率封面拉伸得到柔和模糊背景。
+///
+/// 不使用 BackdropFilter / ImageFiltered，避免部分渲染后端在边缘出现
+/// 未覆盖滤镜的亮条。
 class SpotifyBlurredCover extends ConsumerWidget {
   const SpotifyBlurredCover({
     super.key,
@@ -112,26 +114,20 @@ class SpotifyBlurredCover extends ConsumerWidget {
     if (proxyUrl == null) {
       return ColoredBox(color: fallbackColor, child: const SizedBox.expand());
     }
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        ColoredBox(color: fallbackColor),
-        Image.network(
-          proxyUrl,
-          headers: imageConfig.headers,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          errorBuilder: (_, _, _) =>
-              ColoredBox(color: fallbackColor, child: const SizedBox.expand()),
-        ),
-        Positioned.fill(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-            child: const ColoredBox(color: Colors.transparent),
-          ),
-        ),
-      ],
+    return ColoredBox(
+      color: fallbackColor,
+      child: Image.network(
+        proxyUrl,
+        headers: imageConfig.headers,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        cacheWidth: 96,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) =>
+            ColoredBox(color: fallbackColor, child: const SizedBox.expand()),
+      ),
     );
   }
 }
