@@ -1449,22 +1449,22 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     final liked = ref.watch(onlineLikedPlaylistProvider).value;
     final created =
         ref
-            .watch(onlineCreatedPlaylistsPageProvider((page: 1, limit: 100)))
+            .watch(onlineCreatedPlaylistsPageProvider((page: 1, limit: 30)))
             .value ??
         const <rust_online.UiOnlinePlaylist>[];
     final collected =
         ref
-            .watch(onlineCollectedPlaylistsPageProvider((page: 1, limit: 100)))
+            .watch(onlineCollectedPlaylistsPageProvider((page: 1, limit: 30)))
             .value ??
         const <rust_online.UiOnlinePlaylist>[];
     final albums =
         ref
-            .watch(onlineCollectedAlbumsPageProvider((page: 1, limit: 100)))
+            .watch(onlineCollectedAlbumsPageProvider((page: 1, limit: 25)))
             .value ??
         const <rust_online.UiOnlineAlbum>[];
     final followedArtists =
         ref
-            .watch(onlineFollowedArtistsPageProvider((page: 1, limit: 100)))
+            .watch(onlineFollowedArtistsPageProvider((page: 1, limit: 30)))
             .value
             ?.artists ??
         const <OnlineArtist>[];
@@ -4993,12 +4993,12 @@ class _SaveToPlaylistDialogState extends ConsumerState<_SaveToPlaylistDialog> {
   Widget build(BuildContext context) {
     final created =
         ref
-            .watch(onlineCreatedPlaylistsPageProvider((page: 1, limit: 100)))
+            .watch(onlineCreatedPlaylistsPageProvider((page: 1, limit: 30)))
             .value ??
         const <rust_online.UiOnlinePlaylist>[];
     final collected =
         ref
-            .watch(onlineCollectedPlaylistsPageProvider((page: 1, limit: 100)))
+            .watch(onlineCollectedPlaylistsPageProvider((page: 1, limit: 30)))
             .value ??
         const <rust_online.UiOnlinePlaylist>[];
     final playlists = <rust_online.UiOnlinePlaylist>[...created, ...collected];
