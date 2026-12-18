@@ -4523,7 +4523,7 @@ class _MockFullscreen extends StatelessWidget {
                 ),
                 // 全屏统一暗色遮罩，避免只有下半部分被压暗、顶部漏出亮色。
                 Positioned.fill(
-                  child: ColoredBox(color: Colors.black.withValues(alpha: .34)),
+                  child: ColoredBox(color: Colors.black.withValues(alpha: .42)),
                 ),
                 Positioned.fill(
                   child: DecoratedBox(
@@ -4533,9 +4533,8 @@ class _MockFullscreen extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: <Color>[
                           Colors.transparent,
-                          Colors.black.withValues(alpha: .55),
+                          Colors.black.withValues(alpha: .4),
                         ],
-                        stops: const <double>[.35, 1],
                       ),
                     ),
                   ),

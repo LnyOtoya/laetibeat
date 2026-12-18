@@ -112,25 +112,26 @@ class SpotifyBlurredCover extends ConsumerWidget {
     if (proxyUrl == null) {
       return ColoredBox(color: fallbackColor, child: const SizedBox.expand());
     }
-    return ColoredBox(
-      color: fallbackColor,
-      child: ClipRect(
-        child: ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-          child: Transform.scale(
-            scale: 1.3,
-            child: Image.network(
-              proxyUrl,
-              headers: imageConfig.headers,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => ColoredBox(
-                color: fallbackColor,
-                child: const SizedBox.expand(),
-              ),
-            ),
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        ColoredBox(color: fallbackColor),
+        Image.network(
+          proxyUrl,
+          headers: imageConfig.headers,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, _, _) =>
+              ColoredBox(color: fallbackColor, child: const SizedBox.expand()),
+        ),
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 48, sigmaY: 48),
+            child: const ColoredBox(color: Colors.transparent),
           ),
         ),
-      ),
+      ],
     );
   }
 }
