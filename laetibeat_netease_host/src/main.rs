@@ -109,8 +109,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/music/lyric", get(lyric))
         .route("/api/v1/song/wiki", get(song_wiki))
         .route("/api/v1/song/wiki/info", get(song_wiki))
+        .route("/api/v1/style/list", get(style_list))
         .route("/api/v1/style/detail", get(style_detail))
         .route("/api/v1/style/songs", get(style_songs))
+        .route("/api/v1/album/newest", get(album_newest))
+        .route("/api/v1/album/new", get(album_new))
         .route("/api/v1/sheet/list", get(sheet_list))
         .route("/api/v1/sheet/preview", get(sheet_preview))
         .route("/api/v1/login/qr", get(qr_create))
@@ -165,6 +168,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/user/recent/songs", get(recent_songs))
         .route("/api/v1/user/recent/playlists", get(recent_playlists))
         .route("/api/v1/user/recent/albums", get(recent_albums))
+        .route("/api/v1/user/recent/artists", get(recent_artists))
         .route("/api/v1/user/scrobble", post(user_scrobble))
         .route("/api/v1/playlist/user", get(user_playlists))
         .route("/api/v1/playlist/status", get(playlist_favorite_status))
@@ -888,6 +892,28 @@ async fn similar_songs(
     })))
 }
 
+fn first_array_at(value: &Value, paths: &[&str]) -> Vec<Value> {
+    for path in paths {
+        let found = value.pointer(path).and_then(Value::as_array);
+        if let Some(items) = found {
+            if !items.is_empty() {
+                return items.clone();
+            }
+        }
+    }
+    Vec::new()
+}
+
+fn online_albums_from_body(body: &Value) -> Vec<Value> {
+    for path in ["/albums", "/data/albums", "/data/newAlbums", "/newAlbums"] {
+        let items = array_at(body, path);
+        if !items.is_empty() {
+            return items;
+        }
+    }
+    Vec::new()
+}
+
 fn songs_at(body: &Value, paths: &[&str]) -> Vec<Value> {
     for path in paths {
         let songs = array_at(body, path);
@@ -1321,6 +1347,41 @@ async fn user_profile_playlists(
     })))
 }
 
+async fn style_list(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .style_list(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let raw = first_array_at(
+        data,
+        &["/tags", "/tagList", "/styleList", "/list", "/categories"],
+    );
+    let raw = if raw.is_empty() {
+        data.as_array().cloned().unwrap_or_default()
+    } else {
+        raw
+    };
+    let tags = raw
+        .into_iter()
+        .filter_map(|item| {
+            let name = first_string(&item, &["name", "tagName", "tag_name", "text", "title"]);
+            if name.trim().is_empty() {
+                return None;
+            }
+            let id = first_string(&item, &["id", "tagId", "tag_id"]);
+            Some(json!({ "id": id, "name": name }))
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "tags": tags }
+    })))
+}
+
 async fn style_detail(
     State(state): State<SharedState>,
     Query(params): Query<StyleParams>,
@@ -1364,6 +1425,76 @@ async fn style_songs(
         "code": 200,
         "msg": "ok",
         "data": { "songs": songs, "page": page }
+    })))
+}
+
+async fn album_newest(State(state): State<SharedState>) -> ApiResult {
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .album_newest(&NcmQuery::new())
+        .await
+        .map_err(ncm_error)?;
+    let albums = online_albums_from_body(&response.body)
+        .into_iter()
+        .map(|item| map_ne_album(&item))
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "albums": albums }
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct AlbumNewParams {
+    area: Option<String>,
+    limit: Option<i64>,
+    offset: Option<i64>,
+}
+
+async fn album_new(
+    State(state): State<SharedState>,
+    Query(params): Query<AlbumNewParams>,
+) -> ApiResult {
+    let area = match params
+        .area
+        .as_deref()
+        .unwrap_or("ALL")
+        .to_uppercase()
+        .as_str()
+    {
+        "ZH" => "ZH",
+        "EA" => "EA",
+        "KR" => "KR",
+        "JP" => "JP",
+        _ => "ALL",
+    };
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .album_new(
+            &NcmQuery::new()
+                .param("area", area)
+                .param("limit", &limit.to_string())
+                .param("offset", &offset.to_string()),
+        )
+        .await
+        .map_err(ncm_error)?;
+    let albums = online_albums_from_body(&response.body)
+        .into_iter()
+        .map(|item| map_ne_album(&item))
+        .collect::<Vec<_>>();
+    let data = response.body.get("data").unwrap_or(&Value::Null);
+    let total = first_i64(&response.body, &["total"])
+        .or_else(|| first_i64(data, &["total"]))
+        .unwrap_or(albums.len() as i64);
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "albums": albums, "total": total }
     })))
 }
 
@@ -3541,6 +3672,81 @@ async fn recent_playlists(
         "code": 200,
         "msg": "ok",
         "data": { "playlists": playlists }
+    })))
+}
+
+async fn recent_artists(
+    State(state): State<SharedState>,
+    Query(params): Query<ListParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(100).clamp(1, 200).to_string();
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .record_recent_song(&NcmQuery::new().param("limit", &limit))
+        .await
+        .map_err(ncm_error)?;
+    let songs = songs_at(
+        &response.body,
+        &["/data/list", "/data/songs", "/list", "/songs", "/data"],
+    );
+    let mut order: Vec<(String, String, String, i64)> = Vec::new();
+    let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for entry in songs {
+        let song = entry
+            .get("song")
+            .or_else(|| entry.get("songInfo"))
+            .or_else(|| entry.get("data"))
+            .unwrap_or(&entry);
+        let artists = song
+            .get("ar")
+            .or_else(|| song.get("artists"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for artist in artists {
+            let id = first_string(&artist, &["id"]);
+            let name = first_string(&artist, &["name"]);
+            if name.trim().is_empty() {
+                continue;
+            }
+            let cover = normalize_https(&first_string(
+                &artist,
+                &["picUrl", "img1v1Url", "avatar", "cover"],
+            ));
+            let key = if id.is_empty() {
+                format!("name:{name}")
+            } else {
+                id.clone()
+            };
+            if let Some(&position) = index.get(&key) {
+                order[position].3 += 1;
+                if order[position].2.is_empty() && !cover.is_empty() {
+                    order[position].2 = cover;
+                }
+                continue;
+            }
+            index.insert(key, order.len());
+            order.push((id, name, cover, 1));
+        }
+    }
+    let artists = order
+        .into_iter()
+        .take(50)
+        .map(|(id, name, cover, count)| {
+            json!({
+                "id": id,
+                "name": name,
+                "cover": cover,
+                "count": count,
+                "source": "netease",
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "artists": artists }
     })))
 }
 

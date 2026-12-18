@@ -1375,12 +1375,50 @@ final onlineListenYearProvider = FutureProvider<OnlineListenYearReport>((
   );
 });
 
+class OnlineStyleTag {
+  const OnlineStyleTag({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory OnlineStyleTag.fromJson(Map<String, dynamic> json) {
+    return OnlineStyleTag(
+      id: json['id']?.toString() ?? '',
+      name: json['name'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineAlbumNewPage {
+  const OnlineAlbumNewPage({required this.albums, required this.total});
+
+  final List<rust_online.UiOnlineAlbum> albums;
+  final int total;
+
+  bool get hasMore => albums.isNotEmpty && albums.length < total;
+}
+
+typedef OnlineAlbumNewKey = ({String area, int limit, int offset});
+
 class OnlineSheetPage {
   const OnlineSheetPage({required this.page, required this.url});
 
   final int page;
   final String url;
 }
+
+final onlineStyleListProvider = FutureProvider<List<OnlineStyleTag>>((
+  ref,
+) async {
+  final data = await _onlineGetData(ref, '/api/v1/style/list');
+  final tags = data['tags'];
+  if (tags is! List) return const <OnlineStyleTag>[];
+  return tags
+      .whereType<Map>()
+      .map((item) => OnlineStyleTag.fromJson(Map<String, dynamic>.from(item)))
+      .where((tag) => tag.name.trim().isNotEmpty)
+      .toList(growable: false);
+});
 
 final onlineStyleDetailProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, tagId) async {
@@ -2082,6 +2120,26 @@ final onlineHomeFeedProvider =
       );
     });
 
+final onlineHomeRecommendedPlaylistsProvider =
+    FutureProvider.family<List<rust_online.UiOnlineHomeItem>, String>((
+      ref,
+      source,
+    ) async {
+      final feed = await ref.watch(
+        onlineHomeFeedProvider((source: source)).future,
+      );
+      for (final block in feed.blocks) {
+        if ((block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
+                block.title.contains('推荐歌单')) &&
+            block.items.isNotEmpty) {
+          return block.items
+              .where((item) => item.kind != 'song')
+              .toList(growable: false);
+        }
+      }
+      return const <rust_online.UiOnlineHomeItem>[];
+    });
+
 final onlinePlatformStatusesProvider =
     FutureProvider<List<rust_online.UiOnlinePlatformStatus>>((ref) async {
       final baseUrl = ref.watch(onlineBaseUrlProvider);
@@ -2328,6 +2386,17 @@ final onlineNeteaseRecentPlaylistsProvider =
           .toList(growable: false);
     });
 
+rust_online.UiOnlineAlbum _onlineAlbumFromJson(Map<String, dynamic> map) {
+  return rust_online.UiOnlineAlbum(
+    source: 'netease',
+    id: map['id']?.toString() ?? '',
+    name: map['name'] as String? ?? '',
+    coverUrl: map['cover'] as String?,
+    trackCount: _asInt(map['track_count']),
+    artist: map['creator'] as String?,
+  );
+}
+
 final onlineNeteaseRecentAlbumsProvider =
     FutureProvider.autoDispose<List<rust_online.UiOnlineAlbum>>((ref) async {
       final data = await _onlineGetData(ref, '/api/v1/user/recent/albums', {
@@ -2337,18 +2406,56 @@ final onlineNeteaseRecentAlbumsProvider =
       if (items is! List) return const <rust_online.UiOnlineAlbum>[];
       return items
           .whereType<Map>()
-          .map((Map item) {
-            final map = Map<String, dynamic>.from(item);
-            return rust_online.UiOnlineAlbum(
-              source: 'netease',
-              id: map['id']?.toString() ?? '',
-              name: map['name'] as String? ?? '',
-              coverUrl: map['cover'] as String?,
-              trackCount: _asInt(map['track_count']),
-              artist: map['creator'] as String?,
-            );
-          })
+          .map((item) => _onlineAlbumFromJson(Map<String, dynamic>.from(item)))
           .toList(growable: false);
+    });
+
+final onlineNeteaseRecentArtistsProvider =
+    FutureProvider.autoDispose<List<OnlineArtist>>((ref) async {
+      final data = await _onlineGetData(ref, '/api/v1/user/recent/artists', {
+        'limit': '100',
+      });
+      final items = data['artists'];
+      if (items is! List) return const <OnlineArtist>[];
+      return items
+          .whereType<Map>()
+          .map((item) => OnlineArtist.fromJson(Map<String, dynamic>.from(item)))
+          .where((artist) => artist.name.trim().isNotEmpty)
+          .toList(growable: false);
+    });
+
+final onlineAlbumNewestProvider =
+    FutureProvider<List<rust_online.UiOnlineAlbum>>((ref) async {
+      final data = await _onlineGetData(ref, '/api/v1/album/newest');
+      final items = data['albums'];
+      if (items is! List) return const <rust_online.UiOnlineAlbum>[];
+      return items
+          .whereType<Map>()
+          .map((item) => _onlineAlbumFromJson(Map<String, dynamic>.from(item)))
+          .toList(growable: false);
+    });
+
+final onlineAlbumNewProvider =
+    FutureProvider.family<OnlineAlbumNewPage, OnlineAlbumNewKey>((
+      ref,
+      key,
+    ) async {
+      final data = await _onlineGetData(ref, '/api/v1/album/new', {
+        'area': key.area,
+        'limit': '${key.limit}',
+        'offset': '${key.offset}',
+      });
+      final items = data['albums'];
+      final albums = items is List
+          ? items
+                .whereType<Map>()
+                .map(
+                  (item) =>
+                      _onlineAlbumFromJson(Map<String, dynamic>.from(item)),
+                )
+                .toList(growable: false)
+          : const <rust_online.UiOnlineAlbum>[];
+      return OnlineAlbumNewPage(albums: albums, total: _asInt(data['total']));
     });
 
 final onlineRadarPlaylistsProvider =
