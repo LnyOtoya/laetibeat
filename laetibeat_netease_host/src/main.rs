@@ -174,6 +174,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/playlist/status", get(playlist_favorite_status))
         .route("/api/v1/playlist/subscribe", post(set_playlist_favorite))
         .route("/api/v1/playlist/create", post(create_playlist))
+        .route("/api/v1/playlist/update", post(update_playlist))
+        .route("/api/v1/playlist/delete", post(delete_playlist))
         .route("/api/v1/playlist/tracks", post(set_playlist_tracks))
         .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
@@ -2921,9 +2923,6 @@ async fn create_playlist(
         .filter(|value| !value.is_empty())
         .map(str::to_string)
         .collect::<Vec<_>>();
-    if track_ids.is_empty() {
-        return Err(api_error(StatusCode::BAD_REQUEST, "歌曲 ID 不能为空"));
-    }
     if track_ids.len() > 1000 {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
@@ -2959,26 +2958,112 @@ async fn create_playlist(
         ));
     }
 
-    let added = client
-        .playlist_tracks(
-            &NcmQuery::new()
-                .param("op", "add")
-                .param("pid", &playlist_id)
-                .param("tracks", &track_ids.join(",")),
-        )
-        .await
-        .map_err(ncm_error)?;
-    if let Some(message) = ncm_failure_message(&added.body, "网易云未接受添加歌曲") {
-        let _ = client
-            .playlist_delete(&NcmQuery::new().param("id", &playlist_id))
-            .await;
-        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    if !track_ids.is_empty() {
+        let added = client
+            .playlist_tracks(
+                &NcmQuery::new()
+                    .param("op", "add")
+                    .param("pid", &playlist_id)
+                    .param("tracks", &track_ids.join(",")),
+            )
+            .await
+            .map_err(ncm_error)?;
+        if let Some(message) = ncm_failure_message(&added.body, "网易云未接受添加歌曲") {
+            let _ = client
+                .playlist_delete(&NcmQuery::new().param("id", &playlist_id))
+                .await;
+            return Err(api_error(StatusCode::BAD_GATEWAY, message));
+        }
     }
 
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
         "data": { "id": playlist_id, "name": name }
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdatePlaylistParams {
+    id: String,
+    name: String,
+}
+
+async fn update_playlist(
+    State(state): State<SharedState>,
+    Query(params): Query<UpdatePlaylistParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    let name = params.name.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
+    }
+    if name.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单名不能为空"));
+    }
+    if name.chars().count() > 40 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌单名不能超过 40 个字符",
+        ));
+    }
+    if name
+        .chars()
+        .any(|ch| ch == '"' || ch == '\\' || ch.is_control())
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌单名不能包含引号、反斜杠或控制字符",
+        ));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .playlist_update(
+            &NcmQuery::new()
+                .param("id", id)
+                .param("name", name)
+                .param("desc", "")
+                .param("tags", ""),
+        )
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受修改歌单") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "id": id, "name": name }
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct PlaylistIdParams {
+    id: String,
+}
+
+async fn delete_playlist(
+    State(state): State<SharedState>,
+    Query(params): Query<PlaylistIdParams>,
+) -> ApiResult {
+    let id = params.id.trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
+    }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let response = client
+        .playlist_delete(&NcmQuery::new().param("id", id))
+        .await
+        .map_err(ncm_error)?;
+    if let Some(message) = ncm_failure_message(&response.body, "网易云未接受删除歌单") {
+        return Err(api_error(StatusCode::BAD_GATEWAY, message));
+    }
+    Ok(Json(json!({
+        "code": 200,
+        "msg": "ok",
+        "data": { "id": id }
     })))
 }
 

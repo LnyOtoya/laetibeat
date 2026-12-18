@@ -51,19 +51,23 @@ MockTrack mockTrackFromReal(rust.UiTrack track, {bool liked = false}) {
 MockCollection realPlaylistCollection(
   rust_online.UiOnlinePlaylist playlist, {
   String? title,
+  String? subtitle,
   MockKind kind = MockKind.playlist,
   IconData icon = Icons.queue_music,
+  bool ownedByViewer = false,
 }) {
+  final creator = playlist.creator?.trim() ?? '';
   return MockCollection(
     id: playlist.id,
     title: title ?? playlist.name,
-    subtitle: playlist.creator ?? '播放列表',
+    subtitle: subtitle ?? (creator.isEmpty ? '播放列表' : creator),
     kind: kind,
     color: mockColorForId(playlist.id),
     icon: icon,
     tracks: const <MockTrack>[],
     coverUrl: playlist.coverUrl,
     onlineSource: playlist.source,
+    ownedByViewer: ownedByViewer,
   );
 }
 
@@ -78,6 +82,23 @@ MockCollection realAlbumCollection(rust_online.UiOnlineAlbum album) {
     tracks: const <MockTrack>[],
     coverUrl: album.coverUrl,
     onlineSource: album.source,
+  );
+}
+
+MockCollection realArtistAlbumCollection(
+  OnlineArtistAlbum album, {
+  required String artistName,
+}) {
+  return MockCollection(
+    id: album.id,
+    title: album.name,
+    subtitle: artistName.isEmpty ? '专辑' : artistName,
+    kind: MockKind.album,
+    color: mockColorForId(album.id),
+    icon: Icons.album,
+    tracks: const <MockTrack>[],
+    coverUrl: album.coverUrl,
+    onlineSource: 'netease',
   );
 }
 

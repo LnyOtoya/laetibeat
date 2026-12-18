@@ -26,6 +26,8 @@ Future<void> showMockCollectionMenu(
   Offset? position,
   VoidCallback? onPlay,
   VoidCallback? onOpen,
+  VoidCallback? onRename,
+  VoidCallback? onDelete,
   bool canOpen = true,
 }) async {
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
@@ -82,6 +84,19 @@ Future<void> showMockCollectionMenu(
           child: Text('前往$label'),
         ),
       ],
+      if (onRename != null || onDelete != null) const PopupMenuDivider(),
+      if (onRename != null)
+        const PopupMenuItem<String>(
+          value: 'rename',
+          height: 40,
+          child: Text('重命名'),
+        ),
+      if (onDelete != null)
+        const PopupMenuItem<String>(
+          value: 'delete',
+          height: 40,
+          child: Text('删除'),
+        ),
       const PopupMenuDivider(),
       PopupMenuItem<String>(
         value: 'copy',
@@ -105,6 +120,10 @@ Future<void> showMockCollectionMenu(
       showMockToast('已下载');
     case 'open':
       onOpen?.call();
+    case 'rename':
+      onRename?.call();
+    case 'delete':
+      onDelete?.call();
     case 'copy':
       await Clipboard.setData(
         ClipboardData(

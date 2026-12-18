@@ -215,6 +215,8 @@ void main() {
     expect(find.text('为你打造'), findsOneWidget);
     expect(find.text('最新专辑'), findsOneWidget);
     expect(find.text('流行'), findsOneWidget);
+    expect(find.text('已下载'), findsNothing);
+    expect(find.text('我喜欢的音乐'), findsOneWidget);
 
     await tester.tap(find.text('流行'));
     await tester.pumpAndSettle();

@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/skin/app_skin.dart';
 import '../../../../app/skin/app_skin_provider.dart';
+import '../../../../features/library/favorites_provider.dart';
+import '../../../../features/online/online_provider.dart';
 import '../../../../features/settings/spotify_preview_settings.dart';
 import '../../../../skins/spotify/design/tokens/spotify_tokens.dart';
 import '../widgets/spotify_shortcuts_dialog.dart';
 import 'mock_data.dart';
+import 'mock_real_adapter.dart';
 import 'mock_widgets.dart';
 
 class MockHomePage extends StatefulWidget {
@@ -985,7 +990,7 @@ Color _genreColor(int index) {
   return colors[index % colors.length];
 }
 
-class MockCollectionPage extends StatefulWidget {
+class MockCollectionPage extends ConsumerStatefulWidget {
   const MockCollectionPage({
     super.key,
     required this.collection,
@@ -994,6 +999,8 @@ class MockCollectionPage extends StatefulWidget {
     required this.onOpen,
     this.onShowAll,
     this.onPlayTrack,
+    this.onRenamePlaylist,
+    this.onDeletePlaylist,
   });
 
   final MockCollection collection;
@@ -1002,18 +1009,34 @@ class MockCollectionPage extends StatefulWidget {
   final ValueChanged<MockCollection> onOpen;
   final ValueChanged<MockShelf>? onShowAll;
   final void Function(MockCollection collection, int index)? onPlayTrack;
+  final ValueChanged<MockCollection>? onRenamePlaylist;
+  final ValueChanged<MockCollection>? onDeletePlaylist;
 
   @override
-  State<MockCollectionPage> createState() => _MockCollectionPageState();
+  ConsumerState<MockCollectionPage> createState() => _MockCollectionPageState();
 }
 
-class _MockCollectionPageState extends State<MockCollectionPage> {
+class _MockCollectionPageState extends ConsumerState<MockCollectionPage> {
   bool _saved = false;
 
   @override
   void didUpdateWidget(covariant MockCollectionPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.collection.id != widget.collection.id) _saved = false;
+  }
+
+  Future<void> _toggleRealFavorite({
+    required Future<void> Function() action,
+    required bool wasSaved,
+  }) async {
+    try {
+      await action();
+      if (mounted) {
+        showMockToast(wasSaved ? '已从音乐库移除' : '已添加到音乐库');
+      }
+    } catch (error) {
+      if (mounted) showMockToast('操作失败：$error');
+    }
   }
 
   @override
@@ -1031,6 +1054,18 @@ class _MockCollectionPageState extends State<MockCollectionPage> {
         onShowAll: onShowAll,
       );
     }
+    final isReal = collection.onlineSource == 'netease';
+    final isRealPlaylist = isReal && collection.kind == MockKind.playlist;
+    final isRealAlbum = isReal && collection.kind == MockKind.album;
+    final owned = collection.ownedByViewer;
+    final favoriteAsync = isRealPlaylist && !owned
+        ? ref.watch(onlineNeteasePlaylistFavoriteProvider(collection.id))
+        : isRealAlbum
+        ? ref.watch(onlineNeteaseAlbumFavoriteProvider(collection.id))
+        : null;
+    final saved = favoriteAsync != null
+        ? (favoriteAsync.value ?? false)
+        : _saved;
     final meta = '${collection.subtitle} • ${collection.tracks.length} 首歌曲';
     return ColoredBox(
       color: SpotifyTokens.backgroundBase,
@@ -1151,25 +1186,48 @@ class _MockCollectionPageState extends State<MockCollectionPage> {
                         onPressed: () => onPlay(collection),
                       ),
                       const SizedBox(width: 24),
-                      IconButton(
-                        tooltip: '喜欢',
-                        icon: Icon(
-                          _saved ? Icons.favorite : Icons.favorite_border,
-                          size: 28,
+                      if (!owned)
+                        IconButton(
+                          tooltip: '喜欢',
+                          icon: Icon(
+                            saved ? Icons.favorite : Icons.favorite_border,
+                            size: 28,
+                          ),
+                          color: saved
+                              ? SpotifyTokens.green
+                              : SpotifyTokens.textSubdued,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 32,
+                            height: 32,
+                          ),
+                          onPressed: () {
+                            if (isRealPlaylist) {
+                              unawaited(
+                                _toggleRealFavorite(
+                                  wasSaved: saved,
+                                  action: () => ref
+                                      .read(libraryFavoriteActionsProvider)
+                                      .toggleNeteasePlaylist(collection.id),
+                                ),
+                              );
+                              return;
+                            }
+                            if (isRealAlbum) {
+                              unawaited(
+                                _toggleRealFavorite(
+                                  wasSaved: saved,
+                                  action: () => ref
+                                      .read(libraryFavoriteActionsProvider)
+                                      .toggleNeteaseAlbum(collection.id),
+                                ),
+                              );
+                              return;
+                            }
+                            setState(() => _saved = !_saved);
+                            showMockToast(_saved ? '已添加到音乐库' : '已从音乐库移除');
+                          },
                         ),
-                        color: _saved
-                            ? SpotifyTokens.green
-                            : SpotifyTokens.textSubdued,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 32,
-                          height: 32,
-                        ),
-                        onPressed: () {
-                          setState(() => _saved = !_saved);
-                          showMockToast(_saved ? '已添加到音乐库' : '已从音乐库移除');
-                        },
-                      ),
                       const SizedBox(width: 24),
                       Builder(
                         builder: (BuildContext buttonContext) => IconButton(
@@ -1186,6 +1244,14 @@ class _MockCollectionPageState extends State<MockCollectionPage> {
                             collection,
                             onPlay: () => onPlay(collection),
                             canOpen: false,
+                            onRename: collection.ownedByViewer
+                                ? () =>
+                                      widget.onRenamePlaylist?.call(collection)
+                                : null,
+                            onDelete: collection.ownedByViewer
+                                ? () =>
+                                      widget.onDeletePlaylist?.call(collection)
+                                : null,
                           ),
                         ),
                       ),
@@ -1255,7 +1321,7 @@ class _MockTrackHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 }
 
-class _MockArtistPage extends StatefulWidget {
+class _MockArtistPage extends ConsumerStatefulWidget {
   const _MockArtistPage({
     required this.collection,
     required this.currentTrackId,
@@ -1271,16 +1337,20 @@ class _MockArtistPage extends StatefulWidget {
   final ValueChanged<MockShelf>? onShowAll;
 
   @override
-  State<_MockArtistPage> createState() => _MockArtistPageState();
+  ConsumerState<_MockArtistPage> createState() => _MockArtistPageState();
 }
 
-class _MockArtistPageState extends State<_MockArtistPage> {
+class _MockArtistPageState extends ConsumerState<_MockArtistPage> {
   bool _following = false;
+  bool _followBusy = false;
 
   @override
   void didUpdateWidget(covariant _MockArtistPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.collection.id != widget.collection.id) _following = false;
+    if (oldWidget.collection.id != widget.collection.id) {
+      _following = false;
+      _followBusy = false;
+    }
   }
 
   @override
@@ -1290,9 +1360,31 @@ class _MockArtistPageState extends State<_MockArtistPage> {
     final onPlay = widget.onPlay;
     final onOpen = widget.onOpen;
     final onShowAll = widget.onShowAll;
-    final albums = mockShelves
-        .firstWhere((shelf) => shelf.title == '热门专辑')
-        .items;
+    final isReal = collection.onlineSource == 'netease';
+    final followInfo = isReal
+        ? ref.watch(onlineArtistFollowInfoProvider(collection.id)).value
+        : null;
+    final following = isReal ? (followInfo?.followed ?? false) : _following;
+    final albums = isReal
+        ? (ref
+                      .watch(
+                        onlineArtistAlbumsPageProvider((
+                          id: collection.id,
+                          page: 1,
+                          limit: 20,
+                        )),
+                      )
+                      .value
+                      ?.albums ??
+                  const <OnlineArtistAlbum>[])
+              .map(
+                (album) => realArtistAlbumCollection(
+                  album,
+                  artistName: collection.title,
+                ),
+              )
+              .toList(growable: false)
+        : mockShelves.firstWhere((shelf) => shelf.title == '热门专辑').items;
     final heroHeight = (MediaQuery.sizeOf(context).height * .4).clamp(
       280.0,
       double.infinity,
@@ -1375,21 +1467,46 @@ class _MockArtistPageState extends State<_MockArtistPage> {
                   MockGreenPlay(size: 56, onPressed: () => onPlay(collection)),
                   const SizedBox(width: 24),
                   OutlinedButton(
-                    onPressed: () {
-                      setState(() => _following = !_following);
-                      showMockToast(
-                        _following
-                            ? '已关注 ${collection.title}'
-                            : '已取消关注 ${collection.title}',
-                      );
-                    },
+                    onPressed: _followBusy
+                        ? null
+                        : () async {
+                            if (!isReal) {
+                              setState(() => _following = !_following);
+                              showMockToast(
+                                _following
+                                    ? '已关注 ${collection.title}'
+                                    : '已取消关注 ${collection.title}',
+                              );
+                              return;
+                            }
+                            final next = !following;
+                            setState(() => _followBusy = true);
+                            try {
+                              await ref
+                                  .read(onlineActionsProvider)
+                                  .setArtistFollow(
+                                    artistId: collection.id,
+                                    followed: next,
+                                  );
+                              if (!mounted) return;
+                              showMockToast(
+                                next
+                                    ? '已关注 ${collection.title}'
+                                    : '已取消关注 ${collection.title}',
+                              );
+                            } catch (error) {
+                              if (mounted) showMockToast('操作失败：$error');
+                            } finally {
+                              if (mounted) setState(() => _followBusy = false);
+                            }
+                          },
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(
-                        color: _following
+                        color: following
                             ? SpotifyTokens.green
                             : const Color(0x80FFFFFF),
                       ),
-                      foregroundColor: _following
+                      foregroundColor: following
                           ? SpotifyTokens.green
                           : SpotifyTokens.textBase,
                       minimumSize: const Size(0, 32),
@@ -1401,7 +1518,7 @@ class _MockArtistPageState extends State<_MockArtistPage> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Text(_following ? '已关注' : '关注'),
+                    child: Text(following ? '已关注' : '关注'),
                   ),
                   const SizedBox(width: 24),
                   Builder(
@@ -1446,19 +1563,20 @@ class _MockArtistPageState extends State<_MockArtistPage> {
                 onPlay: (_) => onPlay(collection),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-              child: MockShelfRow(
-                shelf: MockShelf(title: '专辑', items: albums, showAll: false),
-                onOpen: onOpen,
-                onPlay: onPlay,
-                onShowAll: onShowAll == null
-                    ? null
-                    : () => onShowAll(
-                        MockShelf(title: '专辑', items: albums, showAll: false),
-                      ),
+            if (albums.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                child: MockShelfRow(
+                  shelf: MockShelf(title: '专辑', items: albums, showAll: false),
+                  onOpen: onOpen,
+                  onPlay: onPlay,
+                  onShowAll: onShowAll == null
+                      ? null
+                      : () => onShowAll(
+                          MockShelf(title: '专辑', items: albums, showAll: false),
+                        ),
+                ),
               ),
-            ),
             const SizedBox(height: 32),
           ],
         );

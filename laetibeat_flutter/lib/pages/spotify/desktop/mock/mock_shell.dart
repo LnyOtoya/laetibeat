@@ -729,6 +729,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       _navigate(_MockRoute.downloads);
       return;
     }
+    if (_realMode && collection.id == 'liked') {
+      _openRealLiked();
+      return;
+    }
     if (_realMode &&
         collection.onlineSource != null &&
         collection.tracks.isEmpty) {
@@ -1094,6 +1098,9 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                       onOpen: _openCollection,
                                       onImport: () =>
                                           _navigate(_MockRoute.transfer),
+                                      onCreatePlaylist: _realMode
+                                          ? _createRealPlaylist
+                                          : null,
                                     ),
                                   ),
                                   if (!collapsed)
@@ -1314,26 +1321,90 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
             .watch(onlineCollectedAlbumsPageProvider((page: 1, limit: 100)))
             .value ??
         const <rust_online.UiOnlineAlbum>[];
+    final followedArtists =
+        ref
+            .watch(onlineFollowedArtistsPageProvider((page: 1, limit: 100)))
+            .value
+            ?.artists ??
+        const <OnlineArtist>[];
+    final likedItem = liked != null
+        ? realPlaylistCollection(
+            liked,
+            title: '我喜欢的音乐',
+            subtitle: '播放列表',
+            icon: Icons.favorite,
+          )
+        : const MockCollection(
+            id: 'liked',
+            title: '我喜欢的音乐',
+            subtitle: '播放列表',
+            kind: MockKind.playlist,
+            color: Color(0xFF533B6B),
+            icon: Icons.favorite,
+            tracks: <MockTrack>[],
+            onlineSource: 'netease',
+          );
     return <MockCollection>[
-      const MockCollection(
-        id: 'downloads',
-        title: '已下载',
-        subtitle: '播放列表',
-        kind: MockKind.downloaded,
-        color: Color(0xFF105C34),
-        icon: Icons.download_done,
-        tracks: <MockTrack>[],
+      likedItem,
+      ...created.map(
+        (playlist) => realPlaylistCollection(playlist, ownedByViewer: true),
       ),
-      if (liked != null)
-        realPlaylistCollection(
-          liked,
-          title: liked.name.isEmpty ? '我喜欢的音乐' : liked.name,
-          icon: Icons.favorite,
-        ),
-      ...created.map(realPlaylistCollection),
       ...collected.map(realPlaylistCollection),
+      ...followedArtists.map(realArtistCollection),
       ...albums.map(realAlbumCollection),
     ];
+  }
+
+  Future<void> _createRealPlaylist() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
+          title: const Text(
+            '创建播放列表',
+            style: TextStyle(color: SpotifyTokens.textBase),
+          ),
+          content: SizedBox(
+            width: 360,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 40,
+              style: const TextStyle(color: SpotifyTokens.textBase),
+              decoration: const InputDecoration(
+                hintText: '播放列表名称',
+                hintStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                counterStyle: TextStyle(color: SpotifyTokens.textSubdued),
+              ),
+              onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+              child: const Text('创建'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) return;
+    try {
+      await ref
+          .read(onlineActionsProvider)
+          .createNeteasePlaylist(name: trimmed);
+      if (mounted) showMockToast('已创建播放列表「$trimmed」');
+    } catch (error) {
+      if (mounted) showMockToast('创建失败：$error');
+    }
   }
 
   Widget _buildRealHomePage(MockTrack current) {
@@ -1468,6 +1539,115 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     );
   }
 
+  Future<void> _renameRealPlaylist(MockCollection collection) async {
+    final controller = TextEditingController(text: collection.title);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
+          title: const Text(
+            '重命名播放列表',
+            style: TextStyle(color: SpotifyTokens.textBase),
+          ),
+          content: SizedBox(
+            width: 360,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 40,
+              style: const TextStyle(color: SpotifyTokens.textBase),
+              decoration: const InputDecoration(
+                hintText: '播放列表名称',
+                hintStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                counterStyle: TextStyle(color: SpotifyTokens.textSubdued),
+              ),
+              onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+              child: const Text('保存'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty || trimmed == collection.title) return;
+    try {
+      await ref
+          .read(onlineActionsProvider)
+          .renameNeteasePlaylist(playlistId: collection.id, name: trimmed);
+      if (!mounted) return;
+      setState(() {
+        if (_collection?.id == collection.id) {
+          _collection = MockCollection(
+            id: collection.id,
+            title: trimmed,
+            subtitle: collection.subtitle,
+            kind: collection.kind,
+            color: collection.color,
+            icon: collection.icon,
+            tracks: collection.tracks,
+            coverUrl: collection.coverUrl,
+            onlineSource: collection.onlineSource,
+            ownedByViewer: collection.ownedByViewer,
+          );
+        }
+      });
+      showMockToast('已重命名播放列表');
+    } catch (error) {
+      if (mounted) showMockToast('重命名失败：$error');
+    }
+  }
+
+  Future<void> _deleteRealPlaylist(MockCollection collection) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
+          title: const Text(
+            '删除播放列表',
+            style: TextStyle(color: SpotifyTokens.textBase),
+          ),
+          content: Text(
+            '确定删除「${collection.title}」吗？此操作无法撤销。',
+            style: const TextStyle(color: SpotifyTokens.textSubdued),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('删除'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return;
+    try {
+      await ref
+          .read(onlineActionsProvider)
+          .deleteNeteasePlaylist(playlistId: collection.id);
+      if (!mounted) return;
+      showMockToast('已删除播放列表');
+      _back();
+    } catch (error) {
+      if (mounted) showMockToast('删除失败：$error');
+    }
+  }
+
   Widget _buildMainContent({
     required MockTrack current,
     required Duration position,
@@ -1521,6 +1701,8 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         onOpen: _openCollection,
         onShowAll: _openMore,
         onPlayTrack: _realMode ? _playRealAt : null,
+        onRenamePlaylist: _realMode ? _renameRealPlaylist : null,
+        onDeletePlaylist: _realMode ? _deleteRealPlaylist : null,
       ),
       _MockRoute.settings =>
         _realMode
@@ -2090,6 +2272,7 @@ class _MockLibrary extends StatefulWidget {
     required this.onToggle,
     required this.onOpen,
     required this.onImport,
+    this.onCreatePlaylist,
     this.items,
   });
 
@@ -2097,6 +2280,7 @@ class _MockLibrary extends StatefulWidget {
   final VoidCallback onToggle;
   final ValueChanged<MockCollection> onOpen;
   final VoidCallback onImport;
+  final VoidCallback? onCreatePlaylist;
   final List<MockCollection>? items;
 
   @override
@@ -2177,7 +2361,11 @@ class _MockLibraryState extends State<_MockLibrary> {
                     onTap: widget.onToggle,
                   ),
                   const SizedBox(height: 8),
-                  _MockCreateButton(iconOnly: true, onImport: widget.onImport),
+                  _MockCreateButton(
+                    iconOnly: true,
+                    onImport: widget.onImport,
+                    onCreatePlaylist: widget.onCreatePlaylist,
+                  ),
                 ],
               ),
             ),
@@ -2256,7 +2444,10 @@ class _MockLibraryState extends State<_MockLibrary> {
                       ),
                     ),
                   ),
-                  _MockCreateButton(onImport: widget.onImport),
+                  _MockCreateButton(
+                    onImport: widget.onImport,
+                    onCreatePlaylist: widget.onCreatePlaylist,
+                  ),
                 ],
               ),
             ),
@@ -2502,10 +2693,15 @@ class _MockLibraryIconButtonState extends State<_MockLibraryIconButton> {
 }
 
 class _MockCreateButton extends StatefulWidget {
-  const _MockCreateButton({this.iconOnly = false, this.onImport});
+  const _MockCreateButton({
+    this.iconOnly = false,
+    this.onImport,
+    this.onCreatePlaylist,
+  });
 
   final bool iconOnly;
   final VoidCallback? onImport;
+  final VoidCallback? onCreatePlaylist;
 
   @override
   State<_MockCreateButton> createState() => _MockCreateButtonState();
@@ -2526,6 +2722,10 @@ class _MockCreateButtonState extends State<_MockCreateButton> {
         onSelected: (value) {
           if (value == 'import') {
             widget.onImport?.call();
+            return;
+          }
+          if (value == 'playlist' && widget.onCreatePlaylist != null) {
+            widget.onCreatePlaylist!.call();
             return;
           }
           showMockToast(value == 'playlist' ? '已创建播放列表' : '已创建文件夹');

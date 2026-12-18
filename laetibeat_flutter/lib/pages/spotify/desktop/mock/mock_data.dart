@@ -53,6 +53,7 @@ class MockCollection {
     required this.tracks,
     this.coverUrl,
     this.onlineSource,
+    this.ownedByViewer = false,
   });
 
   final String id;
@@ -67,6 +68,9 @@ class MockCollection {
   /// 非空表示这是真实在线数据（歌单/专辑/艺术家），id 为在线 id。
   final String? onlineSource;
 
+  /// 当前登录用户创建的歌单（可重命名/删除）。
+  final bool ownedByViewer;
+
   MockCollection withTracks(List<MockTrack> tracks) => MockCollection(
     id: id,
     title: title,
@@ -77,6 +81,7 @@ class MockCollection {
     tracks: tracks,
     coverUrl: coverUrl,
     onlineSource: onlineSource,
+    ownedByViewer: ownedByViewer,
   );
 }
 

@@ -66,9 +66,26 @@ class OnlineActions {
 
   Future<String> createNeteasePlaylist({
     required String name,
-    required List<String> trackIds,
-  }) {
-    return onlineCreateNeteasePlaylist(_ref, name: name, trackIds: trackIds);
+    List<String> trackIds = const <String>[],
+  }) async {
+    final id = await onlineCreateNeteasePlaylist(
+      _ref,
+      name: name,
+      trackIds: trackIds,
+    );
+    _ref.invalidate(onlineCreatedPlaylistsPageProvider);
+    return id;
+  }
+
+  Future<void> renameNeteasePlaylist({
+    required String playlistId,
+    required String name,
+  }) async {
+    await onlineRenameNeteasePlaylist(_ref, playlistId: playlistId, name: name);
+  }
+
+  Future<void> deleteNeteasePlaylist({required String playlistId}) async {
+    await onlineDeleteNeteasePlaylist(_ref, playlistId: playlistId);
   }
 }
 
@@ -1560,8 +1577,9 @@ Future<Map<String, dynamic>> _onlineGetData(
 Future<void> _onlinePostFollowMutation(
   Ref ref,
   String path,
-  Map<String, String> query,
-) async {
+  Map<String, String> query, {
+  String failureLabel = '关注操作失败',
+}) async {
   final baseUrl = ref.read(onlineBaseUrlProvider);
   if (baseUrl.isEmpty) {
     throw StateError('当前模式 sidecar 未启动');
@@ -1583,7 +1601,7 @@ Future<void> _onlinePostFollowMutation(
     }
     final decoded = jsonDecode(body);
     if (decoded is! Map || decoded['code'] != 200) {
-      throw StateError(decoded is Map ? '${decoded['msg']}' : '关注操作失败');
+      throw StateError(decoded is Map ? '${decoded['msg']}' : failureLabel);
     }
   } finally {
     client.close(force: true);
@@ -1694,12 +1712,65 @@ Future<String> onlineCreateNeteasePlaylist(
     throw StateError('当前模式 sidecar 未启动');
   }
   final token = await ref.read(onlineTokenProvider.future);
-  return rust_online.onlineCreateNeteasePlaylist(
-    baseUrl: baseUrl,
-    token: token,
-    name: name,
-    trackIds: trackIds,
+  if (token == null || token.isEmpty) {
+    throw StateError('请先登录网易云账号');
+  }
+  final client = HttpClient();
+  try {
+    final query = <String, String>{'name': name};
+    if (trackIds.isNotEmpty) query['track_ids'] = trackIds.join(',');
+    final request = await client.postUrl(
+      Uri.parse(
+        '$baseUrl/api/v1/playlist/create',
+      ).replace(queryParameters: query),
+    );
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close();
+    final body = await response.transform(utf8.decoder).join();
+    if (response.statusCode != HttpStatus.ok) {
+      throw StateError('HTTP ${response.statusCode}');
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is! Map || decoded['code'] != 200) {
+      throw StateError(decoded is Map ? '${decoded['msg']}' : '创建歌单失败');
+    }
+    final data = decoded['data'];
+    final id = data is Map ? data['id']?.toString() ?? '' : '';
+    if (id.isEmpty) throw StateError('创建歌单未返回歌单 ID');
+    return id;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+Future<void> onlineRenameNeteasePlaylist(
+  Ref ref, {
+  required String playlistId,
+  required String name,
+}) async {
+  await _onlinePostFollowMutation(
+    ref,
+    '/api/v1/playlist/update',
+    <String, String>{'id': playlistId, 'name': name},
+    failureLabel: '修改歌单失败',
   );
+  ref.invalidate(onlineCreatedPlaylistsPageProvider);
+  ref.invalidate(onlinePlaylistMetaProvider);
+}
+
+Future<void> onlineDeleteNeteasePlaylist(
+  Ref ref, {
+  required String playlistId,
+}) async {
+  await _onlinePostFollowMutation(
+    ref,
+    '/api/v1/playlist/delete',
+    <String, String>{'id': playlistId},
+    failureLabel: '删除歌单失败',
+  );
+  ref.invalidate(onlineCreatedPlaylistsPageProvider);
+  ref.invalidate(onlineCollectedPlaylistsPageProvider);
+  ref.invalidate(onlinePlaylistTracksPageProvider);
 }
 
 rust_online.UiOnlinePlaylist _playlistFromJson(Map<String, dynamic> json) {
