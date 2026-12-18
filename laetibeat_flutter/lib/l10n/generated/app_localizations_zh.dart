@@ -557,6 +557,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get equalizerPresetTrebleBoost => '高音增强';
 
   @override
+  String get loudnessNormalization => '响度均衡';
+
+  @override
+  String get loudnessMode => '响度模式';
+
+  @override
+  String get loudnessSupporting => 'ReplayGain 使用文件标签；动态响度均衡适用于无标签和在线音频';
+
+  @override
+  String get loudnessModeOff => '关闭';
+
+  @override
+  String get loudnessModeTrack => '按曲目';
+
+  @override
+  String get loudnessModeAlbum => '按专辑';
+
+  @override
+  String get loudnessModeDynamic => '动态响度';
+
+  @override
+  String get loudnessPreamp => '预增益';
+
+  @override
+  String get loudnessFallback => '无标签回退增益';
+
+  @override
+  String get loudnessTarget => '目标响度';
+
+  @override
+  String get spatialAudio => '声场效果';
+
+  @override
+  String get stereoWiden => '立体声扩展';
+
+  @override
+  String get stereoWidenSupporting => '增强左右声道差异，扩展立体声宽度';
+
+  @override
+  String get stereoWidenIntensity => '扩展强度';
+
+  @override
+  String get surroundSound => '环绕声';
+
+  @override
+  String get surroundSupporting => '将立体声音频上混为 5.1 环绕声';
+
+  @override
+  String get surroundIntensity => '环绕强度';
+
+  @override
   String get audioProcessing => '音频处理';
 
   @override

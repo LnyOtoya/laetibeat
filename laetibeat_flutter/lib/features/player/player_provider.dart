@@ -12,10 +12,13 @@ import '../../core/providers/playback_backend_provider.dart';
 import '../settings/persistence.dart';
 import '../library/subsonic_provider.dart';
 import '../home/recommendation_provider.dart';
+import '../settings/equalizer_settings.dart';
 import '../settings/fade_settings.dart';
 import '../settings/gapless_settings.dart';
+import '../settings/loudness_settings.dart';
 import '../settings/lx_settings.dart';
 import '../settings/mode_host.dart';
+import '../settings/spatial_settings.dart';
 import '../online/online_provider.dart';
 import '../online/online_settings.dart';
 import '../../core/playback/playback_backend.dart';
@@ -241,6 +244,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   @override
   PlayerState build() {
     _backend = ref.read(playbackBackendProvider);
+    // 提前初始化并应用持久化的音效设置，避免启动后直到打开设置页才生效。
+    ref.read(equalizerSettingsProvider);
+    ref.read(loudnessSettingsProvider);
+    ref.read(spatialSettingsProvider);
     _gaplessEnabled = ref.read(gaplessSettingsProvider).enabled;
     ref.listen<bool>(
       gaplessSettingsProvider.select((settings) => settings.enabled),

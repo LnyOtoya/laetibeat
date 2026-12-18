@@ -1166,6 +1166,108 @@ abstract class AppLocalizations {
   /// **'Treble Boost'**
   String get equalizerPresetTrebleBoost;
 
+  /// No description provided for @loudnessNormalization.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness normalization'**
+  String get loudnessNormalization;
+
+  /// No description provided for @loudnessMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness mode'**
+  String get loudnessMode;
+
+  /// No description provided for @loudnessSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'ReplayGain uses file tags; dynamic loudness works for untagged and online audio'**
+  String get loudnessSupporting;
+
+  /// No description provided for @loudnessModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get loudnessModeOff;
+
+  /// No description provided for @loudnessModeTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Per track'**
+  String get loudnessModeTrack;
+
+  /// No description provided for @loudnessModeAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Per album'**
+  String get loudnessModeAlbum;
+
+  /// No description provided for @loudnessModeDynamic.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic'**
+  String get loudnessModeDynamic;
+
+  /// No description provided for @loudnessPreamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Preamp'**
+  String get loudnessPreamp;
+
+  /// No description provided for @loudnessFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback gain'**
+  String get loudnessFallback;
+
+  /// No description provided for @loudnessTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target loudness'**
+  String get loudnessTarget;
+
+  /// No description provided for @spatialAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial audio'**
+  String get spatialAudio;
+
+  /// No description provided for @stereoWiden.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo widening'**
+  String get stereoWiden;
+
+  /// No description provided for @stereoWidenSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase the difference between left and right channels'**
+  String get stereoWidenSupporting;
+
+  /// No description provided for @stereoWidenIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Widening intensity'**
+  String get stereoWidenIntensity;
+
+  /// No description provided for @surroundSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Surround sound'**
+  String get surroundSound;
+
+  /// No description provided for @surroundSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Upmix stereo audio to 5.1 surround'**
+  String get surroundSupporting;
+
+  /// No description provided for @surroundIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Surround intensity'**
+  String get surroundIntensity;
+
   /// No description provided for @audioProcessing.
   ///
   /// In en, this message translates to:

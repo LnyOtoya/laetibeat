@@ -5,6 +5,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
 import '../../../../../features/settings/gapless_settings.dart';
+import '../../../../../features/settings/loudness_settings.dart';
+import '../../../../../features/settings/spatial_settings.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
 import '../../../../../widgets/settings/audio_settings_controls.dart';
 import '../../../../../widgets/settings/settings_pane.dart';
@@ -24,6 +26,10 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
     final gaplessNotifier = ref.read(gaplessSettingsProvider.notifier);
     final equalizer = ref.watch(equalizerSettingsProvider);
     final equalizerNotifier = ref.read(equalizerSettingsProvider.notifier);
+    final loudness = ref.watch(loudnessSettingsProvider);
+    final loudnessNotifier = ref.read(loudnessSettingsProvider.notifier);
+    final spatial = ref.watch(spatialSettingsProvider);
+    final spatialNotifier = ref.read(spatialSettingsProvider.notifier);
 
     Widget group(String title, List<Widget> children) {
       return Column(
@@ -98,6 +104,29 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
             onPresetSelected: equalizerNotifier.setPreset,
             onBandGainChanged: equalizerNotifier.setBandGain,
             onReset: equalizer.enabled ? equalizerNotifier.reset : null,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
+        group(l10n.loudnessNormalization, <Widget>[
+          LoudnessSettingsPanel(
+            settings: loudness,
+            l10n: l10n,
+            onModeChanged: loudnessNotifier.setMode,
+            onPreampChanged: loudnessNotifier.setPreampDb,
+            onFallbackChanged: loudnessNotifier.setFallbackDb,
+            onTargetChanged: loudnessNotifier.setTargetLufs,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
+        group(l10n.spatialAudio, <Widget>[
+          SpatialSettingsPanel(
+            settings: spatial,
+            l10n: l10n,
+            onStereoWidenEnabledChanged: spatialNotifier.setStereoWidenEnabled,
+            onStereoWidenIntensityChanged:
+                spatialNotifier.setStereoWidenIntensity,
+            onSurroundEnabledChanged: spatialNotifier.setSurroundEnabled,
+            onSurroundIntensityChanged: spatialNotifier.setSurroundIntensity,
           ),
         ]),
         SizedBox(height: theme.spacing.lg),

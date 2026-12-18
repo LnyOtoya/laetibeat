@@ -5,6 +5,9 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../features/settings/equalizer_settings.dart';
 import '../../features/settings/fade_settings.dart';
+import '../../features/settings/loudness_settings.dart';
+import '../../features/settings/spatial_settings.dart';
+import '../../core/playback/audio_effects.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 String equalizerPresetLabel(AppLocalizations l10n, EqualizerPreset preset) {
@@ -211,6 +214,314 @@ class _EqualizerSettingsPanelState extends State<EqualizerSettingsPanel> {
               onPressed: widget.onReset,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+String loudnessModeLabel(AppLocalizations l10n, LoudnessMode mode) {
+  return switch (mode) {
+    LoudnessMode.off => l10n.loudnessModeOff,
+    LoudnessMode.track => l10n.loudnessModeTrack,
+    LoudnessMode.album => l10n.loudnessModeAlbum,
+    LoudnessMode.dynamic => l10n.loudnessModeDynamic,
+  };
+}
+
+String formatSignedDb(double value) {
+  final rounded = value.round();
+  if (rounded == 0) return '0 dB';
+  return rounded > 0 ? '+$rounded dB' : '$rounded dB';
+}
+
+/// 通用设置滑块。
+class AudioSettingsSlider extends StatelessWidget {
+  const AudioSettingsSlider({
+    super.key,
+    required this.label,
+    required this.valueLabel,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.enabled,
+    required this.onChanged,
+    this.compact = false,
+  });
+
+  final String label;
+  final String valueLabel;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final bool enabled;
+  final ValueChanged<double> onChanged;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: compact ? 8 : theme.spacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  label,
+                  style: compact
+                      ? theme.typeScale.titleSmall.copyWith(
+                          color: scheme.onSurface,
+                        )
+                      : theme.typeScale.bodyMedium,
+                ),
+              ),
+              Text(
+                valueLabel,
+                style: theme.typeScale.labelMedium.copyWith(
+                  color: enabled ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: compact ? 4 : 0),
+          M3ESlider(
+            value: value.clamp(min, max).toDouble(),
+            min: min,
+            max: max,
+            divisions: divisions,
+            size: M3ESliderSize.s,
+            enabled: enabled,
+            haptic: M3EHapticFeedback.light,
+            onChanged: enabled ? onChanged : null,
+            semanticLabel: label,
+            semanticFormatterCallback: (_) => valueLabel,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 响度均衡面板：模式选择 + 预增益/回退增益/目标响度。
+class LoudnessSettingsPanel extends StatelessWidget {
+  const LoudnessSettingsPanel({
+    super.key,
+    required this.settings,
+    required this.l10n,
+    required this.onModeChanged,
+    required this.onPreampChanged,
+    required this.onFallbackChanged,
+    required this.onTargetChanged,
+  });
+
+  final LoudnessSettings settings;
+  final AppLocalizations l10n;
+  final ValueChanged<LoudnessMode> onModeChanged;
+  final ValueChanged<double> onPreampChanged;
+  final ValueChanged<double> onFallbackChanged;
+  final ValueChanged<double> onTargetChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              l10n.loudnessSupporting,
+              style: theme.typeScale.bodySmall.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          M3EChipGroup(
+            groupLabel: l10n.loudnessMode,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final mode in LoudnessMode.values)
+                  M3EChip(
+                    label: loudnessModeLabel(l10n, mode),
+                    type: M3EChipType.filter,
+                    selected: settings.mode == mode,
+                    onPressed: () => onModeChanged(mode),
+                  ),
+              ],
+            ),
+          ),
+          if (settings.mode == LoudnessMode.track ||
+              settings.mode == LoudnessMode.album) ...<Widget>[
+            const SizedBox(height: 8),
+            AudioSettingsSlider(
+              label: l10n.loudnessPreamp,
+              valueLabel: formatSignedDb(settings.preampDb),
+              value: settings.preampDb,
+              min: kLoudnessMinDb,
+              max: kLoudnessMaxDb,
+              divisions: 24,
+              enabled: true,
+              onChanged: onPreampChanged,
+            ),
+            AudioSettingsSlider(
+              label: l10n.loudnessFallback,
+              valueLabel: formatSignedDb(settings.fallbackDb),
+              value: settings.fallbackDb,
+              min: kLoudnessMinDb,
+              max: kLoudnessMaxDb,
+              divisions: 24,
+              enabled: true,
+              onChanged: onFallbackChanged,
+            ),
+          ],
+          if (settings.mode == LoudnessMode.dynamic) ...<Widget>[
+            const SizedBox(height: 8),
+            AudioSettingsSlider(
+              label: l10n.loudnessTarget,
+              valueLabel: '${settings.targetLufs.toStringAsFixed(0)} LUFS',
+              value: settings.targetLufs,
+              min: kLoudnessMinTargetLufs,
+              max: kLoudnessMaxTargetLufs,
+              divisions: 12,
+              enabled: true,
+              onChanged: onTargetChanged,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 声场效果面板：立体声扩展与环绕声。
+class SpatialSettingsPanel extends StatelessWidget {
+  const SpatialSettingsPanel({
+    super.key,
+    required this.settings,
+    required this.l10n,
+    required this.onStereoWidenEnabledChanged,
+    required this.onStereoWidenIntensityChanged,
+    required this.onSurroundEnabledChanged,
+    required this.onSurroundIntensityChanged,
+  });
+
+  final SpatialSettings settings;
+  final AppLocalizations l10n;
+  final ValueChanged<bool> onStereoWidenEnabledChanged;
+  final ValueChanged<double> onStereoWidenIntensityChanged;
+  final ValueChanged<bool> onSurroundEnabledChanged;
+  final ValueChanged<double> onSurroundIntensityChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _SpatialToggleRow(
+            icon: M3EIcons.spatial_audio,
+            title: l10n.stereoWiden,
+            supportingText: l10n.stereoWidenSupporting,
+            value: settings.stereoWidenEnabled,
+            onChanged: onStereoWidenEnabledChanged,
+          ),
+          AudioSettingsSlider(
+            label: l10n.stereoWidenIntensity,
+            valueLabel: '${(settings.stereoWidenIntensity * 100).round()}%',
+            value: settings.stereoWidenIntensity,
+            min: 0,
+            max: 1,
+            divisions: 20,
+            enabled: settings.stereoWidenEnabled,
+            onChanged: onStereoWidenIntensityChanged,
+          ),
+          M3EDivider(),
+          _SpatialToggleRow(
+            icon: M3EIcons.surround_sound,
+            title: l10n.surroundSound,
+            supportingText: l10n.surroundSupporting,
+            value: settings.surroundEnabled,
+            onChanged: onSurroundEnabledChanged,
+          ),
+          AudioSettingsSlider(
+            label: l10n.surroundIntensity,
+            valueLabel: '${(settings.surroundIntensity * 100).round()}%',
+            value: settings.surroundIntensity,
+            min: 0,
+            max: 1,
+            divisions: 20,
+            enabled: settings.surroundEnabled,
+            onChanged: onSurroundIntensityChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SpatialToggleRow extends StatelessWidget {
+  const _SpatialToggleRow({
+    required this.icon,
+    required this.title,
+    required this.supportingText,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String supportingText;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: theme.typeScale.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  supportingText,
+                  style: theme.typeScale.bodySmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          M3ESwitch(value: value, onChanged: onChanged),
         ],
       ),
     );

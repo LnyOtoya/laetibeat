@@ -7,6 +7,8 @@ import '../../../../../l10n/generated/app_localizations.dart';
 import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
 import '../../../../../features/settings/gapless_settings.dart';
+import '../../../../../features/settings/loudness_settings.dart';
+import '../../../../../features/settings/spatial_settings.dart';
 import '../../../../../widgets/settings/audio_settings_controls.dart';
 import '../mobile_settings_section.dart';
 
@@ -23,6 +25,22 @@ class MobileAudioSettingsPage extends ConsumerWidget {
     final settings = ref.watch(equalizerSettingsProvider);
     final fade = ref.watch(fadeSettingsProvider);
     final gapless = ref.watch(gaplessSettingsProvider);
+    final loudness = ref.watch(loudnessSettingsProvider);
+    final loudnessNotifier = ref.read(loudnessSettingsProvider.notifier);
+    final spatial = ref.watch(spatialSettingsProvider);
+    final spatialNotifier = ref.read(spatialSettingsProvider.notifier);
+
+    Widget panelHeading(String text) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16),
+        child: Text(
+          text,
+          style: theme.typeScale.titleSmall.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -61,6 +79,29 @@ class MobileAudioSettingsPage extends ConsumerWidget {
             onReset: settings.enabled
                 ? () => ref.read(equalizerSettingsProvider.notifier).reset()
                 : null,
+          ),
+          const SizedBox(height: 24),
+          panelHeading(l10n.loudnessNormalization),
+          const SizedBox(height: 8),
+          LoudnessSettingsPanel(
+            settings: loudness,
+            l10n: l10n,
+            onModeChanged: loudnessNotifier.setMode,
+            onPreampChanged: loudnessNotifier.setPreampDb,
+            onFallbackChanged: loudnessNotifier.setFallbackDb,
+            onTargetChanged: loudnessNotifier.setTargetLufs,
+          ),
+          const SizedBox(height: 24),
+          panelHeading(l10n.spatialAudio),
+          const SizedBox(height: 8),
+          SpatialSettingsPanel(
+            settings: spatial,
+            l10n: l10n,
+            onStereoWidenEnabledChanged: spatialNotifier.setStereoWidenEnabled,
+            onStereoWidenIntensityChanged:
+                spatialNotifier.setStereoWidenIntensity,
+            onSurroundEnabledChanged: spatialNotifier.setSurroundEnabled,
+            onSurroundIntensityChanged: spatialNotifier.setSurroundIntensity,
           ),
           const SizedBox(height: 24),
           MobileSettingsSection(

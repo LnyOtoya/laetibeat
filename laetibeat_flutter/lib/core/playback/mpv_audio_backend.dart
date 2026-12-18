@@ -17,6 +17,8 @@ class MpvAudioBackend
         PlaybackBackend,
         AudioEffectsController,
         FadeEffectsController,
+        LoudnessController,
+        SpatialEffectsController,
         UserPauseSource,
         AudioDuckController,
         GaplessPlaybackController {
@@ -112,6 +114,15 @@ class MpvAudioBackend
   Duration _fadeInDuration = Duration.zero;
   Duration? _fadeOutStart;
   Duration? _fadeOutDuration;
+  LoudnessMode _loudnessMode = LoudnessMode.off;
+  double _loudnessPreampDb = 0;
+  double _loudnessFallbackDb = 0;
+  double _loudnessTargetLufs = -16;
+  bool _stereoWidenEnabled = false;
+  double _stereoWidenIntensity = 0.5;
+  bool _surroundEnabled = false;
+  double _surroundIntensity = 0.5;
+  Future<void> _loudnessConfigTail = Future<void>.value();
   Future<void> _effectWriteTail = Future<void>.value();
 
   @override
@@ -458,6 +469,77 @@ class MpvAudioBackend
     await _applyAudioEffects();
   }
 
+  @override
+  Future<void> configureLoudness({
+    required LoudnessMode mode,
+    double preampDb = 0,
+    double fallbackDb = 0,
+    double targetLufs = -16,
+  }) {
+    final nextPreamp = preampDb.clamp(-24.0, 24.0).toDouble();
+    final nextFallback = fallbackDb.clamp(-24.0, 24.0).toDouble();
+    final nextTarget = targetLufs.clamp(-24.0, -12.0).toDouble();
+    if (_loudnessMode == mode &&
+        _loudnessPreampDb == nextPreamp &&
+        _loudnessFallbackDb == nextFallback &&
+        _loudnessTargetLufs == nextTarget) {
+      return Future<void>.value();
+    }
+    _loudnessMode = mode;
+    _loudnessPreampDb = nextPreamp;
+    _loudnessFallbackDb = nextFallback;
+    _loudnessTargetLufs = nextTarget;
+    final operation = _loudnessConfigTail.then((_) async {
+      final replayGainMode = switch (_loudnessMode) {
+        LoudnessMode.off || LoudnessMode.dynamic => mpv.ReplayGain.no,
+        LoudnessMode.track => mpv.ReplayGain.track,
+        LoudnessMode.album => mpv.ReplayGain.album,
+      };
+      try {
+        await _player.setReplayGain(
+          mpv.ReplayGainSettings(
+            mode: replayGainMode,
+            preamp: _loudnessPreampDb,
+            clip: false,
+            fallback: _loudnessFallbackDb,
+          ),
+        );
+      } catch (error) {
+        debugPrint('应用 ReplayGain 失败: $error');
+      }
+      await _applyAudioEffects();
+    });
+    _loudnessConfigTail = operation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace _) {
+        debugPrint('应用响度归一化失败: $error');
+      },
+    );
+    return operation;
+  }
+
+  @override
+  Future<void> configureSpatial({
+    bool stereoWidenEnabled = false,
+    double stereoWidenIntensity = 0.5,
+    bool surroundEnabled = false,
+    double surroundIntensity = 0.5,
+  }) async {
+    final nextStereo = stereoWidenIntensity.clamp(0.0, 1.0).toDouble();
+    final nextSurround = surroundIntensity.clamp(0.0, 1.0).toDouble();
+    if (_stereoWidenEnabled == stereoWidenEnabled &&
+        _stereoWidenIntensity == nextStereo &&
+        _surroundEnabled == surroundEnabled &&
+        _surroundIntensity == nextSurround) {
+      return;
+    }
+    _stereoWidenEnabled = stereoWidenEnabled;
+    _stereoWidenIntensity = nextStereo;
+    _surroundEnabled = surroundEnabled;
+    _surroundIntensity = nextSurround;
+    await _applyAudioEffects();
+  }
+
   Future<void> _applyAudioEffects() {
     // 构造当时的快照；滤波器写入串行化，避免构造/open/设置页三者竞争
     // 导致后一次写入被前一次覆盖。
@@ -468,6 +550,13 @@ class MpvAudioBackend
           curve: mpv.AfadeCurve.qua,
           duration: _fadeInDuration,
         ),
+      if (_loudnessMode == LoudnessMode.dynamic)
+        mpv.LoudnormEffect(
+          i: _loudnessTargetLufs,
+          tp: -1.5,
+          lra: 11,
+          linear: false,
+        ),
       if (_equalizerEnabled)
         for (var i = 0; i < _equalizerFrequencies.length; i++)
           mpv.EqualizerEffect(
@@ -476,6 +565,17 @@ class MpvAudioBackend
             width: 1.4,
             widthType: mpv.EqualizerWidthType.q,
           ),
+      if (_stereoWidenEnabled && _stereoWidenIntensity > 0)
+        mpv.ExtrastereoEffect(m: 1.0 + _stereoWidenIntensity, c: true),
+      if (_surroundEnabled && _surroundIntensity > 0)
+        mpv.SurroundEffect(
+          chlIn: 'stereo',
+          chlOut: '5.1',
+          allx: 0.5 + _surroundIntensity * 2.0,
+          ally: 0.5 + _surroundIntensity * 2.0,
+          smooth: _surroundIntensity * 0.5,
+          focus: _surroundIntensity * 0.6,
+        ),
       if (_fadeOutStart != null && _fadeOutDuration != null)
         mpv.AfadeEffect(
           type: mpv.AfadeType.out,

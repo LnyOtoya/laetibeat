@@ -41,4 +41,10 @@ void main() {
     expect(formatEqualizerFrequency(14000), '14k');
     expect(formatEqualizerFrequency(2500), '2.5k');
   });
+
+  test('loudness dB labels include sign', () {
+    expect(formatSignedDb(0), '0 dB');
+    expect(formatSignedDb(3), '+3 dB');
+    expect(formatSignedDb(-6), '-6 dB');
+  });
 }

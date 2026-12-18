@@ -30,3 +30,30 @@ abstract interface class FadeEffectsController {
     Duration? fadeOutDuration,
   });
 }
+
+/// 响度归一化模式：
+/// - [off]：关闭
+/// - [track]：ReplayGain 按曲目
+/// - [album]：ReplayGain 按专辑
+/// - [dynamic]：FFmpeg loudnorm 动态响度均衡（适用于无标签/在线音频）
+enum LoudnessMode { off, track, album, dynamic }
+
+/// 响度归一化控制。
+abstract interface class LoudnessController {
+  Future<void> configureLoudness({
+    required LoudnessMode mode,
+    double preampDb = 0,
+    double fallbackDb = 0,
+    double targetLufs = -16,
+  });
+}
+
+/// 声场效果控制：立体声扩展与环绕声。
+abstract interface class SpatialEffectsController {
+  Future<void> configureSpatial({
+    bool stereoWidenEnabled = false,
+    double stereoWidenIntensity = 0.5,
+    bool surroundEnabled = false,
+    double surroundIntensity = 0.5,
+  });
+}

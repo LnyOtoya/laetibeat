@@ -568,6 +568,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get equalizerPresetTrebleBoost => 'Treble Boost';
 
   @override
+  String get loudnessNormalization => 'Loudness normalization';
+
+  @override
+  String get loudnessMode => 'Loudness mode';
+
+  @override
+  String get loudnessSupporting =>
+      'ReplayGain uses file tags; dynamic loudness works for untagged and online audio';
+
+  @override
+  String get loudnessModeOff => 'Off';
+
+  @override
+  String get loudnessModeTrack => 'Per track';
+
+  @override
+  String get loudnessModeAlbum => 'Per album';
+
+  @override
+  String get loudnessModeDynamic => 'Dynamic';
+
+  @override
+  String get loudnessPreamp => 'Preamp';
+
+  @override
+  String get loudnessFallback => 'Fallback gain';
+
+  @override
+  String get loudnessTarget => 'Target loudness';
+
+  @override
+  String get spatialAudio => 'Spatial audio';
+
+  @override
+  String get stereoWiden => 'Stereo widening';
+
+  @override
+  String get stereoWidenSupporting =>
+      'Increase the difference between left and right channels';
+
+  @override
+  String get stereoWidenIntensity => 'Widening intensity';
+
+  @override
+  String get surroundSound => 'Surround sound';
+
+  @override
+  String get surroundSupporting => 'Upmix stereo audio to 5.1 surround';
+
+  @override
+  String get surroundIntensity => 'Surround intensity';
+
+  @override
   String get audioProcessing => 'Audio processing';
 
   @override
