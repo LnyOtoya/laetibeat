@@ -1,7 +1,7 @@
 # 桌面端 Shell 设计
 
-> 最后更新：2026-12-16
-> 状态：Phase 1 Shell 骨架已落地；网易云内容页按目的地逐步接入。
+> 最后更新：2026-12-18
+> 状态：Expressive 桌面 Shell 位于 `lib/pages/expressive/desktop/`；Spotify 桌面端已统一为 `MockSpotifyShell`（见 `docs/spotify-desktop-skin.md`）。本文档中的 `lib/pages/desktop/` 为旧路径，对应文件已迁入 `lib/pages/expressive/desktop/`。
 
 ## 1. 目标
 
@@ -160,7 +160,7 @@ desktop.dock.width
 ## 8. 目录规划
 
 ```text
-lib/pages/desktop/
+lib/pages/expressive/desktop/
   desktop_app.dart                 # 桌面 Shell 入口
   desktop_navigation.dart          # 目的地、侧栏分组、模式映射
   desktop_title_bar.dart           # 顶部栏

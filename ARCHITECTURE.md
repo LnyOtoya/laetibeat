@@ -1,7 +1,7 @@
 # Laetibeat Architecture
 
-> 最后更新：2026-12-14
-> 当前版本：`main` @ `v1.5.3`。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
+> 最后更新：2026-12-18
+> 当前版本：`main` @ `v1.5.3`；`refactor/pages-features-layout` 进行页面/业务分层与 Spotify 桌面端重构（未合入）。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
@@ -71,13 +71,19 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - `lib/app/skin/app_skin.dart`：`AppSkinId` 与 `AppSkin` 契约
 - `lib/app/skin/app_skin_provider.dart`：持久化 `ui.skin`
 - `lib/app/skin/app_skin_registry.dart`：皮肤实现注册表
-- `lib/skins/expressive/`：移动端默认 Material 3 Expressive 皮肤
-- `lib/skins/spotify_desktop/`：桌面端 Spotify 皮肤（独立 token、Shell、页面组件）
+- `lib/skins/expressive/`：Expressive 皮肤（`design/**` 设计组件/主题/token + `expressive_skin.dart`）
+- `lib/skins/spotify/`：Spotify 皮肤（`design/tokens/spotify_tokens.dart`、`design/theme/spotify_theme.dart`、`spotify_skin.dart`）
+- 页面按皮肤分层：
+  - `lib/pages/expressive/{desktop,mobile}/**`
+  - `lib/pages/spotify/{desktop,mobile}/**`
+- 业务 Provider 统一收拢到 `lib/features/{online,player,library,home,search,settings,stats}/**`，不放在 `widgets/` 或页面目录
+- 共享业务/播放/设置 Provider 与组件位于 `lib/features/**`、`lib/core/**`、`lib/widgets/**`；皮肤页面不直接依赖移动端页面
+- 窗口断点唯一定义在 `lib/app/app_size.dart`
 - 皮肤可拥有自己的导航外观和页面实现；移动端目的地、路由栈与返回规则由共享导航层管理
 - 播放媒体集成位于皮肤外层，切换皮肤不会断开系统媒体会话
-- 根节点按 `AppFormFactor` 选择皮肤：移动端 Expressive，桌面端 Spotify Desktop
-- 桌面 Spotify 皮肤的 token、布局、组件映射和阶段规划见 `docs/spotify-desktop-skin.md`
-- 旧桌面 M3 Shell 保留为历史实现，不再作为桌面默认入口
+- 根节点按 `AppFormFactor` 选择皮肤：移动端 Expressive，桌面端 Spotify
+- 桌面 Spotify 皮肤入口统一为 `MockSpotifyShell`（Mock UI 外观 + 真实数据适配），设置项 `spotifyMockPreviewProvider` 控制真实数据 / Mock 预览切换；旧 `SpotifyShell` 保留但不再挂载
+- 桌面 Spotify 皮肤的目录、数据接入、功能与遗留项见 `docs/spotify-desktop-skin.md`；重构全过程记录见 `docs/refactor-pages-features-layout-changes.md`
 
 ### 模式与运行时
 
@@ -202,8 +208,11 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 
 - 依赖 `ncm-api-rs`（WTFPL）
 - 搜索 / URL / 歌词（原词、翻译、罗马音）/ 二维码登录 / Cookie
-- 登录后读取网易云最近播放歌曲；账号私有结果不进入 host 响应缓存
-- 登录后支持歌曲喜欢、歌单收藏、专辑收藏的读取与写入
+- 登录后读取网易云最近播放歌曲（并可按最近歌曲 `ar` 聚合最近艺术家 `/api/v1/user/recent/artists`）；账号私有结果不进入 host 响应缓存
+- 登录后支持歌曲喜欢、歌单收藏、专辑收藏、歌手关注的读取与写入
+- 歌单接口：创建（支持空歌单）、更新名称/简介、删除、歌曲增删；编辑详情时保留未传字段并转义 JSON 字符串
+- 首页/浏览新增：曲风列表 `/api/v1/style/list`、最新专辑 `/api/v1/album/newest`、全部新碟 `/api/v1/album/new`（地区/分页/total）
+- 曲目映射补充 `artist_id`（第一作者 id），供桌面艺术家卡片与跳转使用
 - 网易云原生全曲播放会话结束或切歌时，收听达到 30 秒或曲目时长一半后，通过 host 提交 `startplay` 与 `play`；试听片段和 LX 后备播放不提交官方统计，但仍写入本机 `play_events` 供听歌足迹使用
 - eapi 游客 token 注册；`song_url_v1` 失败时回退旧 `br` 接口
 - 兼容端点同上
@@ -270,9 +279,9 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 ## 8. 相关文档
 
 - `docs/native-modes-migration.md`：native 设计、N0–N6、验收；已合入 main
-- `docs/ui-skins.md`：皮肤架构与 Spotify / Apple Music 后续计划
+- `docs/spotify-desktop-skin.md`：Spotify 桌面子系统目录、数据接入、功能与遗留项
+- `docs/refactor-pages-features-layout-changes.md`：`refactor/pages-features-layout` 从重构到当前的全部增删改查与回退记录
 - `docs/mode-pages.md`：各音源模式的导航与页面内容矩阵
-- `docs/musicapi-migration.md`：gomusic 分支历史，不适用于 main
 - `PLAN.md`：当前计划与历史里程碑
 - `TODO.md`：工程债与待办
 - `CHANGELOG.md`：已发布版本说明
