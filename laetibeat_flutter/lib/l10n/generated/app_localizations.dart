@@ -1214,6 +1214,18 @@ abstract class AppLocalizations {
   /// **'Fade out'**
   String get fadeOut;
 
+  /// No description provided for @gaplessPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Gapless playback'**
+  String get gaplessPlayback;
+
+  /// No description provided for @gaplessPlaybackSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Play adjacent tracks without silence and preload the next track'**
+  String get gaplessPlaybackSupporting;
+
   /// No description provided for @lyricsGroup.
   ///
   /// In en, this message translates to:

@@ -594,6 +594,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fadeOut => 'Fade out';
 
   @override
+  String get gaplessPlayback => 'Gapless playback';
+
+  @override
+  String get gaplessPlaybackSupporting =>
+      'Play adjacent tracks without silence and preload the next track';
+
+  @override
   String get lyricsGroup => 'Lyrics';
 
   @override

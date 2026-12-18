@@ -231,6 +231,8 @@
   "fadeInOutToggleSupporting": "切歌和暂停时平滑调整音量",
   "fadeIn": "淡入",
   "fadeOut": "淡出",
+  "gaplessPlayback": "无缝播放",
+  "gaplessPlaybackSupporting": "相邻曲目无缝衔接，并提前解析、预加载下一首",
   "lyricsGroup": "歌词",
   "lyricsSource": "歌词来源",
   "lyricsSourceSupporting": "选择要启用的歌词来源",

@@ -17,7 +17,8 @@ class MpvAudioBackend
         PlaybackBackend,
         AudioEffectsController,
         UserPauseSource,
-        AudioDuckController {
+        AudioDuckController,
+        GaplessPlaybackController {
   MpvAudioBackend() {
     // 幂等：首次真正初始化原生 libmpv。
     mpv.MpvAudioKit.ensureInitialized();
@@ -28,7 +29,9 @@ class MpvAudioBackend
         resumePlayback: false,
       ),
     );
+    _playlistSubscription = _player.stream.playlist.listen(_onPlaylistChanged);
     unawaited(_applyEqualizer());
+    unawaited(setGaplessEnabled(_gaplessEnabled));
   }
 
   static const List<double> _equalizerFrequencies = <double>[
@@ -45,12 +48,23 @@ class MpvAudioBackend
   ];
 
   late final mpv.Player _player;
+  late final StreamSubscription<mpv.Playlist> _playlistSubscription;
   final OnlineAudioHttpsProxy _audioProxy = OnlineAudioHttpsProxy();
   final StreamController<void> _userPauseRequests =
       StreamController<void>.broadcast();
+  final StreamController<String> _autoAdvancedTokens =
+      StreamController<String>.broadcast();
   String? _activeProxyUrl;
+  String? _queuedProxyUrl;
+  String? _activeToken;
+  String? _queuedToken;
+  String? _lastPlaylistToken;
   double _volume = 1.0;
   double _duckFactor = 1.0;
+
+  bool _gaplessEnabled = true;
+  Future<void> _gaplessConfigTail = Future<void>.value();
+  Future<void> _playlistOpTail = Future<void>.value();
 
   bool _equalizerEnabled = false;
   List<double> _equalizerGains = List<double>.filled(
@@ -126,31 +140,158 @@ class MpvAudioBackend
       _player.setAudioDevice(mpv.Device(name: id, description: ''));
 
   @override
-  Future<void> open(PlaybackTrack track, {bool play = true}) async {
-    final proxyUrl = track.enforceHttps
-        ? await _audioProxy.register(track.uri, headers: track.headers)
-        : null;
-    try {
-      await _player.open(
-        mpv.Media(
-          proxyUrl ?? track.uri,
-          httpHeaders: proxyUrl == null && track.headers.isNotEmpty
-              ? track.headers
-              : null,
-        ),
-        play: play,
-      );
-    } on Object {
-      _audioProxy.release(proxyUrl);
-      rethrow;
-    }
-    final previousProxyUrl = _activeProxyUrl;
-    _activeProxyUrl = proxyUrl;
-    _audioProxy.release(previousProxyUrl);
+  Future<void> open(PlaybackTrack track, {bool play = true}) {
+    return _enqueuePlaylistOp(() async {
+      final proxyUrl = track.enforceHttps
+          ? await _audioProxy.register(track.uri, headers: track.headers)
+          : null;
+      try {
+        await _player.open(_mediaFor(track, proxyUrl: proxyUrl), play: play);
+      } on Object {
+        _audioProxy.release(proxyUrl);
+        rethrow;
+      }
+      final previousProxyUrl = _activeProxyUrl;
+      final previousQueuedProxyUrl = _queuedProxyUrl;
+      _activeProxyUrl = proxyUrl;
+      _queuedProxyUrl = null;
+      _activeToken = track.token;
+      _queuedToken = null;
+      _lastPlaylistToken = track.token;
+      _audioProxy.release(previousProxyUrl);
+      _audioProxy.release(previousQueuedProxyUrl);
 
-    // 滤波器链跨文件保留，但部分平台在首次 load 前写入会失败；
-    // 装载成功后补一次，保证设置页的增益立即生效。
-    unawaited(_applyEqualizer());
+      // 滤波器链跨文件保留，但部分平台在首次 load 前写入会失败；
+      // 装载成功后补一次，保证设置页的增益立即生效。
+      unawaited(_applyEqualizer());
+    });
+  }
+
+  mpv.Media _mediaFor(PlaybackTrack track, {String? proxyUrl}) {
+    final token = track.token;
+    return mpv.Media(
+      proxyUrl ?? track.uri,
+      httpHeaders: proxyUrl == null && track.headers.isNotEmpty
+          ? track.headers
+          : null,
+      extras: token == null ? null : <String, Object?>{_mediaTokenKey: token},
+    );
+  }
+
+  static const String _mediaTokenKey = 'laetibeatToken';
+
+  Future<void> _enqueuePlaylistOp(Future<void> Function() action) {
+    final operation = _playlistOpTail.then((_) => action());
+    _playlistOpTail = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
+
+  @override
+  Future<void> setGaplessEnabled(bool enabled) {
+    _gaplessEnabled = enabled;
+    final operation = _gaplessConfigTail.then((_) async {
+      await _player.setGapless(enabled ? mpv.Gapless.weak : mpv.Gapless.no);
+      await _player.setPrefetchPlaylist(enabled);
+      if (!enabled) {
+        await _enqueuePlaylistOp(_clearQueuedNext);
+      }
+    });
+    _gaplessConfigTail = operation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace _) {
+        debugPrint('应用无缝播放设置失败: $error');
+      },
+    );
+    return operation;
+  }
+
+  @override
+  Stream<String> get autoAdvancedTokenStream => _autoAdvancedTokens.stream;
+
+  @override
+  Future<void> setNextTrack(
+    PlaybackTrack? track, {
+    required String afterToken,
+  }) {
+    return _enqueuePlaylistOp(() async {
+      if (_activeToken != afterToken) return;
+      if (!_gaplessEnabled || track == null) {
+        await _clearQueuedNext();
+        return;
+      }
+      final token = track.token;
+      if (token == null || token.isEmpty || _queuedToken == token) return;
+
+      final proxyUrl = track.enforceHttps
+          ? await _audioProxy.register(track.uri, headers: track.headers)
+          : null;
+      if (_activeToken != afterToken) {
+        _audioProxy.release(proxyUrl);
+        return;
+      }
+      try {
+        if (_queuedToken != null) {
+          await _clearQueuedNext();
+        }
+        if (_activeToken != afterToken) {
+          _audioProxy.release(proxyUrl);
+          return;
+        }
+        await _player.add(_mediaFor(track, proxyUrl: proxyUrl));
+      } on Object {
+        _audioProxy.release(proxyUrl);
+        rethrow;
+      }
+      _queuedToken = token;
+      _queuedProxyUrl = proxyUrl;
+    });
+  }
+
+  Future<void> _clearQueuedNext() async {
+    if (_queuedToken == null) return;
+    final proxyUrl = _queuedProxyUrl;
+    _queuedToken = null;
+    _queuedProxyUrl = null;
+    try {
+      await _player.clearPlaylist(keepCurrent: true);
+    } finally {
+      _audioProxy.release(proxyUrl);
+    }
+  }
+
+  void _onPlaylistChanged(mpv.Playlist playlist) {
+    final rawToken = playlist.current?.extras?[_mediaTokenKey];
+    if (rawToken is! String || rawToken.isEmpty) return;
+    if (rawToken == _lastPlaylistToken) return;
+    _lastPlaylistToken = rawToken;
+    if (rawToken == _queuedToken) {
+      final previousActiveProxy = _activeProxyUrl;
+      final nextProxy = _queuedProxyUrl;
+      _queuedToken = null;
+      _queuedProxyUrl = null;
+      _activeToken = rawToken;
+      _activeProxyUrl = nextProxy;
+      _audioProxy.release(previousActiveProxy);
+
+      // 清掉已经播完的历史条目，只保留当前曲目；排在应用下一次 add 之前。
+      unawaited(
+        _enqueuePlaylistOp(() async {
+          try {
+            await _player.clearPlaylist(keepCurrent: true);
+          } catch (error) {
+            debugPrint('清理无缝播放历史条目失败: $error');
+          }
+        }),
+      );
+      if (!_autoAdvancedTokens.isClosed) {
+        _autoAdvancedTokens.add(rawToken);
+      }
+    } else {
+      _activeToken = rawToken;
+    }
   }
 
   @override
@@ -189,23 +330,37 @@ class MpvAudioBackend
   Future<void> _applyVolume() => _player.setVolume(_volume * _duckFactor * 100);
 
   @override
-  Future<void> stop() async {
+  Future<void> stop() {
     onPauseRequested();
-    try {
-      await _player.stop();
-    } finally {
-      _audioProxy.release(_activeProxyUrl);
-      _activeProxyUrl = null;
-    }
+    return _enqueuePlaylistOp(() async {
+      try {
+        await _player.stop();
+      } finally {
+        final activeProxy = _activeProxyUrl;
+        final queuedProxy = _queuedProxyUrl;
+        _activeProxyUrl = null;
+        _queuedProxyUrl = null;
+        _activeToken = null;
+        _queuedToken = null;
+        _lastPlaylistToken = null;
+        _audioProxy.release(activeProxy);
+        _audioProxy.release(queuedProxy);
+      }
+    });
   }
 
   @override
   Future<void> dispose() async {
     try {
+      await _playlistSubscription.cancel();
       await _player.dispose();
     } finally {
       _activeProxyUrl = null;
+      _queuedProxyUrl = null;
+      _activeToken = null;
+      _queuedToken = null;
       await _userPauseRequests.close();
+      await _autoAdvancedTokens.close();
       await _audioProxy.close();
     }
   }

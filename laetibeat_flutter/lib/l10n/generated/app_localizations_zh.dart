@@ -581,6 +581,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fadeOut => '淡出';
 
   @override
+  String get gaplessPlayback => '无缝播放';
+
+  @override
+  String get gaplessPlaybackSupporting => '相邻曲目无缝衔接，并提前解析、预加载下一首';
+
+  @override
   String get lyricsGroup => '歌词';
 
   @override

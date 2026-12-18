@@ -4,6 +4,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
+import '../../../../../features/settings/gapless_settings.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
 import '../../../../../widgets/settings/audio_settings_controls.dart';
 import '../../../../../widgets/settings/settings_pane.dart';
@@ -19,6 +20,8 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final fade = ref.watch(fadeSettingsProvider);
     final fadeNotifier = ref.read(fadeSettingsProvider.notifier);
+    final gapless = ref.watch(gaplessSettingsProvider);
+    final gaplessNotifier = ref.read(gaplessSettingsProvider.notifier);
     final equalizer = ref.watch(equalizerSettingsProvider);
     final equalizerNotifier = ref.read(equalizerSettingsProvider.notifier);
 
@@ -63,6 +66,18 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
             seconds: fade.fadeOutSeconds,
             enabled: fade.enabled,
             onChanged: fadeNotifier.setFadeOutSeconds,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
+        group(l10n.gaplessPlayback, <Widget>[
+          M3EListItem(
+            headline: l10n.gaplessPlayback,
+            supportingText: l10n.gaplessPlaybackSupporting,
+            leading: const Icon(M3EIcons.playlist_play),
+            trailing: M3ESwitch(
+              value: gapless.enabled,
+              onChanged: gaplessNotifier.setEnabled,
+            ),
           ),
         ]),
         SizedBox(height: theme.spacing.lg),

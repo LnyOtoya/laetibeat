@@ -13,6 +13,7 @@ import '../settings/persistence.dart';
 import '../library/subsonic_provider.dart';
 import '../home/recommendation_provider.dart';
 import '../settings/fade_settings.dart';
+import '../settings/gapless_settings.dart';
 import '../settings/lx_settings.dart';
 import '../online/online_provider.dart';
 import '../online/online_settings.dart';
@@ -141,6 +142,35 @@ class _LxUrlCacheEntry {
   final DateTime expiresAt;
 }
 
+class _PreparedGaplessNext {
+  const _PreparedGaplessNext({
+    required this.token,
+    required this.queueIndex,
+    required this.uiTrack,
+    required this.generation,
+    required this.startsNewShuffleRound,
+    this.playbackTrack,
+  });
+
+  final String token;
+  final int queueIndex;
+  final rust.UiTrack uiTrack;
+  final int generation;
+  final bool startsNewShuffleRound;
+  final PlaybackTrack? playbackTrack;
+
+  _PreparedGaplessNext withPlaybackTrack(PlaybackTrack track) {
+    return _PreparedGaplessNext(
+      token: token,
+      queueIndex: queueIndex,
+      uiTrack: uiTrack,
+      generation: generation,
+      startsNewShuffleRound: startsNewShuffleRound,
+      playbackTrack: track,
+    );
+  }
+}
+
 class PlayerNotifier extends Notifier<PlayerState> {
   static const Duration _lxUrlTtl = Duration(minutes: 5);
   static const int _maxAutoSkips = 3;
@@ -182,6 +212,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   // 每次打开曲目递增;异步解析远端 URL 时用于丢弃过期结果
   int _openGeneration = 0;
+
+  //无缝播放：当前曲目 token、预装载下一首与串行解析队列
+  bool _gaplessEnabled = true;
+  int _gaplessTokenSeq = 0;
+  int _gaplessPrepSeq = 0;
+  String? _currentPlaybackToken;
+  _PreparedGaplessNext? _preparedGaplessNext;
   int _fadeCommandGeneration = 0;
   int? _fadeOutTrackGeneration;
   Completer<bool>? _playbackProgressWaiter;
@@ -200,6 +237,16 @@ class PlayerNotifier extends Notifier<PlayerState> {
   @override
   PlayerState build() {
     _backend = ref.read(playbackBackendProvider);
+    _gaplessEnabled = ref.read(gaplessSettingsProvider).enabled;
+    ref.listen<bool>(
+      gaplessSettingsProvider.select((settings) => settings.enabled),
+      (bool? previous, bool next) => _onGaplessSettingChanged(next),
+    );
+    if (_backend case final GaplessPlaybackController controller) {
+      _subs.add(
+        controller.autoAdvancedTokenStream.listen(_onGaplessAutoAdvanced),
+      );
+    }
     _fadeController = PlaybackFadeController(_backend.setVolume);
     _sessionTracker = PlaybackSessionTracker(
       // 直接从持久化设置读取当前音乐库目录,启动恢复时也不会拿到空 sourceId
@@ -358,6 +405,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         return;
       }
       _mediaLoaded = false;
+      _cancelGaplessPreparation();
+      _currentPlaybackToken = null;
       state = state.copyWith(
         isPlaying: false,
         phase: PlaybackPhase.error,
@@ -472,6 +521,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _fadeCommandGeneration++;
     _wantsPlayback = false;
     _cancelFade();
+    _cancelGaplessPreparation();
+    _currentPlaybackToken = null;
     await _backend.stop();
     _mediaLoaded = false;
     _pendingPosition = Duration.zero;
@@ -506,14 +557,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
     _loadingMedia = true;
     final generation = ++_openGeneration;
+    _cancelGaplessPreparation();
+    _currentPlaybackToken = null;
     try {
       final savedPosition = _pendingPosition;
       final playbackTrack = await _resolveTrack(track);
       if (generation != _openGeneration) return;
       _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
       _currentPlaybackOrigin = playbackTrack.playbackOrigin;
-      await _backend.open(playbackTrack, play: false);
+      final currentToken = 'c${++_gaplessTokenSeq}';
+      await _backend.open(
+        playbackTrack.copyWith(token: currentToken),
+        play: false,
+      );
       if (generation != _openGeneration) return;
+      _currentPlaybackToken = currentToken;
       _mediaLoaded = true;
 
       // 上次停在结尾(顺序播完)时,本次播放从头开始
@@ -543,11 +601,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _sessionTracker.onSeek(resumeAt);
       await _playImmediately();
       _reportNowPlaying(track);
+      _scheduleGaplessPrepare();
       _pendingPosition = Duration.zero;
     } catch (e) {
       if (generation == _openGeneration) {
         debugPrint('恢复播放失败: $e');
         _mediaLoaded = false;
+        _cancelGaplessPreparation();
+        _currentPlaybackToken = null;
         state = state.copyWith(
           isPlaying: false,
           phase: PlaybackPhase.error,
@@ -622,6 +683,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
     state = state.copyWith(queue: <rust.UiTrack>[...state.queue, ...tracks]);
     unawaited(_saveQueue());
+    _scheduleGaplessPrepare();
   }
 
   /// 将曲目插入到当前曲目之后，作为下一首播放。
@@ -637,6 +699,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     queue.insertAll(insertAt, tracks);
     state = state.copyWith(queue: queue);
     unawaited(_saveQueue());
+    _scheduleGaplessPrepare();
   }
 
   /// 从播放队列移除一项；只移除队列入口，不删除音乐文件。
@@ -654,6 +717,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _openGeneration++;
       _wantsPlayback = false;
       _cancelFade();
+      _cancelGaplessPreparation();
+      _currentPlaybackToken = null;
       _mediaLoaded = false;
       _pendingPosition = Duration.zero;
       _shuffleVisited.clear();
@@ -692,6 +757,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (state.shuffle) _resetShuffleHistory(nextIndex);
     unawaited(_saveQueue());
     unawaited(_saveState());
+    _scheduleGaplessPrepare();
   }
 
   /// 将队列项移动到当前曲目之后，作为下一首播放。
@@ -711,6 +777,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (state.shuffle) _resetShuffleHistory(nextCurrent);
     unawaited(_saveQueue());
     unawaited(_saveState());
+    _scheduleGaplessPrepare();
   }
 
   /// 拖动排序队列；索引遵循 Flutter ReorderableListView 的语义。
@@ -743,6 +810,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
     unawaited(_saveQueue());
     unawaited(_saveState());
+    _scheduleGaplessPrepare();
   }
 
   //以给定曲目为队列顺序播放(重置随机模式)
@@ -787,6 +855,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// 用 generation 防止快速切歌时旧请求覆盖新曲目。
   Future<void> _openResolved(rust.UiTrack track, {int attempt = 0}) async {
     final generation = ++_openGeneration;
+    _cancelGaplessPreparation();
+    final previousToken = _currentPlaybackToken;
+    _currentPlaybackToken = null;
+    final gaplessController = _gaplessController;
+    if (gaplessController != null && previousToken != null) {
+      unawaited(_clearGaplessNext(gaplessController, previousToken));
+    }
     _cancelFade();
     _fadeOutTrackGeneration = null;
     final fadeCommandGeneration = ++_fadeCommandGeneration;
@@ -825,8 +900,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
         _mediaLoaded = false;
         return;
       }
-      await _backend.open(playbackTrack, play: false);
+      final currentToken = 'c${++_gaplessTokenSeq}';
+      await _backend.open(
+        playbackTrack.copyWith(token: currentToken),
+        play: false,
+      );
       if (generation != _openGeneration) return;
+      _currentPlaybackToken = currentToken;
       _mediaLoaded = true;
       if (!_isCurrentPlaybackIntent(fadeCommandGeneration)) {
         await _backend.pause();
@@ -838,6 +918,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       );
       _autoSkipCount = 0;
       _reportNowPlaying(track);
+      _scheduleGaplessPrepare();
       await _fadeAfterOpen(fadeCommandGeneration);
     } catch (e) {
       if (generation != _openGeneration) return;
@@ -881,6 +962,205 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final waiter = _playbackProgressWaiter;
     _playbackProgressWaiter = null;
     if (waiter != null && !waiter.isCompleted) waiter.complete(false);
+  }
+
+  GaplessPlaybackController? get _gaplessController {
+    final backend = _backend;
+    return backend is GaplessPlaybackController
+        ? backend as GaplessPlaybackController
+        : null;
+  }
+
+  void _onGaplessSettingChanged(bool enabled) {
+    _gaplessEnabled = enabled;
+    if (!enabled) {
+      _cancelGaplessPreparation();
+      final controller = _gaplessController;
+      final token = _currentPlaybackToken;
+      if (controller != null && token != null) {
+        unawaited(_clearGaplessNext(controller, token));
+      }
+      return;
+    }
+    _scheduleGaplessPrepare();
+  }
+
+  void _cancelGaplessPreparation() {
+    _gaplessPrepSeq++;
+    _preparedGaplessNext = null;
+  }
+
+  Future<void> _clearGaplessNext(
+    GaplessPlaybackController controller,
+    String afterToken,
+  ) async {
+    try {
+      await controller.setNextTrack(null, afterToken: afterToken);
+    } catch (error) {
+      debugPrint('清空下一首预装载失败: $error');
+    }
+  }
+
+  void _scheduleGaplessPrepare() {
+    if (!_gaplessEnabled || !_mediaLoaded || _currentPlaybackToken == null) {
+      _gaplessPrepSeq++;
+      _preparedGaplessNext = null;
+      return;
+    }
+    final seq = ++_gaplessPrepSeq;
+    unawaited(
+      _prepareGaplessNext(seq).catchError((Object error, StackTrace _) {
+        debugPrint('准备无缝播放下一首失败: $error');
+      }),
+    );
+  }
+
+  ({int index, bool startsNewRound})? _selectGaplessNext() {
+    final length = state.queue.length;
+    if (length == 0 || state.repeatMode == PlaybackRepeatMode.single) {
+      return null;
+    }
+    final current = state.currentIndex;
+    if (state.shuffle && length > 1) {
+      final remaining = <int>[
+        for (var i = 0; i < length; i++)
+          if (i != current && !_shuffleVisited.contains(i)) i,
+      ];
+      if (remaining.isNotEmpty) {
+        return (
+          index: remaining[_random.nextInt(remaining.length)],
+          startsNewRound: false,
+        );
+      }
+      if (state.repeatMode == PlaybackRepeatMode.all) {
+        final candidates = <int>[
+          for (var i = 0; i < length; i++)
+            if (i != current) i,
+        ];
+        if (candidates.isNotEmpty) {
+          return (
+            index: candidates[_random.nextInt(candidates.length)],
+            startsNewRound: true,
+          );
+        }
+      }
+      return null;
+    }
+    if (current < length - 1) {
+      return (index: current + 1, startsNewRound: false);
+    }
+    if (state.repeatMode == PlaybackRepeatMode.all) {
+      return (index: 0, startsNewRound: false);
+    }
+    return null;
+  }
+
+  Future<void> _prepareGaplessNext(int seq) async {
+    final controller = _gaplessController;
+    if (controller == null) return;
+    final currentToken = _currentPlaybackToken;
+    if (!_gaplessEnabled ||
+        !_mediaLoaded ||
+        currentToken == null ||
+        state.queue.isEmpty ||
+        state.repeatMode == PlaybackRepeatMode.single) {
+      _preparedGaplessNext = null;
+      if (currentToken != null) {
+        await _clearGaplessNext(controller, currentToken);
+      }
+      return;
+    }
+
+    final selection = _selectGaplessNext();
+    if (selection == null) {
+      _preparedGaplessNext = null;
+      await _clearGaplessNext(controller, currentToken);
+      return;
+    }
+
+    final generation = _openGeneration;
+    final nextIndex = selection.index;
+    final track = state.queue[nextIndex];
+    final token = 'g${++_gaplessTokenSeq}';
+    final pending = _PreparedGaplessNext(
+      token: token,
+      queueIndex: nextIndex,
+      uiTrack: track,
+      generation: generation,
+      startsNewShuffleRound: selection.startsNewRound,
+    );
+    _preparedGaplessNext = pending;
+    try {
+      final resolved = await _resolveTrack(track);
+      if (seq != _gaplessPrepSeq || generation != _openGeneration) return;
+      final prepared = pending.withPlaybackTrack(
+        resolved.copyWith(token: token),
+      );
+      _preparedGaplessNext = prepared;
+      await controller.setNextTrack(
+        prepared.playbackTrack,
+        afterToken: currentToken,
+      );
+    } catch (error) {
+      debugPrint('预解析下一首失败: $error');
+      if (seq == _gaplessPrepSeq && _preparedGaplessNext?.token == token) {
+        _preparedGaplessNext = null;
+        await _clearGaplessNext(controller, currentToken);
+      }
+    }
+  }
+
+  void _onGaplessAutoAdvanced(String token) {
+    final prepared = _preparedGaplessNext;
+    if (prepared == null || prepared.token != token) return;
+    if (prepared.generation != _openGeneration) return;
+    final playbackTrack = prepared.playbackTrack;
+    if (playbackTrack == null) return;
+
+    final queue = state.queue;
+    final index = prepared.queueIndex;
+    if (index < 0 || index >= queue.length) return;
+    final track = queue[index];
+    if (track.id != prepared.uiTrack.id) return;
+
+    final previousIndex = state.currentIndex;
+    _openGeneration++;
+    _gaplessPrepSeq++;
+    _currentPlaybackToken = prepared.token;
+    _preparedGaplessNext = null;
+    _autoSkipCount = 0;
+    _engineRetryTrackKey = null;
+    _fadeOutTrackGeneration = null;
+    _cancelFade();
+    unawaited(_fadeController.setVolume(1));
+    if (state.shuffle) {
+      if (prepared.startsNewShuffleRound) {
+        _shuffleVisited.clear();
+        _shuffleVisited.add(previousIndex);
+      }
+      _shuffleVisited.add(index);
+    }
+
+    _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
+    _currentPlaybackOrigin = playbackTrack.playbackOrigin;
+    _sessionTracker.onCompleted();
+    _sessionTracker.onTrackChanged(track);
+    _sessionTracker.setNeteaseScrobbleEligible(_currentNeteaseScrobbleEligible);
+    _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
+    state = state.copyWith(
+      currentIndex: index,
+      isPlaying: true,
+      isPreview: playbackTrack.isPreview,
+      position: Duration.zero,
+      duration: _durationOf(track),
+      bufferedPosition: Duration.zero,
+      audioParams: null,
+      audioBitrate: null,
+      errorMessage: null,
+    );
+    _reportNowPlaying(track);
+    _scheduleGaplessPrepare();
+    unawaited(_saveState());
   }
 
   /// 播放前先把音量降到 0，避免引擎起播瞬间先以满音量响一下。
@@ -996,6 +1276,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   void _maybeFadeOutAtTrackEnd(Duration position, Duration duration) {
     if (!_mediaLoaded || !state.isPlaying || duration <= Duration.zero) return;
+    // 已预装载下一首时由引擎直接无缝推进，不能提前把音量淡到 0。
+    if (_gaplessEnabled && _preparedGaplessNext != null) return;
     final fade = _fadeSettings;
     if (!fade.enabled || fade.fadeOutSeconds <= 0) return;
 
@@ -1419,6 +1701,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _shuffleVisited.clear();
     }
     unawaited(_saveState());
+    _scheduleGaplessPrepare();
   }
 
   //重复模式轮换: 顺序 -> 单曲 -> 列表 -> 顺序
@@ -1430,6 +1713,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     };
     state = state.copyWith(repeatMode: next);
     unawaited(_saveState());
+    _scheduleGaplessPrepare();
   }
 
   /// 从持久化的 name 还原重复模式

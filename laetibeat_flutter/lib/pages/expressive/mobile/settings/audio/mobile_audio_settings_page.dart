@@ -6,6 +6,7 @@ import '../../../../../skins/expressive/design/components/navigation/app_page_ba
 import '../../../../../l10n/generated/app_localizations.dart';
 import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
+import '../../../../../features/settings/gapless_settings.dart';
 import '../../../../../widgets/settings/audio_settings_controls.dart';
 import '../mobile_settings_section.dart';
 
@@ -21,6 +22,7 @@ class MobileAudioSettingsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(equalizerSettingsProvider);
     final fade = ref.watch(fadeSettingsProvider);
+    final gapless = ref.watch(gaplessSettingsProvider);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -59,6 +61,23 @@ class MobileAudioSettingsPage extends ConsumerWidget {
             onReset: settings.enabled
                 ? () => ref.read(equalizerSettingsProvider.notifier).reset()
                 : null,
+          ),
+          const SizedBox(height: 24),
+          MobileSettingsSection(
+            title: l10n.gaplessPlayback,
+            children: [
+              MobileSettingsRow(
+                title: l10n.gaplessPlayback,
+                supportingText: l10n.gaplessPlaybackSupporting,
+                leading: const Icon(M3EIcons.playlist_play),
+                trailing: M3ESwitch(
+                  value: gapless.enabled,
+                  onChanged: (value) => ref
+                      .read(gaplessSettingsProvider.notifier)
+                      .setEnabled(value),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 24),
           MobileSettingsSection(

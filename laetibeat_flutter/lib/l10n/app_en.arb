@@ -238,6 +238,8 @@
   "fadeInOutToggleSupporting": "Smoothly adjust volume when changing tracks or pausing",
   "fadeIn": "Fade in",
   "fadeOut": "Fade out",
+  "gaplessPlayback": "Gapless playback",
+  "gaplessPlaybackSupporting": "Play adjacent tracks without silence and preload the next track",
   "lyricsGroup": "Lyrics",
   "lyricsSource": "Lyrics source",
   "lyricsSourceSupporting": "Choose which lyrics sources are enabled",
