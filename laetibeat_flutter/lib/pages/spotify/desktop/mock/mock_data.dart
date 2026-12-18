@@ -54,6 +54,7 @@ class MockCollection {
     this.coverUrl,
     this.onlineSource,
     this.ownedByViewer = false,
+    this.description,
   });
 
   final String id;
@@ -71,6 +72,9 @@ class MockCollection {
   /// 当前登录用户创建的歌单（可重命名/删除）。
   final bool ownedByViewer;
 
+  /// 歌单简介（真实在线歌单）。
+  final String? description;
+
   MockCollection withTracks(List<MockTrack> tracks) => MockCollection(
     id: id,
     title: title,
@@ -82,6 +86,7 @@ class MockCollection {
     coverUrl: coverUrl,
     onlineSource: onlineSource,
     ownedByViewer: ownedByViewer,
+    description: description,
   );
 }
 

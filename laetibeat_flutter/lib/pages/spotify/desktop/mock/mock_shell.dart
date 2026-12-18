@@ -138,8 +138,11 @@ Future<void> _showMockTrackMenu(
       onPlay?.call();
       showMockToast('正在播放');
     case 'add':
-      onAddToPlaylist?.call();
-      showMockToast('已添加到播放列表');
+      if (onAddToPlaylist != null) {
+        onAddToPlaylist();
+      } else {
+        showMockToast('已添加到播放列表');
+      }
     case 'next':
       onPlayNext?.call();
       showMockToast('已添加到下一首');
@@ -1180,6 +1183,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                         onAddToQueueTrack: _addToQueueTrack,
                                         onGoArtistTrack: _openArtistForTrack,
                                         onGoAlbumTrack: _openAlbumForTrack,
+                                        onSaveToPlaylist: _saveTrackToPlaylist,
                                         onOpenLyrics: _openLyrics,
                                         onFullscreenLyrics: () => setState(() {
                                           _fullscreen = true;
@@ -1287,7 +1291,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                     onShuffle: _toggleShuffle,
                     onRepeat: _cycleRepeat,
                     onToggleMute: _toggleMute,
-                    onAddToPlaylist: () => showMockToast('已添加到播放列表'),
+                    onAddToPlaylist: () => _saveTrackToPlaylist(current),
                     onSeek: (value) => _seekFraction(value, duration),
                   ),
                 ),
@@ -1380,6 +1384,22 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
       if (index < albums.length) mixed.add(albums[index]);
     }
     return mixed;
+  }
+
+  Future<void> _saveTrackToPlaylist(MockTrack track) async {
+    if (!_realMode) {
+      showMockToast('已添加到播放列表');
+      return;
+    }
+    final real = track.realTrack;
+    if (real == null || real.id.isEmpty) {
+      showMockToast('未找到歌曲');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _SaveToPlaylistDialog(track: real),
+    );
   }
 
   Future<void> _createRealPlaylist() async {
@@ -1566,30 +1586,51 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     );
   }
 
-  Future<void> _renameRealPlaylist(MockCollection collection) async {
-    final controller = TextEditingController(text: collection.title);
-    final name = await showDialog<String>(
+  Future<void> _editRealPlaylist(MockCollection collection) async {
+    final nameController = TextEditingController(text: collection.title);
+    final descController = TextEditingController(
+      text: collection.description ?? '',
+    );
+    final result = await showDialog<(String, String)>(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
           title: const Text(
-            '重命名播放列表',
+            '编辑详情',
             style: TextStyle(color: SpotifyTokens.textBase),
           ),
           content: SizedBox(
-            width: 360,
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              maxLength: 40,
-              style: const TextStyle(color: SpotifyTokens.textBase),
-              decoration: const InputDecoration(
-                hintText: '播放列表名称',
-                hintStyle: TextStyle(color: SpotifyTokens.textSubdued),
-                counterStyle: TextStyle(color: SpotifyTokens.textSubdued),
-              ),
-              onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TextField(
+                  controller: nameController,
+                  autofocus: true,
+                  maxLength: 40,
+                  style: const TextStyle(color: SpotifyTokens.textBase),
+                  decoration: const InputDecoration(
+                    labelText: '名称',
+                    labelStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                    counterStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: descController,
+                  maxLength: 1000,
+                  maxLines: 4,
+                  style: const TextStyle(color: SpotifyTokens.textBase),
+                  decoration: const InputDecoration(
+                    labelText: '简介',
+                    labelStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                    hintText: '添加可选描述',
+                    hintStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                    counterStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                  ),
+                ),
+              ],
             ),
           ),
           actions: <Widget>[
@@ -1598,26 +1639,42 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
               child: const Text('取消'),
             ),
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+              onPressed: () => Navigator.of(
+                dialogContext,
+              ).pop((nameController.text, descController.text)),
               child: const Text('保存'),
             ),
           ],
         );
       },
     );
-    controller.dispose();
-    final trimmed = name?.trim() ?? '';
-    if (trimmed.isEmpty || trimmed == collection.title) return;
+    nameController.dispose();
+    descController.dispose();
+    if (result == null) return;
+    final name = result.$1.trim();
+    final description = result.$2.trim();
+    if (name.isEmpty) {
+      showMockToast('歌单名不能为空');
+      return;
+    }
+    if (name == collection.title &&
+        description == (collection.description ?? '')) {
+      return;
+    }
     try {
       await ref
           .read(onlineActionsProvider)
-          .renameNeteasePlaylist(playlistId: collection.id, name: trimmed);
+          .updateNeteasePlaylist(
+            playlistId: collection.id,
+            name: name,
+            description: description,
+          );
       if (!mounted) return;
       setState(() {
         if (_collection?.id == collection.id) {
           _collection = MockCollection(
             id: collection.id,
-            title: trimmed,
+            title: name,
             subtitle: collection.subtitle,
             kind: collection.kind,
             color: collection.color,
@@ -1626,12 +1683,13 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
             coverUrl: collection.coverUrl,
             onlineSource: collection.onlineSource,
             ownedByViewer: collection.ownedByViewer,
+            description: description,
           );
         }
       });
-      showMockToast('已重命名播放列表');
+      showMockToast('已保存歌单详情');
     } catch (error) {
-      if (mounted) showMockToast('重命名失败：$error');
+      if (mounted) showMockToast('保存失败：$error');
     }
   }
 
@@ -1728,7 +1786,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
         onOpen: _openCollection,
         onShowAll: _openMore,
         onPlayTrack: _realMode ? _playRealAt : null,
-        onRenamePlaylist: _realMode ? _renameRealPlaylist : null,
+        onEditPlaylist: _realMode ? _editRealPlaylist : null,
         onDeletePlaylist: _realMode ? _deleteRealPlaylist : null,
       ),
       _MockRoute.settings =>
@@ -3160,6 +3218,7 @@ class _MockRightPanel extends StatelessWidget {
     required this.onAddToQueueTrack,
     required this.onGoArtistTrack,
     required this.onGoAlbumTrack,
+    required this.onSaveToPlaylist,
     required this.onOpenLyrics,
     required this.onFullscreenLyrics,
     required this.onReorder,
@@ -3171,6 +3230,7 @@ class _MockRightPanel extends StatelessWidget {
   final int index;
   final bool liked;
   final VoidCallback onClose;
+  final ValueChanged<MockTrack> onSaveToPlaylist;
   final VoidCallback onShowQueue;
   final VoidCallback onShowNowPlaying;
   final ValueChanged<int> onPlayAt;
@@ -3199,6 +3259,7 @@ class _MockRightPanel extends StatelessWidget {
           upNext: queue.skip(index + 1).take(3).toList(growable: false),
           liked: liked,
           onClose: onClose,
+          onSaveToPlaylist: onSaveToPlaylist,
           onShowQueue: onShowQueue,
           onToggleLike: onToggleLike,
           onPlayCurrent: () => onPlayAt(index),
@@ -3216,6 +3277,7 @@ class _MockRightPanel extends StatelessWidget {
         _MockPanel.queue => _MockQueue(
           queue: queue,
           index: index,
+          onSaveToPlaylist: onSaveToPlaylist,
           onClose: onClose,
           onShowNowPlaying: onShowNowPlaying,
           onPlayAt: onPlayAt,
@@ -3239,6 +3301,7 @@ class _MockNowPlaying extends StatelessWidget {
     required this.upNext,
     required this.liked,
     required this.onClose,
+    required this.onSaveToPlaylist,
     required this.onShowQueue,
     required this.onToggleLike,
     required this.onPlayCurrent,
@@ -3258,6 +3321,7 @@ class _MockNowPlaying extends StatelessWidget {
   final List<MockTrack> upNext;
   final bool liked;
   final VoidCallback onClose;
+  final ValueChanged<MockTrack> onSaveToPlaylist;
   final VoidCallback onShowQueue;
   final VoidCallback onToggleLike;
   final VoidCallback onPlayCurrent;
@@ -3315,6 +3379,7 @@ class _MockNowPlaying extends StatelessWidget {
                       onPlay: onPlayCurrent,
                       onPlayNext: () => onPlayNextTrack(current),
                       onAddQueue: () => onAddToQueueTrack(current),
+                      onAddToPlaylist: () => onSaveToPlaylist(current),
                       onLike: onToggleLike,
                       onGoArtist: () => onGoArtistTrack(current),
                       onGoAlbum: () => onGoAlbumTrack(current),
@@ -3396,7 +3461,7 @@ class _MockNowPlaying extends StatelessWidget {
                       width: 32,
                       height: 32,
                     ),
-                    onPressed: () => showMockToast('已添加到播放列表'),
+                    onPressed: () => onSaveToPlaylist(current),
                   ),
                   IconButton(
                     tooltip: '喜欢',
@@ -3619,6 +3684,8 @@ class _MockNowPlaying extends StatelessWidget {
                           onTap: () => onPlayAt(index),
                           onPlayNext: () => onPlayAt(index),
                           onAddQueue: () => onAddToQueueTrack(upNext[index]),
+                          onAddToPlaylist: () =>
+                              onSaveToPlaylist(upNext[index]),
                           onLike: () => onToggleTrackLike(upNext[index]),
                           onRemove: () => onRemoveAt(index),
                           onGoArtist: () => onGoArtistTrack(upNext[index]),
@@ -3639,6 +3706,7 @@ class _MockQueue extends StatelessWidget {
   const _MockQueue({
     required this.queue,
     required this.index,
+    required this.onSaveToPlaylist,
     required this.onClose,
     required this.onShowNowPlaying,
     required this.onPlayAt,
@@ -3654,6 +3722,7 @@ class _MockQueue extends StatelessWidget {
 
   final List<MockTrack> queue;
   final int index;
+  final ValueChanged<MockTrack> onSaveToPlaylist;
   final VoidCallback onClose;
   final VoidCallback onShowNowPlaying;
   final ValueChanged<int> onPlayAt;
@@ -3732,6 +3801,7 @@ class _MockQueue extends StatelessWidget {
                   onTap: () => onPlayAt(index),
                   onPlayNext: () => onPlayAt(index),
                   onAddQueue: () => onAddToQueueTrack(current),
+                  onAddToPlaylist: () => onSaveToPlaylist(current),
                   onLike: () => onToggleTrackLike(current),
                   onGoArtist: () => onGoArtistTrack(current),
                   onGoAlbum: () => onGoAlbumTrack(current),
@@ -3761,6 +3831,7 @@ class _MockQueue extends StatelessWidget {
                 onTap: () => onPlayAt(index + 1 + i),
                 onPlayNext: () => onPlayAt(index + 1 + i),
                 onAddQueue: () => onAddToQueueTrack(track),
+                onAddToPlaylist: () => onSaveToPlaylist(track),
                 onLike: () => onToggleTrackLike(track),
                 onRemove: () => onRemoveAt(index + 1 + i),
                 onGoArtist: () => onGoArtistTrack(track),
@@ -3796,6 +3867,7 @@ class _MockQueueRow extends StatefulWidget {
     this.padding = const EdgeInsets.all(8),
     this.onPlayNext,
     this.onAddQueue,
+    this.onAddToPlaylist,
     this.onLike,
     this.onRemove,
     this.onGoArtist,
@@ -3810,6 +3882,7 @@ class _MockQueueRow extends StatefulWidget {
   final EdgeInsets padding;
   final VoidCallback? onPlayNext;
   final VoidCallback? onAddQueue;
+  final VoidCallback? onAddToPlaylist;
   final VoidCallback? onLike;
   final VoidCallback? onRemove;
   final VoidCallback? onGoArtist;
@@ -3900,6 +3973,7 @@ class _MockQueueRowState extends State<_MockQueueRow> {
                           onPlay: widget.onTap,
                           onPlayNext: widget.onPlayNext,
                           onAddQueue: widget.onAddQueue,
+                          onAddToPlaylist: widget.onAddToPlaylist,
                           onLike: widget.onLike,
                           onRemove: widget.onRemove,
                           onGoArtist: widget.onGoArtist,
@@ -4784,6 +4858,321 @@ class _FullscreenIcon extends StatelessWidget {
         icon: Icon(icon, size: 24),
         color: active ? SpotifyTokens.green : const Color(0xB3FFFFFF),
         onPressed: onTap,
+      ),
+    );
+  }
+}
+
+class _SaveToPlaylistDialog extends ConsumerStatefulWidget {
+  const _SaveToPlaylistDialog({required this.track});
+
+  final rust.UiTrack track;
+
+  @override
+  ConsumerState<_SaveToPlaylistDialog> createState() =>
+      _SaveToPlaylistDialogState();
+}
+
+class _SaveToPlaylistDialogState extends ConsumerState<_SaveToPlaylistDialog> {
+  final Set<String> _addedIds = <String>{};
+  final Set<String> _adding = <String>{};
+  bool _creating = false;
+
+  Future<void> _addToPlaylist(rust_online.UiOnlinePlaylist playlist) async {
+    if (_addedIds.contains(playlist.id) || _adding.contains(playlist.id)) {
+      return;
+    }
+    setState(() => _adding.add(playlist.id));
+    try {
+      await ref
+          .read(onlineActionsProvider)
+          .setNeteasePlaylistTrack(
+            playlistId: playlist.id,
+            trackId: widget.track.id,
+            add: true,
+          );
+      if (!mounted) return;
+      setState(() {
+        _adding.remove(playlist.id);
+        _addedIds.add(playlist.id);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _adding.remove(playlist.id));
+      showMockToast('添加失败：$error');
+    }
+  }
+
+  Future<void> _createAndAdd() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
+          title: const Text(
+            '创建播放列表',
+            style: TextStyle(color: SpotifyTokens.textBase),
+          ),
+          content: SizedBox(
+            width: 360,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 40,
+              style: const TextStyle(color: SpotifyTokens.textBase),
+              decoration: const InputDecoration(
+                hintText: '播放列表名称',
+                hintStyle: TextStyle(color: SpotifyTokens.textSubdued),
+                counterStyle: TextStyle(color: SpotifyTokens.textSubdued),
+              ),
+              onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+              child: const Text('创建'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty || !mounted) return;
+    setState(() => _creating = true);
+    try {
+      final id = await ref
+          .read(onlineActionsProvider)
+          .createNeteasePlaylist(
+            name: trimmed,
+            trackIds: <String>[widget.track.id],
+          );
+      if (!mounted) return;
+      setState(() {
+        _creating = false;
+        _addedIds.add(id);
+      });
+      showMockToast('已创建并添加到「$trimmed」');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _creating = false);
+      showMockToast('创建失败：$error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final created =
+        ref
+            .watch(onlineCreatedPlaylistsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final collected =
+        ref
+            .watch(onlineCollectedPlaylistsPageProvider((page: 1, limit: 100)))
+            .value ??
+        const <rust_online.UiOnlinePlaylist>[];
+    final playlists = <rust_online.UiOnlinePlaylist>[...created, ...collected];
+    return Dialog(
+      backgroundColor: SpotifyTokens.backgroundElevatedHighlight,
+      child: SizedBox(
+        width: 480,
+        height: 500,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      '添加到播放列表',
+                      style: TextStyle(
+                        color: SpotifyTokens.textBase,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭',
+                    icon: const Icon(Icons.close, size: 20),
+                    color: SpotifyTokens.textSubdued,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                '${widget.track.title} · ${widget.track.artist}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: SpotifyTokens.textSubdued,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: InkWell(
+                borderRadius: SpotifyTokens.radiusBaseAll,
+                onTap: _creating ? null : _createAndAdd,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: SpotifyTokens.tintedBase,
+                          borderRadius: SpotifyTokens.radiusBaseAll,
+                        ),
+                        child: const Icon(
+                          Icons.add,
+                          color: SpotifyTokens.textBase,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          '新建播放列表',
+                          style: TextStyle(
+                            color: SpotifyTokens.textBase,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      if (_creating)
+                        const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: SpotifyTokens.green,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const Divider(height: 1, color: SpotifyTokens.borderSubtle),
+            Expanded(
+              child: playlists.isEmpty
+                  ? const Center(
+                      child: Text(
+                        '还没有可用的播放列表',
+                        style: TextStyle(
+                          color: SpotifyTokens.textSubdued,
+                          fontSize: 14,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      itemCount: playlists.length,
+                      itemBuilder: (BuildContext context, int index) {
+                        final playlist = playlists[index];
+                        final added = _addedIds.contains(playlist.id);
+                        final adding = _adding.contains(playlist.id);
+                        return InkWell(
+                          borderRadius: SpotifyTokens.radiusBaseAll,
+                          onTap: added || adding
+                              ? null
+                              : () => _addToPlaylist(playlist),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Row(
+                              children: <Widget>[
+                                MockArtwork(
+                                  color: mockColorForId(playlist.id),
+                                  icon: Icons.queue_music,
+                                  size: 40,
+                                  coverUrl: playlist.coverUrl,
+                                  radius: SpotifyTokens.radiusBaseAll,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        playlist.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: SpotifyTokens.textBase,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      Text(
+                                        playlist.creator == null ||
+                                                playlist.creator!.isEmpty
+                                            ? '播放列表'
+                                            : playlist.creator!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: SpotifyTokens.textSubdued,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (adding)
+                                  const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: SpotifyTokens.green,
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    added
+                                        ? Icons.check_circle
+                                        : Icons.add_circle_outline,
+                                    size: 20,
+                                    color: added
+                                        ? SpotifyTokens.green
+                                        : SpotifyTokens.textSubdued,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('完成'),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

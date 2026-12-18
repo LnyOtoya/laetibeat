@@ -2986,7 +2986,24 @@ async fn create_playlist(
 #[derive(Debug, Deserialize)]
 struct UpdatePlaylistParams {
     id: String,
-    name: String,
+    name: Option<String>,
+    desc: Option<String>,
+}
+
+fn escape_json_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 async fn update_playlist(
@@ -2994,10 +3011,24 @@ async fn update_playlist(
     Query(params): Query<UpdatePlaylistParams>,
 ) -> ApiResult {
     let id = params.id.trim();
-    let name = params.name.trim();
     if id.is_empty() {
         return Err(api_error(StatusCode::BAD_REQUEST, "歌单 ID 不能为空"));
     }
+    let client = state.client.lock().await;
+    require_login(&client).await?;
+    let detail = client
+        .playlist_detail(&NcmQuery::new().param("id", id))
+        .await
+        .map_err(ncm_error)?;
+    let playlist = detail.body.get("playlist").unwrap_or(&Value::Null);
+    let current_name = first_string(playlist, &["name"]);
+    let current_desc = first_string(playlist, &["description"]);
+    let name = params
+        .name
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or(current_name.as_str());
+    let desc = params.desc.as_deref().unwrap_or(current_desc.as_str());
     if name.is_empty() {
         return Err(api_error(StatusCode::BAD_REQUEST, "歌单名不能为空"));
     }
@@ -3007,23 +3038,18 @@ async fn update_playlist(
             "歌单名不能超过 40 个字符",
         ));
     }
-    if name
-        .chars()
-        .any(|ch| ch == '"' || ch == '\\' || ch.is_control())
-    {
+    if desc.chars().count() > 1000 {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
-            "歌单名不能包含引号、反斜杠或控制字符",
+            "歌单简介不能超过 1000 个字符",
         ));
     }
-    let client = state.client.lock().await;
-    require_login(&client).await?;
     let response = client
         .playlist_update(
             &NcmQuery::new()
                 .param("id", id)
-                .param("name", name)
-                .param("desc", "")
+                .param("name", &escape_json_string(name))
+                .param("desc", &escape_json_string(desc))
                 .param("tags", ""),
         )
         .await
@@ -3034,7 +3060,7 @@ async fn update_playlist(
     Ok(Json(json!({
         "code": 200,
         "msg": "ok",
-        "data": { "id": id, "name": name }
+        "data": { "id": id, "name": name, "description": desc }
     })))
 }
 

@@ -84,6 +84,19 @@ class OnlineActions {
     await onlineRenameNeteasePlaylist(_ref, playlistId: playlistId, name: name);
   }
 
+  Future<void> updateNeteasePlaylist({
+    required String playlistId,
+    required String name,
+    required String description,
+  }) async {
+    await onlineUpdateNeteasePlaylist(
+      _ref,
+      playlistId: playlistId,
+      name: name,
+      description: description,
+    );
+  }
+
   Future<void> deleteNeteasePlaylist({required String playlistId}) async {
     await onlineDeleteNeteasePlaylist(_ref, playlistId: playlistId);
   }
@@ -1697,6 +1710,8 @@ Future<void> onlineSetNeteasePlaylistTrack(
     if (decoded is! Map || decoded['code'] != 200) {
       throw StateError(decoded is Map ? '${decoded['msg']}' : '歌单操作失败');
     }
+    ref.invalidate(onlinePlaylistTracksPageProvider);
+    ref.invalidate(onlinePlaylistMetaProvider);
   } finally {
     client.close(force: true);
   }
@@ -1752,6 +1767,22 @@ Future<void> onlineRenameNeteasePlaylist(
     ref,
     '/api/v1/playlist/update',
     <String, String>{'id': playlistId, 'name': name},
+    failureLabel: '修改歌单失败',
+  );
+  ref.invalidate(onlineCreatedPlaylistsPageProvider);
+  ref.invalidate(onlinePlaylistMetaProvider);
+}
+
+Future<void> onlineUpdateNeteasePlaylist(
+  Ref ref, {
+  required String playlistId,
+  required String name,
+  required String description,
+}) async {
+  await _onlinePostFollowMutation(
+    ref,
+    '/api/v1/playlist/update',
+    <String, String>{'id': playlistId, 'name': name, 'desc': description},
     failureLabel: '修改歌单失败',
   );
   ref.invalidate(onlineCreatedPlaylistsPageProvider);

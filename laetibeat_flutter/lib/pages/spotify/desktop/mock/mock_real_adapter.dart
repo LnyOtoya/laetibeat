@@ -68,6 +68,7 @@ MockCollection realPlaylistCollection(
     coverUrl: playlist.coverUrl,
     onlineSource: playlist.source,
     ownedByViewer: ownedByViewer,
+    description: playlist.description,
   );
 }
 

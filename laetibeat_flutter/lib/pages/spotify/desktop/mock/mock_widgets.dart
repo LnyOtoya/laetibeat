@@ -26,6 +26,7 @@ Future<void> showMockCollectionMenu(
   Offset? position,
   VoidCallback? onPlay,
   VoidCallback? onOpen,
+  VoidCallback? onEdit,
   VoidCallback? onRename,
   VoidCallback? onDelete,
   bool canOpen = true,
@@ -84,7 +85,14 @@ Future<void> showMockCollectionMenu(
           child: Text('前往$label'),
         ),
       ],
-      if (onRename != null || onDelete != null) const PopupMenuDivider(),
+      if (onEdit != null || onRename != null || onDelete != null)
+        const PopupMenuDivider(),
+      if (onEdit != null)
+        const PopupMenuItem<String>(
+          value: 'edit',
+          height: 40,
+          child: Text('编辑详情'),
+        ),
       if (onRename != null)
         const PopupMenuItem<String>(
           value: 'rename',
@@ -120,6 +128,8 @@ Future<void> showMockCollectionMenu(
       showMockToast('已下载');
     case 'open':
       onOpen?.call();
+    case 'edit':
+      onEdit?.call();
     case 'rename':
       onRename?.call();
     case 'delete':
@@ -768,6 +778,7 @@ class MockTrackRow extends StatefulWidget {
     required this.current,
     required this.showAlbum,
     required this.onTap,
+    this.onRemoveFromPlaylist,
   });
 
   final int index;
@@ -775,6 +786,7 @@ class MockTrackRow extends StatefulWidget {
   final bool current;
   final bool showAlbum;
   final VoidCallback onTap;
+  final VoidCallback? onRemoveFromPlaylist;
 
   @override
   State<MockTrackRow> createState() => _MockTrackRowState();
@@ -796,12 +808,34 @@ class _MockTrackRowState extends State<MockTrackRow> {
         overlay.size.width - globalPosition.dx,
         overlay.size.height - globalPosition.dy,
       ),
-      items: const <PopupMenuEntry<String>>[
-        PopupMenuItem<String>(value: 'play', height: 40, child: Text('播放')),
-        PopupMenuItem<String>(value: 'next', height: 40, child: Text('下一首播放')),
-        PopupMenuItem<String>(value: 'queue', height: 40, child: Text('添加到队列')),
-        PopupMenuDivider(),
-        PopupMenuItem<String>(value: 'copy', height: 40, child: Text('复制歌曲信息')),
+      items: <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          value: 'play',
+          height: 40,
+          child: Text('播放'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'next',
+          height: 40,
+          child: Text('下一首播放'),
+        ),
+        const PopupMenuItem<String>(
+          value: 'queue',
+          height: 40,
+          child: Text('添加到队列'),
+        ),
+        if (widget.onRemoveFromPlaylist != null)
+          const PopupMenuItem<String>(
+            value: 'remove',
+            height: 40,
+            child: Text('从歌单移除'),
+          ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'copy',
+          height: 40,
+          child: Text('复制歌曲信息'),
+        ),
       ],
     );
     if (!mounted || selected == null) return;
@@ -810,6 +844,10 @@ class _MockTrackRowState extends State<MockTrackRow> {
         ClipboardData(text: '${widget.track.title} - ${widget.track.artist}'),
       );
       showMockToast('歌曲信息已复制');
+      return;
+    }
+    if (selected == 'remove') {
+      widget.onRemoveFromPlaylist?.call();
       return;
     }
     widget.onTap();
