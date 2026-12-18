@@ -225,6 +225,9 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                       onBack: _back,
                       onHome: _goHome,
                       homeActive: _route == _MockRoute.home,
+                      browseActive:
+                          _route == _MockRoute.search &&
+                          _searchQuery.trim().isEmpty,
                       onQueryChanged: (value) => setState(() {
                         _searchQuery = value;
                         if (value.isNotEmpty) _route = _MockRoute.search;
@@ -249,41 +252,39 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                             // Side panels yield before the main view drops below
                             // SpotifyTokens.mainMinWidth.
                             const overhead =
-                                SpotifyTokens.panelGap * 4; // padding + 2 resizers + gap
+                                SpotifyTokens.panelGap *
+                                4; // padding + 2 resizers + gap
                             final canShowRight =
                                 constraints.maxWidth -
                                     overhead -
                                     leftBase -
                                     SpotifyTokens.mainMinWidth >=
                                 SpotifyTokens.rightPanelMinWidth;
-                            final showRight =
-                                _rightVisible && canShowRight;
-                            final rightLimit = (constraints.maxWidth -
-                                    leftBase -
-                                    (showRight
-                                        ? SpotifyTokens.mainMinWidth
-                                        : 0) -
-                                    overhead)
-                                .clamp(
-                                  SpotifyTokens.rightPanelMinWidth,
-                                  SpotifyTokens.rightPanelMaxWidth,
-                                );
+                            final showRight = _rightVisible && canShowRight;
+                            final rightLimit =
+                                (constraints.maxWidth -
+                                        leftBase -
+                                        (showRight
+                                            ? SpotifyTokens.mainMinWidth
+                                            : 0) -
+                                        overhead)
+                                    .clamp(
+                                      SpotifyTokens.rightPanelMinWidth,
+                                      SpotifyTokens.rightPanelMaxWidth,
+                                    );
                             final rightWidth = showRight
-                                ? (_rightWidth ??
-                                          (constraints.maxWidth * .24))
+                                ? (_rightWidth ?? (constraints.maxWidth * .24))
                                       .clamp(
                                         SpotifyTokens.rightPanelMinWidth,
                                         rightLimit,
                                       )
                                 : 0.0;
-                            final leftLimit = (constraints.maxWidth -
-                                    (showRight ? rightWidth : 0.0) -
-                                    SpotifyTokens.mainMinWidth -
-                                    overhead)
-                                .clamp(
-                                  SpotifyTokens.sidebarWidth,
-                                  400.0,
-                                );
+                            final leftLimit =
+                                (constraints.maxWidth -
+                                        (showRight ? rightWidth : 0.0) -
+                                        SpotifyTokens.mainMinWidth -
+                                        overhead)
+                                    .clamp(SpotifyTokens.sidebarWidth, 400.0);
                             final leftWidth = collapsed
                                 ? SpotifyTokens.sidebarCollapsedWidth
                                 : leftBase.clamp(
@@ -562,6 +563,7 @@ class _MockTopBar extends StatelessWidget {
     required this.onBack,
     required this.onHome,
     required this.homeActive,
+    required this.browseActive,
     required this.onQueryChanged,
     required this.onSearch,
     required this.onSettings,
@@ -573,6 +575,7 @@ class _MockTopBar extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onHome;
   final bool homeActive;
+  final bool browseActive;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<String> onSearch;
   final VoidCallback onSettings;
@@ -616,11 +619,11 @@ class _MockTopBar extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(left: 80, right: 8),
+          padding: const EdgeInsets.only(left: 80),
           child: Row(
             children: <Widget>[
               SizedBox(
-                width: 120,
+                width: SpotifyTokens.topBarNavWidth,
                 child: Row(
                   children: <Widget>[
                     _CircleButton(
@@ -640,89 +643,19 @@ class _MockTopBar extends StatelessWidget {
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 546),
+                    constraints: const BoxConstraints(
+                      maxWidth: SpotifyTokens.topBarCenterMaxWidth,
+                    ),
                     child: Row(
                       children: <Widget>[
                         _HomeButton(onTap: onHome, active: homeActive),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Container(
-                            height: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: SpotifyTokens.backgroundElevatedBase,
-                              borderRadius: BorderRadius.circular(500),
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                const Icon(
-                                  Icons.search,
-                                  color: SpotifyTokens.textSubdued,
-                                  size: 24,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextField(
-                                    controller: controller,
-                                    onChanged: onQueryChanged,
-                                    onSubmitted: onSearch,
-                                    style: const TextStyle(
-                                      color: SpotifyTokens.textBase,
-                                      fontSize: 16,
-                                    ),
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      border: InputBorder.none,
-                                      hintText: '你想播放什么？',
-                                      hintStyle: TextStyle(
-                                        color: SpotifyTokens.textSubdued,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (controller.text.isNotEmpty)
-                                  IconButton(
-                                    tooltip: '清除搜索',
-                                    icon: const Icon(Icons.close, size: 16),
-                                    color: SpotifyTokens.textSubdued,
-                                    constraints: const BoxConstraints.tightFor(
-                                      width: 32,
-                                      height: 32,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    onPressed: () {
-                                      controller.clear();
-                                      onQueryChanged('');
-                                    },
-                                  ),
-                                Container(
-                                  width: 1,
-                                  height: 24,
-                                  color: Colors.white12,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: '浏览',
-                                  icon: const Icon(
-                                    Icons.explore_outlined,
-                                    size: 20,
-                                  ),
-                                  color: SpotifyTokens.textSubdued,
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 32,
-                                    height: 32,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  onPressed: () {
-                                    controller.clear();
-                                    onSearch('');
-                                  },
-                                ),
-                              ],
-                            ),
+                          child: _MockSearchBox(
+                            controller: controller,
+                            browseActive: browseActive,
+                            onChanged: onQueryChanged,
+                            onSubmitted: onSearch,
                           ),
                         ),
                       ],
@@ -730,38 +663,222 @@ class _MockTopBar extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              PopupMenuButton<String>(
-                tooltip: '账号',
-                onSelected: (value) {
-                  if (value == 'settings') onSettings();
-                  if (value == 'shortcuts') onShortcuts();
-                },
-                itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                  PopupMenuItem<String>(value: 'settings', child: Text('设置')),
-                  PopupMenuItem<String>(
-                    value: 'shortcuts',
-                    child: Text('键盘快捷键'),
-                  ),
-                ],
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: const BoxDecoration(
-                    color: SpotifyTokens.backgroundElevatedBase,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.person,
-                    color: SpotifyTokens.textSubdued,
-                  ),
-                ),
-              ),
+              _MockAvatarMenu(onSettings: onSettings, onShortcuts: onShortcuts),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MockSearchBox extends StatefulWidget {
+  const _MockSearchBox({
+    required this.controller,
+    required this.browseActive,
+    required this.onChanged,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final bool browseActive;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+
+  @override
+  State<_MockSearchBox> createState() => _MockSearchBoxState();
+}
+
+class _MockSearchBoxState extends State<_MockSearchBox> {
+  final FocusNode _focusNode = FocusNode();
+  bool _hovered = false;
+  bool _focused = false;
+  bool _browseHovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (_focused != _focusNode.hasFocus) {
+      setState(() => _focused = _focusNode.hasFocus);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _hovered || _focused;
+    final background = active
+        ? SpotifyTokens.backgroundElevatedHighlight
+        : SpotifyTokens.backgroundElevatedBase;
+    final borderColor = _focused
+        ? SpotifyTokens.textBase
+        : _hovered
+        ? SpotifyTokens.borderSubtle
+        : Colors.transparent;
+    final iconColor = _focused
+        ? SpotifyTokens.textBase
+        : SpotifyTokens.textSubdued;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Container(
+        height: SpotifyTokens.searchBoxHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(500),
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(500),
+          border: Border.all(color: borderColor, width: _focused ? 2 : 1),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.search, color: iconColor, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _focusNode,
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
+                style: const TextStyle(
+                  color: SpotifyTokens.textBase,
+                  fontSize: 16,
+                ),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  hintText: '你想播放什么？',
+                  hintStyle: TextStyle(
+                    color: SpotifyTokens.textSubdued,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ),
+            if (widget.controller.text.isNotEmpty) ...<Widget>[
+              const SizedBox(width: 4),
+              SizedBox(
+                width: 32,
+                height: 32,
+                child: IconButton(
+                  tooltip: '清除搜索',
+                  icon: const Icon(Icons.close, size: 16),
+                  color: SpotifyTokens.textSubdued,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: () {
+                    widget.controller.clear();
+                    widget.onChanged('');
+                    _focusNode.requestFocus();
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(width: 12),
+            Container(
+              width: 1,
+              height: 24,
+              color: SpotifyTokens.essentialSubdued,
+            ),
+            const SizedBox(width: 12),
+            MouseRegion(
+              onEnter: (_) => setState(() => _browseHovered = true),
+              onExit: (_) => setState(() => _browseHovered = false),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: IconButton(
+                  tooltip: '浏览',
+                  icon: Icon(
+                    widget.browseActive
+                        ? Icons.explore
+                        : Icons.explore_outlined,
+                    size: 20,
+                    color: widget.browseActive || _browseHovered
+                        ? SpotifyTokens.textBase
+                        : iconColor,
+                  ),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: () {
+                    widget.controller.clear();
+                    widget.onSubmitted('');
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MockAvatarMenu extends StatefulWidget {
+  const _MockAvatarMenu({required this.onSettings, required this.onShortcuts});
+
+  final VoidCallback onSettings;
+  final VoidCallback onShortcuts;
+
+  @override
+  State<_MockAvatarMenu> createState() => _MockAvatarMenuState();
+}
+
+class _MockAvatarMenuState extends State<_MockAvatarMenu> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: PopupMenuButton<String>(
+        tooltip: '账号',
+        onSelected: (value) {
+          if (value == 'settings') widget.onSettings();
+          if (value == 'shortcuts') widget.onShortcuts();
+        },
+        itemBuilder: (_) => const <PopupMenuEntry<String>>[
+          PopupMenuItem<String>(value: 'settings', child: Text('设置')),
+          PopupMenuItem<String>(value: 'shortcuts', child: Text('键盘快捷键')),
+        ],
+        child: Container(
+          width: SpotifyTokens.avatarSize,
+          height: SpotifyTokens.avatarSize,
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: _hovered
+                ? SpotifyTokens.backgroundElevatedHighlight
+                : SpotifyTokens.backgroundElevatedBase,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.person,
+            size: 20,
+            color: _hovered
+                ? SpotifyTokens.textBase
+                : SpotifyTokens.textSubdued,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -838,26 +955,45 @@ class _CircleButton extends StatelessWidget {
   }
 }
 
-class _HomeButton extends StatelessWidget {
+class _HomeButton extends StatefulWidget {
   const _HomeButton({required this.onTap, required this.active});
 
   final VoidCallback onTap;
   final bool active;
 
   @override
+  State<_HomeButton> createState() => _HomeButtonState();
+}
+
+class _HomeButtonState extends State<_HomeButton> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Material(
-      color: SpotifyTokens.backgroundElevatedBase,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: const SizedBox.square(
-          dimension: 48,
-          child: Icon(
-            Icons.home_filled,
-            color: SpotifyTokens.textSubdued,
-            size: 24,
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedScale(
+        scale: _hovered ? 1.04 : 1,
+        duration: const Duration(milliseconds: 100),
+        child: Material(
+          color: _hovered
+              ? SpotifyTokens.backgroundElevatedHighlight
+              : SpotifyTokens.backgroundElevatedBase,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: widget.onTap,
+            child: SizedBox.square(
+              dimension: SpotifyTokens.homeButtonSize,
+              child: Icon(
+                widget.active ? Icons.home : Icons.home_outlined,
+                color: _hovered || widget.active
+                    ? SpotifyTokens.textBase
+                    : SpotifyTokens.textSubdued,
+                size: 24,
+              ),
+            ),
           ),
         ),
       ),
@@ -887,6 +1023,8 @@ class _MockLibraryState extends State<_MockLibrary> {
   String _sort = '最近播放';
   String _view = '列表';
   String _query = '';
+  bool _headerHovered = false;
+  bool _searchHovered = false;
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -897,7 +1035,6 @@ class _MockLibraryState extends State<_MockLibrary> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     var visible = mockLibrary
         .where((item) {
           return switch (_filter) {
@@ -930,34 +1067,36 @@ class _MockLibraryState extends State<_MockLibrary> {
         ),
         child: Column(
           children: <Widget>[
-            IconButton(
-              tooltip: '展开音乐库',
-              icon: const Icon(Icons.library_music_outlined),
-              color: SpotifyTokens.textSubdued,
-              onPressed: widget.onToggle,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                children: <Widget>[
+                  _MockLibraryIconButton(
+                    tooltip: '展开音乐库',
+                    icon: Icons.library_music_outlined,
+                    onTap: widget.onToggle,
+                  ),
+                  const SizedBox(height: 8),
+                  const _MockCreateButton(iconOnly: true),
+                ],
+              ),
             ),
-            IconButton(
-              tooltip: '创建',
-              icon: const Icon(Icons.add),
-              color: SpotifyTokens.textSubdued,
-              onPressed: () {},
-            ),
-            const SizedBox(height: 8),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
                 children: <Widget>[
                   for (final item in mockLibrary.take(12))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Tooltip(
-                        message: item.title,
-                        child: InkWell(
-                          onTap: () => widget.onOpen(item),
+                    Tooltip(
+                      message: item.title,
+                      child: InkWell(
+                        borderRadius: SpotifyTokens.radiusLargerAll,
+                        onTap: () => widget.onOpen(item),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
                           child: MockArtwork(
                             color: item.color,
                             icon: item.icon,
-                            size: 48,
+                            size: SpotifyTokens.libraryItemArtworkSize,
                             circular: item.kind == MockKind.artist,
                           ),
                         ),
@@ -978,74 +1117,47 @@ class _MockLibraryState extends State<_MockLibrary> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: InkWell(
-                    borderRadius: SpotifyTokens.radiusLargerAll,
-                    onTap: widget.onToggle,
-                    child: Row(
-                      children: <Widget>[
-                        const Icon(
-                          Icons.library_music_outlined,
-                          color: SpotifyTokens.textSubdued,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          '你的音乐库',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: SpotifyTokens.textSubdued,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: '创建',
-                  color: SpotifyTokens.backgroundElevatedHighlight,
-                  onSelected: (value) =>
-                      showMockToast(value == 'playlist' ? '已创建播放列表' : '已创建文件夹'),
-                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(
-                      value: 'playlist',
-                      child: Text('创建播放列表'),
-                    ),
-                    PopupMenuItem<String>(
-                      value: 'folder',
-                      child: Text('创建文件夹'),
-                    ),
-                  ],
-                  child: Material(
-                    color: SpotifyTokens.tintedBase,
-                    borderRadius: BorderRadius.circular(500),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(Icons.add, size: 18),
-                          SizedBox(width: 6),
-                          Text(
-                            '创建',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+          SizedBox(
+            height: SpotifyTokens.libraryHeaderHeight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: MouseRegion(
+                      onEnter: (_) => setState(() => _headerHovered = true),
+                      onExit: (_) => setState(() => _headerHovered = false),
+                      child: InkWell(
+                        borderRadius: SpotifyTokens.radiusLargerAll,
+                        onTap: widget.onToggle,
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.library_music_outlined,
+                              color: _headerHovered
+                                  ? SpotifyTokens.textBase
+                                  : SpotifyTokens.textSubdued,
+                              size: 24,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            Text(
+                              '你的音乐库',
+                              style: TextStyle(
+                                color: _headerHovered
+                                    ? SpotifyTokens.textBase
+                                    : SpotifyTokens.textSubdued,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  const _MockCreateButton(),
+                ],
+              ),
             ),
           ),
           Padding(
@@ -1054,6 +1166,15 @@ class _MockLibraryState extends State<_MockLibrary> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: <Widget>[
+                  if (_filter != 0) ...<Widget>[
+                    _MockChip(
+                      label: '清除筛选',
+                      selected: false,
+                      roundClear: true,
+                      onTap: () => setState(() => _filter = 0),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   for (var index = 1; index < 4; index++) ...<Widget>[
                     if (index > 1) const SizedBox(width: 8),
                     _MockChip(
@@ -1069,19 +1190,100 @@ class _MockLibraryState extends State<_MockLibrary> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Row(
               children: <Widget>[
-                IconButton(
-                  tooltip: '搜索音乐库',
-                  icon: const Icon(Icons.search, size: 20),
-                  color: SpotifyTokens.textSubdued,
-                  onPressed: () => setState(() => _searchOpen = !_searchOpen),
-                ),
-                const Spacer(),
-                PopupMenuButton<String>(
-                  tooltip: '排序和视图',
-                  color: SpotifyTokens.backgroundElevatedHighlight,
+                if (!_searchOpen)
+                  MouseRegion(
+                    onEnter: (_) => setState(() => _searchHovered = true),
+                    onExit: (_) => setState(() => _searchHovered = false),
+                    child: SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: IconButton(
+                        tooltip: '搜索音乐库',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: _searchHovered
+                              ? SpotifyTokens.tintedBase
+                              : Colors.transparent,
+                        ),
+                        icon: Icon(
+                          Icons.search,
+                          size: 24,
+                          color: _searchHovered
+                              ? SpotifyTokens.textBase
+                              : SpotifyTokens.textSubdued,
+                        ),
+                        onPressed: () =>
+                            setState(() => _searchOpen = !_searchOpen),
+                      ),
+                    ),
+                  )
+                else ...<Widget>[
+                  Expanded(
+                    child: Container(
+                      height: SpotifyTokens.librarySearchHeight,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: SpotifyTokens.tintedHighlight,
+                        borderRadius: SpotifyTokens.radiusBaseAll,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          const Icon(
+                            Icons.search,
+                            size: 14,
+                            color: SpotifyTokens.textSubdued,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              autofocus: true,
+                              onChanged: (value) =>
+                                  setState(() => _query = value),
+                              style: const TextStyle(
+                                color: SpotifyTokens.textBase,
+                                fontSize: 14,
+                              ),
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                border: InputBorder.none,
+                                hintText: '搜索音乐库',
+                                hintStyle: TextStyle(
+                                  color: SpotifyTokens.textSubdued,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_query.isNotEmpty)
+                            InkWell(
+                              onTap: () => setState(() {
+                                _searchController.clear();
+                                _query = '';
+                              }),
+                              child: const Icon(
+                                Icons.close,
+                                size: 14,
+                                color: SpotifyTokens.textSubdued,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                if (!_searchOpen) const Spacer(),
+                _MockSortMenu(
+                  sort: _sort,
+                  view: _view,
                   onSelected: (value) {
                     const sorts = <String>['最近播放', '字母顺序', '创建者'];
                     const views = <String>['紧凑', '列表', '网格'];
@@ -1091,105 +1293,46 @@ class _MockLibraryState extends State<_MockLibrary> {
                       setState(() => _view = value);
                     }
                   },
-                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(value: '最近播放', child: Text('最近播放')),
-                    PopupMenuItem<String>(value: '字母顺序', child: Text('字母顺序')),
-                    PopupMenuItem<String>(value: '创建者', child: Text('创建者')),
-                    PopupMenuDivider(),
-                    PopupMenuItem<String>(value: '紧凑', child: Text('紧凑')),
-                    PopupMenuItem<String>(value: '列表', child: Text('列表')),
-                    PopupMenuItem<String>(value: '网格', child: Text('网格')),
-                  ],
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        Text(
-                          _sort,
-                          style: const TextStyle(
-                            color: SpotifyTokens.textSubdued,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          _view == '网格'
-                              ? Icons.grid_view
-                              : _view == '紧凑'
-                              ? Icons.view_list
-                              : Icons.format_list_bulleted,
-                          size: 16,
-                          color: SpotifyTokens.textSubdued,
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ],
             ),
           ),
-          if (_searchOpen)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: SpotifyTokens.tintedBase,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    const Icon(Icons.search, size: 14),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (value) => setState(() => _query = value),
-                        style: const TextStyle(
-                          color: SpotifyTokens.textBase,
-                          fontSize: 13,
-                        ),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          hintText: '搜索音乐库',
-                          hintStyle: TextStyle(
-                            color: SpotifyTokens.textSubdued,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           Expanded(
             child: _view == '网格'
-                ? GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
-                          childAspectRatio: .68,
-                        ),
-                    itemCount: visible.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      final item = visible[index];
-                      return _MockLibraryGridCard(
-                        item: item,
-                        onTap: () => widget.onOpen(item),
-                      );
-                    },
+                ? LayoutBuilder(
+                    builder:
+                        (BuildContext context, BoxConstraints constraints) {
+                          final inner = constraints.maxWidth - 8;
+                          final columns =
+                              ((inner + 8) /
+                                      (SpotifyTokens.libraryGridMinTileWidth +
+                                          8))
+                                  .floor()
+                                  .clamp(1, 8);
+                          final tileWidth =
+                              (inner - 8 * (columns - 1)) / columns;
+                          return GridView.builder(
+                            padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: columns,
+                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: 8,
+                                  mainAxisExtent: tileWidth + 48,
+                                ),
+                            itemCount: visible.length,
+                            itemBuilder: (BuildContext context, int index) {
+                              final item = visible[index];
+                              return _MockLibraryGridCard(
+                                item: item,
+                                onTap: () => widget.onOpen(item),
+                              );
+                            },
+                          );
+                        },
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
                     itemCount: visible.length,
                     itemBuilder: (BuildContext context, int index) {
                       final item = visible[index];
@@ -1208,51 +1351,246 @@ class _MockLibraryState extends State<_MockLibrary> {
   }
 }
 
-class _MockLibraryGridCard extends StatelessWidget {
+class _MockLibraryIconButton extends StatefulWidget {
+  const _MockLibraryIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  State<_MockLibraryIconButton> createState() => _MockLibraryIconButtonState();
+}
+
+class _MockLibraryIconButtonState extends State<_MockLibraryIconButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: SizedBox(
+        width: 32,
+        height: 32,
+        child: IconButton(
+          tooltip: widget.tooltip,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          style: IconButton.styleFrom(
+            backgroundColor: _hovered
+                ? SpotifyTokens.tintedBase
+                : Colors.transparent,
+          ),
+          icon: Icon(
+            widget.icon,
+            size: 24,
+            color: _hovered
+                ? SpotifyTokens.textBase
+                : SpotifyTokens.textSubdued,
+          ),
+          onPressed: widget.onTap,
+        ),
+      ),
+    );
+  }
+}
+
+class _MockCreateButton extends StatefulWidget {
+  const _MockCreateButton({this.iconOnly = false});
+
+  final bool iconOnly;
+
+  @override
+  State<_MockCreateButton> createState() => _MockCreateButtonState();
+}
+
+class _MockCreateButtonState extends State<_MockCreateButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: PopupMenuButton<String>(
+        tooltip: '创建',
+        padding: EdgeInsets.zero,
+        color: SpotifyTokens.backgroundElevatedHighlight,
+        onSelected: (value) =>
+            showMockToast(value == 'playlist' ? '已创建播放列表' : '已创建文件夹'),
+        itemBuilder: (_) => const <PopupMenuEntry<String>>[
+          PopupMenuItem<String>(value: 'playlist', child: Text('创建播放列表')),
+          PopupMenuItem<String>(value: 'folder', child: Text('创建文件夹')),
+        ],
+        child: Container(
+          height: 32,
+          width: widget.iconOnly ? 32 : null,
+          padding: widget.iconOnly
+              ? EdgeInsets.zero
+              : const EdgeInsets.fromLTRB(12, 0, 16, 0),
+          decoration: BoxDecoration(
+            color: _hovered
+                ? SpotifyTokens.tintedHighlight
+                : SpotifyTokens.tintedBase,
+            borderRadius: BorderRadius.circular(500),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              const Icon(Icons.add, size: 16),
+              if (!widget.iconOnly) ...<Widget>[
+                const SizedBox(width: 6),
+                const Text(
+                  '创建',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MockSortMenu extends StatefulWidget {
+  const _MockSortMenu({
+    required this.sort,
+    required this.view,
+    required this.onSelected,
+  });
+
+  final String sort;
+  final String view;
+  final ValueChanged<String> onSelected;
+
+  @override
+  State<_MockSortMenu> createState() => _MockSortMenuState();
+}
+
+class _MockSortMenuState extends State<_MockSortMenu> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _hovered ? SpotifyTokens.textBase : SpotifyTokens.textSubdued;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: PopupMenuButton<String>(
+        tooltip: '排序和视图',
+        padding: EdgeInsets.zero,
+        color: SpotifyTokens.backgroundElevatedHighlight,
+        onSelected: widget.onSelected,
+        itemBuilder: (_) => const <PopupMenuEntry<String>>[
+          PopupMenuItem<String>(value: '最近播放', child: Text('最近播放')),
+          PopupMenuItem<String>(value: '字母顺序', child: Text('字母顺序')),
+          PopupMenuItem<String>(value: '创建者', child: Text('创建者')),
+          PopupMenuDivider(),
+          PopupMenuItem<String>(value: '紧凑', child: Text('紧凑')),
+          PopupMenuItem<String>(value: '列表', child: Text('列表')),
+          PopupMenuItem<String>(value: '网格', child: Text('网格')),
+        ],
+        child: AnimatedScale(
+          scale: _hovered ? 1.04 : 1,
+          duration: const Duration(milliseconds: 100),
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(widget.sort, style: TextStyle(color: color, fontSize: 14)),
+                const SizedBox(width: 6),
+                Icon(
+                  widget.view == '网格'
+                      ? Icons.grid_view
+                      : widget.view == '紧凑'
+                      ? Icons.view_list
+                      : Icons.format_list_bulleted,
+                  size: 16,
+                  color: color,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MockLibraryGridCard extends StatefulWidget {
   const _MockLibraryGridCard({required this.item, required this.onTap});
 
   final MockCollection item;
   final VoidCallback onTap;
 
   @override
+  State<_MockLibraryGridCard> createState() => _MockLibraryGridCardState();
+}
+
+class _MockLibraryGridCardState extends State<_MockLibraryGridCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    final item = widget.item;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: _hovered ? SpotifyTokens.tintedBase : Colors.transparent,
         borderRadius: SpotifyTokens.radiusLargerAll,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return MockArtwork(
-                      color: item.color,
-                      icon: item.icon,
-                      size: constraints.maxWidth,
-                      circular: item.kind == MockKind.artist,
-                    );
-                  },
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: MockArtwork(
+                    color: item.color,
+                    icon: item.icon,
+                    size: 100,
+                    circular: item.kind == MockKind.artist,
+                    shadow: const <BoxShadow>[SpotifyTokens.cardShadow],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium,
-              ),
-              Text(
-                item.subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 20,
+                  child: Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: SpotifyTokens.textBase,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                Text(
+                  item.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: SpotifyTokens.textSubdued,
+                    fontSize: 13,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1265,11 +1603,13 @@ class _MockChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.roundClear = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool roundClear;
 
   @override
   Widget build(BuildContext context) {
@@ -1281,19 +1621,28 @@ class _MockChip extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: 32,
+          width: roundClear ? 32 : null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: roundClear ? 0 : 12),
             child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: selected
-                      ? SpotifyTokens.black
-                      : SpotifyTokens.textBase,
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
+              child: roundClear
+                  ? const Icon(
+                      Icons.close,
+                      size: 12,
+                      color: SpotifyTokens.textBase,
+                    )
+                  : Text(
+                      label,
+                      style: TextStyle(
+                        color: selected
+                            ? SpotifyTokens.black
+                            : SpotifyTokens.textBase,
+                        fontSize: 14,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
             ),
           ),
         ),
@@ -1324,8 +1673,8 @@ class _MockLibraryRowState extends State<_MockLibraryRow> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final item = widget.item;
+    final compact = widget.compact;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -1339,45 +1688,95 @@ class _MockLibraryRowState extends State<_MockLibraryRow> {
         child: InkWell(
           onTap: widget.onTap,
           borderRadius: SpotifyTokens.radiusLargerAll,
-          child: Padding(
-            padding: EdgeInsets.all(widget.compact ? 4 : 8),
-            child: Row(
-              children: <Widget>[
-                MockArtwork(
-                  color: item.color,
-                  icon: item.icon,
-                  size: widget.compact ? 40 : 48,
-                  circular: item.kind == MockKind.artist,
-                ),
-                SizedBox(width: widget.compact ? 8 : 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 16,
-                          color: SpotifyTokens.textBase,
+          child: compact
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: SpotifyTokens.libraryCompactMinHeight,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Flexible(
+                          flex: 2,
+                          child: Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: SpotifyTokens.textBase,
+                              fontSize: 14,
+                            ),
+                          ),
                         ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          '•',
+                          style: TextStyle(
+                            color: SpotifyTokens.textSubdued,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            item.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: SpotifyTokens.textSubdued,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: <Widget>[
+                      MockArtwork(
+                        color: item.color,
+                        icon: item.icon,
+                        size: SpotifyTokens.libraryItemArtworkSize,
+                        circular: item.kind == MockKind.artist,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 14,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: SpotifyTokens.textBase,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: SpotifyTokens.textSubdued,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -1482,35 +1881,51 @@ class _MockNowPlaying extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  current.album,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
+        SizedBox(
+          height: SpotifyTokens.rightPanelHeaderHeight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    current.album,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: SpotifyTokens.textBase,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: '更多',
-                icon: const Icon(Icons.more_horiz),
-                color: SpotifyTokens.textSubdued,
-                onPressed: () {},
-              ),
-              IconButton(
-                tooltip: '关闭',
-                icon: const Icon(Icons.close),
-                color: SpotifyTokens.textSubdued,
-                onPressed: onClose,
-              ),
-            ],
+                IconButton(
+                  tooltip: '更多',
+                  icon: const Icon(Icons.more_horiz, size: 20),
+                  color: SpotifyTokens.textSubdued,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  onPressed: () {},
+                ),
+                IconButton(
+                  tooltip: '关闭',
+                  icon: const Icon(Icons.close, size: 20),
+                  color: SpotifyTokens.textSubdued,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  onPressed: onClose,
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -1526,6 +1941,7 @@ class _MockNowPlaying extends StatelessWidget {
                       icon: Icons.music_note,
                       size: constraints.maxWidth,
                       radius: SpotifyTokens.radiusLarger2All,
+                      shadow: const <BoxShadow>[SpotifyTokens.cardShadow],
                     );
                   },
                 ),
@@ -1541,35 +1957,53 @@ class _MockNowPlaying extends StatelessWidget {
                           current.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineSmall,
+                          style: const TextStyle(
+                            color: SpotifyTokens.textBase,
+                            fontSize: SpotifyTokens.npTitleSize,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.24,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           current.artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                          style: const TextStyle(
                             color: SpotifyTokens.textSubdued,
+                            fontSize: 14,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 12),
+                  IconButton(
+                    tooltip: '添加到播放列表',
+                    icon: const Icon(Icons.add_circle_outline, size: 24),
+                    color: SpotifyTokens.textSubdued,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
+                    onPressed: () {},
+                  ),
                   IconButton(
                     tooltip: '喜欢',
                     icon: Icon(
                       liked ? Icons.favorite : Icons.favorite_border,
+                      size: 24,
                       color: liked
                           ? SpotifyTokens.green
                           : SpotifyTokens.textSubdued,
                     ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
                     onPressed: onToggleLike,
-                  ),
-                  IconButton(
-                    tooltip: '添加到播放列表',
-                    icon: const Icon(Icons.add_circle_outline),
-                    color: SpotifyTokens.textSubdued,
-                    onPressed: () {},
                   ),
                 ],
               ),
@@ -1577,7 +2011,7 @@ class _MockNowPlaying extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: const BoxDecoration(
-                  color: SpotifyTokens.backgroundHighlight,
+                  color: SpotifyTokens.lyricsBackground,
                   borderRadius: SpotifyTokens.radiusLarger2All,
                 ),
                 child: Column(
@@ -1589,21 +2023,39 @@ class _MockNowPlaying extends StatelessWidget {
                           child: Text(
                             '歌词',
                             style: TextStyle(
+                              color: SpotifyTokens.textBase,
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        TextButton(onPressed: () {}, child: const Text('全屏')),
+                        TextButton(
+                          onPressed: () {},
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text('全屏'),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                     const Text(
                       '当前歌词会显示在这里\n下一句歌词会显示在这里',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: SpotifyTokens.textSubdued,
-                        fontSize: 14,
-                        height: 1.5,
+                        color: SpotifyTokens.textBase,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                        letterSpacing: -.24,
                       ),
                     ),
                   ],
@@ -1612,7 +2064,7 @@ class _MockNowPlaying extends StatelessWidget {
               const SizedBox(height: 16),
               Container(
                 decoration: const BoxDecoration(
-                  color: SpotifyTokens.backgroundHighlight,
+                  color: SpotifyTokens.backgroundElevatedBase,
                   borderRadius: SpotifyTokens.radiusLarger2All,
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -1630,13 +2082,25 @@ class _MockNowPlaying extends StatelessWidget {
                             size: 300,
                             radius: BorderRadius.zero,
                           ),
-                          Container(color: Colors.black38),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment(0, .1),
+                                colors: <Color>[
+                                  Color(0x99000000),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
                           const Positioned(
                             left: 16,
                             top: 16,
                             child: Text(
                               '关于艺术家',
                               style: TextStyle(
+                                color: SpotifyTokens.textBase,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1653,6 +2117,7 @@ class _MockNowPlaying extends StatelessWidget {
                           Text(
                             current.artist,
                             style: const TextStyle(
+                              color: SpotifyTokens.textBase,
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1676,44 +2141,61 @@ class _MockNowPlaying extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(16),
                 decoration: const BoxDecoration(
-                  color: SpotifyTokens.backgroundHighlight,
+                  color: SpotifyTokens.backgroundElevatedBase,
                   borderRadius: SpotifyTokens.radiusLarger2All,
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        const Expanded(
-                          child: Text(
-                            '接下来',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      child: Row(
+                        children: <Widget>[
+                          const Expanded(
+                            child: Text(
+                              '接下来',
+                              style: TextStyle(
+                                color: SpotifyTokens.textBase,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        TextButton(
-                          onPressed: onShowQueue,
-                          child: const Text('打开队列'),
-                        ),
-                      ],
+                          TextButton(
+                            onPressed: onShowQueue,
+                            style: TextButton.styleFrom(
+                              foregroundColor: SpotifyTokens.textSubdued,
+                              padding: EdgeInsets.zero,
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              textStyle: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            child: const Text('打开队列'),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 8),
                     if (upNext.isEmpty)
-                      const Text(
-                        '队列里没有更多歌曲。',
-                        style: TextStyle(
-                          color: SpotifyTokens.textSubdued,
-                          fontSize: 14,
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: Text(
+                          '队列里没有更多歌曲。',
+                          style: TextStyle(
+                            color: SpotifyTokens.textSubdued,
+                            fontSize: 14,
+                          ),
                         ),
                       )
                     else
                       for (var index = 0; index < upNext.length; index++)
                         _MockQueueRow(
                           track: upNext[index],
+                          padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
                           onTap: () => onPlayAt(index),
                         ),
                   ],
@@ -1746,27 +2228,39 @@ class _MockQueue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final nextCount = queue.length - index - 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(
-            children: <Widget>[
-              Expanded(child: Text('队列', style: theme.textTheme.titleMedium)),
-              TextButton(
-                onPressed: onShowNowPlaying,
-                child: const Text('正在播放'),
-              ),
-              IconButton(
-                tooltip: '关闭',
-                icon: const Icon(Icons.close),
-                color: SpotifyTokens.textSubdued,
-                onPressed: onClose,
-              ),
-            ],
+        SizedBox(
+          height: SpotifyTokens.rightPanelHeaderHeight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+            child: Row(
+              children: <Widget>[
+                const Expanded(
+                  child: Text(
+                    '队列',
+                    style: TextStyle(
+                      color: SpotifyTokens.textBase,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '关闭',
+                  icon: const Icon(Icons.close, size: 20),
+                  color: SpotifyTokens.textSubdued,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  onPressed: onClose,
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -1776,12 +2270,12 @@ class _MockQueue extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const Padding(
-                  padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
+                  padding: EdgeInsets.fromLTRB(8, 0, 8, 4),
                   child: Text(
                     '正在播放',
                     style: TextStyle(
-                      color: SpotifyTokens.textSubdued,
-                      fontSize: 14,
+                      color: SpotifyTokens.textBase,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1796,8 +2290,8 @@ class _MockQueue extends StatelessWidget {
                   child: Text(
                     '接下来',
                     style: TextStyle(
-                      color: SpotifyTokens.textSubdued,
-                      fontSize: 14,
+                      color: SpotifyTokens.textBase,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1833,62 +2327,97 @@ class _MockQueue extends StatelessWidget {
   }
 }
 
-class _MockQueueRow extends StatelessWidget {
+class _MockQueueRow extends StatefulWidget {
   const _MockQueueRow({
     super.key,
     required this.track,
     required this.onTap,
     this.active = false,
     this.trailing,
+    this.padding = const EdgeInsets.all(8),
   });
 
   final MockTrack track;
   final VoidCallback onTap;
   final bool active;
   final Widget? trailing;
+  final EdgeInsets padding;
+
+  @override
+  State<_MockQueueRow> createState() => _MockQueueRowState();
+}
+
+class _MockQueueRowState extends State<_MockQueueRow> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: SpotifyTokens.radiusBaseAll,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          children: <Widget>[
-            MockArtwork(
-              color: track.color,
-              icon: Icons.music_note,
-              size: 48,
-              radius: SpotifyTokens.radiusBaseAll,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: active
-                          ? SpotifyTokens.green
-                          : SpotifyTokens.textBase,
+    final track = widget.track;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: _hovered ? SpotifyTokens.tintedBase : Colors.transparent,
+        borderRadius: SpotifyTokens.radiusBaseAll,
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: SpotifyTokens.radiusBaseAll,
+          child: Padding(
+            padding: widget.padding,
+            child: Row(
+              children: <Widget>[
+                MockArtwork(
+                  color: track.color,
+                  icon: Icons.music_note,
+                  size: SpotifyTokens.queueRowArtworkSize,
+                  radius: SpotifyTokens.radiusBaseAll,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.active
+                              ? SpotifyTokens.green
+                              : SpotifyTokens.textBase,
+                          fontSize: 14,
+                        ),
+                      ),
+                      Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: SpotifyTokens.textSubdued,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.trailing != null)
+                  widget.trailing!
+                else
+                  SizedBox(
+                    width: 24,
+                    child: AnimatedOpacity(
+                      opacity: _hovered ? 1 : 0,
+                      duration: const Duration(milliseconds: 120),
+                      child: const Icon(
+                        Icons.more_horiz,
+                        size: 16,
+                        color: SpotifyTokens.textSubdued,
+                      ),
                     ),
                   ),
-                  Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
+              ],
             ),
-            if (trailing != null) trailing!,
-          ],
+          ),
         ),
       ),
     );
@@ -1948,34 +2477,47 @@ class _MockPlayerBar extends StatelessWidget {
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
+  Widget _timeText(String value, {bool alignRight = false}) {
+    return Text(
+      value,
+      textAlign: alignRight ? TextAlign.right : TextAlign.left,
+      style: const TextStyle(
+        color: SpotifyTokens.textSubdued,
+        fontSize: 12,
+        fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final maxMs = duration.inMilliseconds;
     final progress = maxMs <= 0
         ? 0.0
         : (position.inMilliseconds / maxMs).clamp(0.0, 1.0);
     final windowWidth = MediaQuery.sizeOf(context).width;
-    final compact = windowWidth < 1100;
-    final narrow = windowWidth < 900;
+    final showVolume = windowWidth > SpotifyTokens.playerVolumeHideWidth;
 
     return ColoredBox(
       color: SpotifyTokens.black,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           // Spotify: minmax(180px, 1fr) min(40%, 722px) minmax(180px, 1fr)
-          final centerWidth = math.min(constraints.maxWidth * .4, 722.0);
+          final contentWidth = constraints.maxWidth - 16;
+          final centerWidth = math.min(contentWidth * .4, 722.0);
+          final sideWidth = (contentWidth - centerWidth) / 2;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(
               children: <Widget>[
-                Expanded(
+                SizedBox(
+                  width: sideWidth,
                   child: Row(
                     children: <Widget>[
                       MockArtwork(
                         color: track.color,
                         icon: Icons.music_note,
-                        size: 56,
+                        size: SpotifyTokens.playerArtworkSize,
                         radius: SpotifyTokens.radiusBaseAll,
                       ),
                       const SizedBox(width: 12),
@@ -1988,21 +2530,34 @@ class _MockPlayerBar extends StatelessWidget {
                               track.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall,
+                              style: const TextStyle(
+                                color: SpotifyTokens.textBase,
+                                fontSize: 14,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               track.artist,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall,
+                              style: const TextStyle(
+                                color: SpotifyTokens.textSubdued,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      if (!compact)
-                        IconButton(
+                      SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: IconButton(
                           tooltip: '喜欢',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 32,
+                            height: 32,
+                          ),
                           icon: Icon(
                             liked ? Icons.favorite : Icons.favorite_border,
                             size: 20,
@@ -2012,13 +2567,22 @@ class _MockPlayerBar extends StatelessWidget {
                           ),
                           onPressed: onLike,
                         ),
-                      if (!compact)
-                        IconButton(
+                      ),
+                      SizedBox(
+                        width: 24,
+                        height: 32,
+                        child: IconButton(
                           tooltip: '更多',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 24,
+                            height: 32,
+                          ),
                           icon: const Icon(Icons.more_horiz, size: 20),
                           color: SpotifyTokens.textSubdued,
                           onPressed: () {},
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -2040,7 +2604,7 @@ class _MockPlayerBar extends StatelessWidget {
                             icon: Icons.skip_previous,
                             onTap: onPrevious,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 16),
                           Material(
                             color: SpotifyTokens.textBase,
                             shape: const CircleBorder(),
@@ -2057,7 +2621,7 @@ class _MockPlayerBar extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 16),
                           _PlayerIcon(icon: Icons.skip_next, onTap: onNext),
                           const SizedBox(width: 8),
                           _PlayerIcon(
@@ -2067,107 +2631,146 @@ class _MockPlayerBar extends StatelessWidget {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 8),
                       Row(
                         children: <Widget>[
                           SizedBox(
-                            width: 50,
-                            child: Text(
-                              _time(position),
-                              textAlign: TextAlign.right,
-                              style: theme.textTheme.labelSmall,
-                            ),
+                            width: SpotifyTokens.playerTimeWidth,
+                            child: _timeText(_time(position), alignRight: true),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: SliderTheme(
-                              data: SliderThemeData(
-                                trackHeight: 4,
-                                activeTrackColor: SpotifyTokens.textBase,
-                                inactiveTrackColor:
-                                    SpotifyTokens.essentialSubdued,
-                                thumbColor: SpotifyTokens.textBase,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 6,
-                                ),
-                                overlayShape: const RoundSliderOverlayShape(
-                                  overlayRadius: 12,
-                                ),
-                              ),
-                              child: Slider(value: progress, onChanged: onSeek),
+                            child: _MockSlider(
+                              value: progress,
+                              onChanged: onSeek,
                             ),
                           ),
                           const SizedBox(width: 8),
                           SizedBox(
-                            width: 50,
-                            child: Text(
-                              _time(duration),
-                              style: theme.textTheme.labelSmall,
-                            ),
+                            width: SpotifyTokens.playerTimeWidth,
+                            child: _timeText(_time(duration)),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: <Widget>[
-                      _PlayerIcon(
-                        icon: Icons.now_widgets_outlined,
-                        active: panel == _MockPanel.nowPlaying,
-                        onTap: onNowPlaying,
-                      ),
-                      if (!narrow)
+                SizedBox(
+                  width: sideWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        _PlayerIcon(
+                          icon: Icons.now_widgets_outlined,
+                          active: panel == _MockPanel.nowPlaying,
+                          onTap: onNowPlaying,
+                        ),
+                        const SizedBox(width: 12),
                         _PlayerIcon(
                           icon: Icons.lyrics_outlined,
                           onTap: onLyrics,
                         ),
-                      _PlayerIcon(
-                        icon: Icons.queue_music,
-                        active: panel == _MockPanel.queue,
-                        onTap: onQueue,
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(
-                        Icons.volume_up_outlined,
-                        size: 20,
-                        color: SpotifyTokens.textSubdued,
-                      ),
-                      if (!compact) ...<Widget>[
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 12),
+                        _PlayerIcon(
+                          icon: Icons.queue_music,
+                          active: panel == _MockPanel.queue,
+                          onTap: onQueue,
+                        ),
+                        const SizedBox(width: 12),
                         SizedBox(
-                          width: 93,
-                          child: SliderTheme(
-                            data: SliderThemeData(
-                              trackHeight: 4,
-                              activeTrackColor: SpotifyTokens.textBase,
-                              inactiveTrackColor:
-                                  SpotifyTokens.essentialSubdued,
-                              thumbColor: SpotifyTokens.textBase,
-                              thumbShape: const RoundSliderThumbShape(
-                                enabledThumbRadius: 6,
-                              ),
-                              overlayShape: const RoundSliderOverlayShape(
-                                overlayRadius: 12,
-                              ),
+                          width: 32,
+                          height: 32,
+                          child: IconButton(
+                            tooltip: volume == 0 ? '取消静音' : '静音',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
                             ),
-                            child: Slider(value: volume, onChanged: onVolume),
+                            icon: Icon(
+                              volume == 0
+                                  ? Icons.volume_off_outlined
+                                  : volume < .5
+                                  ? Icons.volume_down_outlined
+                                  : Icons.volume_up_outlined,
+                              size: 20,
+                              color: SpotifyTokens.textSubdued,
+                            ),
+                            onPressed: () => onVolume(volume == 0 ? .8 : 0),
                           ),
                         ),
-                      ],
-                      if (!narrow)
+                        if (showVolume) ...<Widget>[
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: SpotifyTokens.playerVolumeSliderWidth,
+                            child: _MockSlider(
+                              value: volume,
+                              onChanged: onVolume,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 12),
                         _PlayerIcon(
                           icon: Icons.fullscreen,
                           onTap: onFullscreen,
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _MockSlider extends StatefulWidget {
+  const _MockSlider({required this.value, required this.onChanged});
+
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_MockSlider> createState() => _MockSliderState();
+}
+
+class _MockSliderState extends State<_MockSlider> {
+  bool _hovered = false;
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _hovered || _dragging;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: SliderTheme(
+        data: SliderThemeData(
+          trackHeight: 4,
+          activeTrackColor: active
+              ? SpotifyTokens.green
+              : SpotifyTokens.textBase,
+          inactiveTrackColor: SpotifyTokens.sliderTrack,
+          thumbColor: SpotifyTokens.textBase,
+          trackShape: const RectangularSliderTrackShape(),
+          thumbShape: RoundSliderThumbShape(
+            enabledThumbRadius: active ? 6 : 0,
+            disabledThumbRadius: 0,
+          ),
+          overlayShape: RoundSliderOverlayShape(overlayRadius: active ? 12 : 0),
+          overlayColor: Colors.transparent,
+        ),
+        child: Slider(
+          value: widget.value.clamp(0.0, 1.0),
+          onChangeStart: (_) => setState(() => _dragging = true),
+          onChangeEnd: (_) => setState(() => _dragging = false),
+          onChanged: widget.onChanged,
+        ),
       ),
     );
   }
@@ -2229,6 +2832,18 @@ class _MockFullscreen extends StatelessWidget {
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
+  Widget _timeText(String value, {bool alignRight = false}) {
+    return Text(
+      value,
+      textAlign: alignRight ? TextAlign.right : TextAlign.left,
+      style: const TextStyle(
+        color: Color(0xB3FFFFFF),
+        fontSize: 12,
+        fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final maxMs = duration.inMilliseconds;
@@ -2236,13 +2851,26 @@ class _MockFullscreen extends StatelessWidget {
         ? 0.0
         : (position.inMilliseconds / maxMs).clamp(0.0, 1.0);
     return ColoredBox(
-      color: SpotifyTokens.black,
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: showLyrics
-                ? ListView(
-                    padding: const EdgeInsets.fromLTRB(96, 96, 96, 220),
+      color: showLyrics
+          ? SpotifyTokens.lyricsBackground
+          : SpotifyTokens.backgroundBase,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final height = constraints.maxHeight;
+          final artSize = (height * .26).clamp(160.0, 320.0);
+          final titleSize = (height * .06).clamp(32.0, 72.0);
+          final artistSize = (height * .024).clamp(16.0, 24.0);
+          return Stack(
+            children: <Widget>[
+              if (showLyrics)
+                Positioned.fill(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      64,
+                      height * .25,
+                      64,
+                      height * .45,
+                    ),
                     children: const <Widget>[
                       Text(
                         '这里是歌词\n\n'
@@ -2251,188 +2879,360 @@ class _MockFullscreen extends StatelessWidget {
                         '第三行歌词\n'
                         '第四行歌词\n'
                         '第五行歌词',
-                        textAlign: TextAlign.center,
                         style: TextStyle(
                           color: SpotifyTokens.textBase,
                           fontSize: 32,
-                          height: 1.5,
+                          height: 1.3,
                           fontWeight: FontWeight.w700,
+                          letterSpacing: -.32,
                         ),
                       ),
                     ],
-                  )
-                : Center(
-                    child: MockArtwork(
-                      color: track.color,
-                      icon: Icons.music_note,
-                      size: 420,
-                      radius: SpotifyTokens.radiusLarger2All,
-                    ),
                   ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            top: 20,
-            child: Row(
-              children: <Widget>[
-                IconButton(
-                  tooltip: '退出全屏',
-                  icon: const Icon(
-                    Icons.keyboard_arrow_down,
-                    color: SpotifyTokens.textBase,
-                    size: 32,
-                  ),
-                  onPressed: onClose,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '正在播放',
-                    style: TextStyle(
-                      color: SpotifyTokens.textBase,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                )
+              else
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: <Color>[
+                          track.color.withValues(alpha: .9),
+                          SpotifyTokens.backgroundBase,
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: showLyrics ? '显示封面' : '显示歌词',
-                  icon: Icon(
-                    showLyrics ? Icons.album : Icons.lyrics_outlined,
-                    color: SpotifyTokens.textBase,
+              if (!showLyrics)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: .72),
+                        ],
+                        stops: const <double>[.4, 1],
+                      ),
+                    ),
                   ),
-                  onPressed: onToggleLyrics,
                 ),
-              ],
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              color: Colors.black.withValues(alpha: .45),
-              padding: const EdgeInsets.fromLTRB(32, 24, 32, 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              track.title,
-                              style: const TextStyle(
-                                color: SpotifyTokens.textBase,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(48, 40, 48, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              const Text(
+                                '播放自',
+                                style: TextStyle(
+                                  color: Color(0xB3FFFFFF),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                track.album,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: SpotifyTokens.textBase,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (showLyrics)
+                          IconButton(
+                            tooltip: '显示封面',
+                            icon: const Icon(
+                              Icons.album,
+                              color: SpotifyTokens.textBase,
+                            ),
+                            onPressed: onToggleLyrics,
+                          ),
+                      ],
+                    ),
+                    Expanded(
+                      child: showLyrics
+                          ? const SizedBox.shrink()
+                          : Align(
+                              alignment: Alignment.bottomLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 32),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: <Widget>[
+                                    MockArtwork(
+                                      color: track.color,
+                                      icon: Icons.music_note,
+                                      size: artSize,
+                                      radius: SpotifyTokens.radiusLarger2All,
+                                      shadow: const <BoxShadow>[
+                                        BoxShadow(
+                                          color: Color(0x80000000),
+                                          blurRadius: 48,
+                                          offset: Offset(0, 8),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(width: 32),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 8,
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            Text(
+                                              track.title,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: SpotifyTokens.textBase,
+                                                fontSize: titleSize,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: -titleSize * .04,
+                                                height: 1.05,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              track.artist,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: const Color(0xB3FFFFFF),
+                                                fontSize: artistSize,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            Text(
-                              track.artist,
-                              style: const TextStyle(
-                                color: SpotifyTokens.textSubdued,
-                                fontSize: 14,
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            SizedBox(
+                              width: SpotifyTokens.playerTimeWidth,
+                              child: _timeText(
+                                _time(position),
+                                alignRight: true,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _MockSlider(
+                                value: progress,
+                                onChanged: onSeek,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: SpotifyTokens.playerTimeWidth,
+                              child: _timeText(_time(duration)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Row(
+                                children: <Widget>[
+                                  SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: IconButton(
+                                      tooltip: '添加到播放列表',
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 40,
+                                            height: 40,
+                                          ),
+                                      icon: const Icon(
+                                        Icons.add_circle_outline,
+                                        size: 24,
+                                      ),
+                                      color: const Color(0xB3FFFFFF),
+                                      onPressed: () {},
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                _FullscreenIcon(
+                                  icon: Icons.shuffle,
+                                  active: false,
+                                  onTap: () {},
+                                ),
+                                const SizedBox(width: 24),
+                                _FullscreenIcon(
+                                  icon: Icons.skip_previous,
+                                  onTap: onPrevious,
+                                ),
+                                const SizedBox(width: 32),
+                                Material(
+                                  color: SpotifyTokens.textBase,
+                                  shape: const CircleBorder(),
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: onTogglePlay,
+                                    child: SizedBox.square(
+                                      dimension: 56,
+                                      child: Icon(
+                                        playing
+                                            ? Icons.pause
+                                            : Icons.play_arrow,
+                                        color: SpotifyTokens.black,
+                                        size: 32,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 32),
+                                _FullscreenIcon(
+                                  icon: Icons.skip_next,
+                                  onTap: onNext,
+                                ),
+                                const SizedBox(width: 24),
+                                _FullscreenIcon(
+                                  icon: Icons.repeat,
+                                  onTap: () {},
+                                ),
+                              ],
+                            ),
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: <Widget>[
+                                  if (!showLyrics)
+                                    SizedBox(
+                                      width: 32,
+                                      height: 40,
+                                      child: IconButton(
+                                        tooltip: '显示歌词',
+                                        padding: EdgeInsets.zero,
+                                        constraints:
+                                            const BoxConstraints.tightFor(
+                                              width: 32,
+                                              height: 40,
+                                            ),
+                                        icon: const Icon(
+                                          Icons.lyrics_outlined,
+                                          size: 20,
+                                        ),
+                                        color: const Color(0xB3FFFFFF),
+                                        onPressed: onToggleLyrics,
+                                      ),
+                                    ),
+                                  const SizedBox(width: 16),
+                                  SizedBox(
+                                    width: 32,
+                                    height: 40,
+                                    child: IconButton(
+                                      tooltip: '音量',
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 32,
+                                            height: 40,
+                                          ),
+                                      icon: const Icon(
+                                        Icons.volume_up_outlined,
+                                        size: 24,
+                                      ),
+                                      color: const Color(0xB3FFFFFF),
+                                      onPressed: () {},
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  SizedBox(
+                                    width: 32,
+                                    height: 40,
+                                    child: IconButton(
+                                      tooltip: '退出全屏',
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 32,
+                                            height: 40,
+                                          ),
+                                      icon: const Icon(
+                                        Icons.fullscreen_exit,
+                                        size: 24,
+                                      ),
+                                      color: const Color(0xB3FFFFFF),
+                                      onPressed: onClose,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.favorite_border),
-                        color: SpotifyTokens.textSubdued,
-                        onPressed: () {},
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.more_horiz),
-                        color: SpotifyTokens.textSubdued,
-                        onPressed: () {},
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: <Widget>[
-                      SizedBox(
-                        width: 50,
-                        child: Text(
-                          _time(position),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            color: SpotifyTokens.textSubdued,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Slider(value: progress, onChanged: onSeek),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 50,
-                        child: Text(
-                          _time(duration),
-                          style: const TextStyle(
-                            color: SpotifyTokens.textSubdued,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      IconButton(
-                        icon: const Icon(Icons.shuffle),
-                        color: SpotifyTokens.textSubdued,
-                        onPressed: () {},
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.skip_previous, size: 30),
-                        color: SpotifyTokens.textBase,
-                        onPressed: onPrevious,
-                      ),
-                      const SizedBox(width: 8),
-                      Material(
-                        color: SpotifyTokens.textBase,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: onTogglePlay,
-                          child: SizedBox.square(
-                            dimension: 48,
-                            child: Icon(
-                              playing ? Icons.pause : Icons.play_arrow,
-                              color: SpotifyTokens.black,
-                              size: 30,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.skip_next, size: 30),
-                        color: SpotifyTokens.textBase,
-                        onPressed: onNext,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.repeat),
-                        color: SpotifyTokens.textSubdued,
-                        onPressed: () {},
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FullscreenIcon extends StatelessWidget {
+  const _FullscreenIcon({
+    required this.icon,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        icon: Icon(icon, size: 24),
+        color: active ? SpotifyTokens.green : const Color(0xB3FFFFFF),
+        onPressed: onTap,
       ),
     );
   }
