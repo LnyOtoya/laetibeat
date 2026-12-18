@@ -200,7 +200,7 @@ void main() {
   );
 
   test(
-    'track fade-in configures the filter and clears it after elapsed',
+    'track fade-in applies the filter and disabling fade clears it',
     () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         kFadeEnabledKey: true,
@@ -242,6 +242,10 @@ void main() {
       expect(backend.fadeIn, const Duration(milliseconds: 100));
 
       backend._position.add(const Duration(milliseconds: 120));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(backend.fadeIn, const Duration(milliseconds: 100));
+
+      container.read(fadeSettingsProvider.notifier).setEnabled(false);
       await _waitUntil(() => backend.fadeIn == Duration.zero);
       expect(backend.fadeOutDuration, isNull);
     },

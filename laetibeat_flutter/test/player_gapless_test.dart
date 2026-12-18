@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/core/playback/playback_backend.dart';
 import 'package:laetibeat/core/providers/playback_backend_provider.dart';
+import 'package:laetibeat/features/player/playback_session_tracker.dart';
+import 'package:laetibeat/features/player/playback_stats.dart';
 import 'package:laetibeat/features/player/player_provider.dart';
 import 'package:laetibeat/features/settings/gapless_settings.dart';
 import 'package:laetibeat/features/settings/persistence.dart';
@@ -137,6 +139,19 @@ class _FakeGaplessBackend
     openedTrack = next;
     _autoAdvanced.add(next.token!);
   }
+
+  void emitPosition(Duration position) {
+    _position.add(position);
+  }
+}
+
+class _FakePlaybackStatsService extends PlaybackStatsService {
+  final List<PlaySessionEvent> events = <PlaySessionEvent>[];
+
+  @override
+  Future<void> record(PlaySessionEvent event) async {
+    events.add(event);
+  }
 }
 
 class _MemoryPlaybackSnapshotStore extends PlaybackSnapshotStore {
@@ -175,6 +190,7 @@ Future<void> _waitUntil(bool Function() condition) async {
 Future<ProviderContainer> _createContainer(
   _FakeGaplessBackend backend, {
   Map<String, Object> preferences = const <String, Object>{},
+  PlaybackStatsService? statsService,
 }) async {
   SharedPreferences.setMockInitialValues(preferences);
   final prefs = await SharedPreferences.getInstance();
@@ -185,6 +201,8 @@ Future<ProviderContainer> _createContainer(
       playbackSnapshotStoreProvider.overrideWithValue(
         _MemoryPlaybackSnapshotStore(),
       ),
+      if (statsService != null)
+        playbackStatsServiceProvider.overrideWithValue(statsService),
     ],
   );
   container.read(gaplessSettingsProvider);
@@ -225,6 +243,47 @@ void main() {
     expect(container.read(playerProvider).isPlaying, isTrue);
     expect(backend.queuedAfterToken, isNot(firstToken));
   });
+
+  test(
+    'records listening stats for tracks advanced by gapless playback',
+    () async {
+      final backend = _FakeGaplessBackend();
+      final stats = _FakePlaybackStatsService();
+      final container = await _createContainer(backend, statsService: stats);
+      addTearDown(container.dispose);
+
+      final player = container.read(playerProvider.notifier);
+      player.load(
+        <rust.UiTrack>[_track(0), _track(1), _track(2)],
+        0,
+        source: 'test',
+      );
+      await _waitUntil(() => backend.queuedTrack != null);
+      backend.simulateAutoAdvance();
+      await _waitUntil(() => container.read(playerProvider).currentIndex == 1);
+      await _waitUntil(
+        () =>
+            backend.queuedTrack != null &&
+            backend.queuedTrack!.uri.endsWith('track-2.mp3'),
+      );
+
+      for (var second = 1; second <= 30; second++) {
+        backend.emitPosition(Duration(seconds: second));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      backend.simulateAutoAdvance();
+      await _waitUntil(
+        () => stats.events.any((event) => event.trackId == 'track-1'),
+      );
+
+      final event = stats.events.firstWhere(
+        (event) => event.trackId == 'track-1',
+      );
+      expect(event.source, 'local');
+      expect(event.listenedMs, 30000);
+      expect(event.completed, isTrue);
+    },
+  );
 
   test(
     'does not preload the next track while repeat single is active',

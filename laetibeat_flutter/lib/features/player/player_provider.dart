@@ -15,6 +15,7 @@ import '../home/recommendation_provider.dart';
 import '../settings/fade_settings.dart';
 import '../settings/gapless_settings.dart';
 import '../settings/lx_settings.dart';
+import '../settings/mode_host.dart';
 import '../online/online_provider.dart';
 import '../online/online_settings.dart';
 import '../../core/playback/playback_backend.dart';
@@ -349,7 +350,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final clamped = (total > Duration.zero && p > total) ? total : p;
     state = state.copyWith(position: clamped);
     _sessionTracker.onPosition(clamped);
-    _maybeFinishFadeIn(clamped);
     _maybeFadeOutAtTrackEnd(clamped, total);
   }
 
@@ -1101,7 +1101,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
         resolved.copyWith(token: token),
       );
       _preparedGaplessNext = prepared;
-      _clearFadeOutForGapless();
       await controller.setNextTrack(
         prepared.playbackTrack,
         afterToken: currentToken,
@@ -1148,6 +1147,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _currentPlaybackOrigin = playbackTrack.playbackOrigin;
     _sessionTracker.onCompleted();
     _sessionTracker.onTrackChanged(track);
+    _sessionTracker.onPlaying(true);
     _sessionTracker.setNeteaseScrobbleEligible(_currentNeteaseScrobbleEligible);
     _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
     state = state.copyWith(
@@ -1205,42 +1205,28 @@ class PlayerNotifier extends Notifier<PlayerState> {
     await _pushFadeEffects();
   }
 
+  /// 无缝推进到下一首时：保留淡入，清掉上一首的淡出。
   void _resetFadeForTrackSwitch() {
-    _fadeInDuration = Duration.zero;
+    final fade = _fadeSettings;
+    _fadeInDuration = fade.enabled
+        ? _fadeDurationFromSeconds(fade.fadeInSeconds)
+        : Duration.zero;
     _fadeOutStart = null;
     _fadeOutDuration = null;
     _fadeOutTrackGeneration = null;
-    unawaited(_pushFadeEffects());
-  }
-
-  void _clearFadeOutForGapless() {
-    if (_fadeOutStart == null && _fadeOutDuration == null) return;
-    _fadeOutStart = null;
-    _fadeOutDuration = null;
-    _fadeOutTrackGeneration = null;
-    unawaited(_pushFadeEffects());
-  }
-
-  void _maybeFinishFadeIn(Duration position) {
-    if (_fadeInDuration <= Duration.zero || position < _fadeInDuration) return;
-    _fadeInDuration = Duration.zero;
     unawaited(_pushFadeEffects());
   }
 
   void _onFadeSettingsChanged(FadeSettings fade) {
     if (!_mediaLoaded) return;
-    final position = state.position;
-    final desiredFadeIn = fade.enabled
+    _fadeInDuration = fade.enabled
         ? _fadeDurationFromSeconds(fade.fadeInSeconds)
-        : Duration.zero;
-    _fadeInDuration = desiredFadeIn > Duration.zero && position < desiredFadeIn
-        ? desiredFadeIn
         : Duration.zero;
     _fadeOutStart = null;
     _fadeOutDuration = null;
     _fadeOutTrackGeneration = null;
     unawaited(_pushFadeEffects());
-    _maybeFadeOutAtTrackEnd(position, state.duration);
+    _maybeFadeOutAtTrackEnd(state.position, state.duration);
   }
 
   Future<void> _playAfterOpen(int commandGeneration) async {
@@ -1269,8 +1255,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   void _maybeFadeOutAtTrackEnd(Duration position, Duration duration) {
     if (!_mediaLoaded || !state.isPlaying || duration <= Duration.zero) return;
-    // 已预装载下一首时由引擎直接无缝推进，不能提前把声音淡到 0。
-    if (_gaplessEnabled && _preparedGaplessNext != null) return;
     if (_fadeOutDuration != null) return;
     final fade = _fadeSettings;
     if (!fade.enabled || fade.fadeOutSeconds <= 0) return;
@@ -1323,7 +1307,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
     bool refreshLx = false,
   }) async {
     if (t.source == 'netease' || t.source == 'qq') {
-      final baseUrl = ref.read(onlineBaseUrlProvider);
+      var baseUrl = ref.read(onlineBaseUrlProvider);
+      if (baseUrl.isEmpty) {
+        // 应用刚启动或 sidecar 正在重启时，等待就绪再解析直链。
+        await ref.read(modeHostProvider.notifier).waitUntilReady();
+        baseUrl = ref.read(onlineBaseUrlProvider);
+      }
       if (baseUrl.isEmpty) {
         throw StateError('请先在设置中配置在线音源服务');
       }
