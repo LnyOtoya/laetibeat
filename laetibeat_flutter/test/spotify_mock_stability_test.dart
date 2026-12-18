@@ -277,17 +277,28 @@ void main() {
         _expectNoErrors(tester, 'right resize max');
         expect(tester.getSize(_right).width, inInclusiveRange(280, 420.1));
 
-        await tester.drag(_rightResizer, const Offset(500, 0));
+        final maxWidth = tester.getSize(_right).width;
+        await tester.drag(_rightResizer, Offset(maxWidth - 280, 0));
         await tester.pumpAndSettle();
         _expectNoErrors(tester, 'right resize min');
         expect(tester.getSize(_right).width, closeTo(280, .1));
+
+        // Dragging further right collapses the right panel.
+        await tester.drag(_rightResizer, const Offset(400, 0));
+        await tester.pumpAndSettle();
+        _expectNoErrors(tester, 'right collapse via drag');
+        expect(_right, findsNothing);
+        await tester.tap(find.byIcon(Icons.now_widgets_outlined));
+        await tester.pumpAndSettle();
+        expect(_right, findsOneWidget);
+        _expectNoErrors(tester, 'reopen right panel');
       }
 
       if (initiallyCollapsed) {
         // Collapsed sidebar leaves room for both main and Now Playing, and
         // the right panel can be resized to its bounds.
         expect(_right, findsOneWidget);
-        expect(_leftResizer, findsNothing);
+        expect(_leftResizer, findsOneWidget);
         await resizeRightToMaxAndMin();
 
         await tester.tap(find.byTooltip('展开音乐库'));
@@ -310,7 +321,7 @@ void main() {
       await tester.pumpAndSettle();
       _expectNoErrors(tester, 'left collapse via drag');
       expect(tester.getSize(_library).width, closeTo(72, .1));
-      expect(_leftResizer, findsNothing);
+      expect(_leftResizer, findsOneWidget);
 
       // Collapsed library leaves room for the right panel; resize it.
       expect(_right, findsOneWidget);

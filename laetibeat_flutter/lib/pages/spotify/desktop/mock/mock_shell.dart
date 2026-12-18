@@ -226,7 +226,9 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
   double? _lastWindowWidth;
   bool _rightVisible = true;
   double _leftWidth = 280;
+  double _leftDragWidth = 280;
   double? _rightWidth;
+  double _rightDragWidth = 300;
   _MockPanel _panel = _MockPanel.nowPlaying;
   bool _fullscreen = false;
   bool _fullscreenLyrics = false;
@@ -1245,31 +1247,36 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                           : null,
                                     ),
                                   ),
-                                  if (!collapsed)
-                                    _MockResizer(
-                                      key: const ValueKey<String>(
-                                        'spotify-mock-resizer-left',
-                                      ),
-                                      onDrag: (delta) {
-                                        final next = _leftWidth + delta;
-                                        if (next < 200) {
-                                          setState(() {
-                                            _leftCollapsed = true;
-                                            _leftWidth =
-                                                SpotifyTokens.sidebarWidth;
-                                          });
-                                        } else {
-                                          setState(
-                                            () => _leftWidth = next.clamp(
-                                              SpotifyTokens.sidebarWidth,
-                                              400.0,
-                                            ),
+                                  _MockResizer(
+                                    key: const ValueKey<String>(
+                                      'spotify-mock-resizer-left',
+                                    ),
+                                    onDragStart: () {
+                                      _leftDragWidth = _leftCollapsed
+                                          ? SpotifyTokens.sidebarCollapsedWidth
+                                          : _leftWidth;
+                                    },
+                                    onDrag: (delta) {
+                                      _leftDragWidth = (_leftDragWidth + delta)
+                                          .clamp(72.0, 400.0);
+                                      final next = _leftDragWidth;
+                                      if (next < 200) {
+                                        setState(() {
+                                          _leftCollapsed = true;
+                                          _leftWidth =
+                                              SpotifyTokens.sidebarWidth;
+                                        });
+                                      } else {
+                                        setState(() {
+                                          _leftCollapsed = false;
+                                          _leftWidth = next.clamp(
+                                            SpotifyTokens.sidebarWidth,
+                                            400.0,
                                           );
-                                        }
-                                      },
-                                    )
-                                  else
-                                    const SizedBox(width: 8),
+                                        });
+                                      }
+                                    },
+                                  ),
                                   Expanded(
                                     child: _MockMainPanel(
                                       key: const ValueKey<String>(
@@ -1287,10 +1294,26 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
                                       key: const ValueKey<String>(
                                         'spotify-mock-resizer-right',
                                       ),
-                                      onDrag: (delta) => setState(
-                                        () => _rightWidth = (rightWidth - delta)
-                                            .clamp(280.0, rightLimit),
-                                      ),
+                                      onDragStart: () {
+                                        _rightDragWidth = rightWidth;
+                                      },
+                                      onDrag: (delta) {
+                                        final next = (_rightDragWidth - delta)
+                                            .clamp(0.0, rightLimit);
+                                        _rightDragWidth = next;
+                                        if (next < 200) {
+                                          setState(() {
+                                            _rightVisible = false;
+                                          });
+                                        } else {
+                                          setState(
+                                            () => _rightWidth = next.clamp(
+                                              280.0,
+                                              rightLimit,
+                                            ),
+                                          );
+                                        }
+                                      },
                                     ),
                                     SizedBox(
                                       key: const ValueKey<String>(
@@ -1974,9 +1997,10 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
 }
 
 class _MockResizer extends StatefulWidget {
-  const _MockResizer({super.key, required this.onDrag});
+  const _MockResizer({super.key, required this.onDrag, this.onDragStart});
 
   final ValueChanged<double> onDrag;
+  final VoidCallback? onDragStart;
 
   @override
   State<_MockResizer> createState() => _MockResizerState();
@@ -1993,6 +2017,7 @@ class _MockResizerState extends State<_MockResizer> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) => widget.onDragStart?.call(),
         onHorizontalDragUpdate: (details) => widget.onDrag(details.delta.dx),
         child: SizedBox(
           width: 8,
