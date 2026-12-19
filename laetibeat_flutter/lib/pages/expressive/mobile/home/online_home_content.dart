@@ -304,7 +304,7 @@ final _seedRecommendationProvider =
       }
       final token = await ref.watch(onlineTokenProvider.future);
 
-      final source = ref.read(appModeProvider).hostId ?? 'netease';
+      final source = ref.watch(appModeProvider).hostId ?? 'netease';
       final current = ref.read(playerProvider).current;
       rust.UiTrack? seed;
       if (current != null && current.source == source) {
