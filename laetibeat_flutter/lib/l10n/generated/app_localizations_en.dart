@@ -568,6 +568,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get equalizerPresetTrebleBoost => 'Treble Boost';
 
   @override
+  String get mseb => 'MSEB';
+
+  @override
+  String get msebEnabled => 'Enable MSEB';
+
+  @override
+  String get msebSupporting =>
+      'Parametric tone controls inspired by MageSound 8-Ball';
+
+  @override
+  String get msebExclusiveHint =>
+      'MSEB and the 10-band equalizer are mutually exclusive';
+
+  @override
+  String get msebReset => 'Reset MSEB';
+
+  @override
+  String get msebPresets => 'MSEB presets';
+
+  @override
+  String get msebPresetFlat => 'Flat';
+
+  @override
+  String get msebPresetVocal => 'Vocal';
+
+  @override
+  String get msebPresetWarm => 'Warm';
+
+  @override
+  String get msebPresetBright => 'Bright';
+
+  @override
+  String get msebBandTemperature => 'Temperature';
+
+  @override
+  String get msebBandBassExtension => 'Bass ext.';
+
+  @override
+  String get msebBandBassTexture => 'Bass texture';
+
+  @override
+  String get msebBandNoteThickness => 'Thickness';
+
+  @override
+  String get msebBandVocals => 'Vocals';
+
+  @override
+  String get msebBandFemaleOvertones => 'Overtones';
+
+  @override
+  String get msebBandSibilanceLf => 'Sibilance L';
+
+  @override
+  String get msebBandSibilanceHf => 'Sibilance H';
+
+  @override
+  String get msebBandImpulseResponse => 'Impulse';
+
+  @override
+  String get msebBandAir => 'Air';
+
+  @override
   String get loudnessNormalization => 'Loudness normalization';
 
   @override

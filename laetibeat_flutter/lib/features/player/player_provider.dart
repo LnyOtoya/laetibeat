@@ -18,6 +18,7 @@ import '../settings/gapless_settings.dart';
 import '../settings/loudness_settings.dart';
 import '../settings/lx_settings.dart';
 import '../settings/mode_host.dart';
+import '../settings/mseb_settings.dart';
 import '../settings/spatial_settings.dart';
 import '../online/online_provider.dart';
 import '../online/online_settings.dart';
@@ -246,8 +247,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _backend = ref.read(playbackBackendProvider);
     // 提前初始化并应用持久化的音效设置，避免启动后直到打开设置页才生效。
     ref.read(equalizerSettingsProvider);
+    ref.read(msebSettingsProvider);
     ref.read(loudnessSettingsProvider);
     ref.read(spatialSettingsProvider);
+    if (ref.read(equalizerSettingsProvider).enabled &&
+        ref.read(msebSettingsProvider).enabled) {
+      ref.read(msebSettingsProvider.notifier).setEnabled(false);
+    }
     _gaplessEnabled = ref.read(gaplessSettingsProvider).enabled;
     ref.listen<bool>(
       gaplessSettingsProvider.select((settings) => settings.enabled),

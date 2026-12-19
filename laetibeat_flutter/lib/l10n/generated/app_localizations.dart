@@ -1166,6 +1166,126 @@ abstract class AppLocalizations {
   /// **'Treble Boost'**
   String get equalizerPresetTrebleBoost;
 
+  /// No description provided for @mseb.
+  ///
+  /// In en, this message translates to:
+  /// **'MSEB'**
+  String get mseb;
+
+  /// No description provided for @msebEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable MSEB'**
+  String get msebEnabled;
+
+  /// No description provided for @msebSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Parametric tone controls inspired by MageSound 8-Ball'**
+  String get msebSupporting;
+
+  /// No description provided for @msebExclusiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'MSEB and the 10-band equalizer are mutually exclusive'**
+  String get msebExclusiveHint;
+
+  /// No description provided for @msebReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset MSEB'**
+  String get msebReset;
+
+  /// No description provided for @msebPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'MSEB presets'**
+  String get msebPresets;
+
+  /// No description provided for @msebPresetFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get msebPresetFlat;
+
+  /// No description provided for @msebPresetVocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal'**
+  String get msebPresetVocal;
+
+  /// No description provided for @msebPresetWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get msebPresetWarm;
+
+  /// No description provided for @msebPresetBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright'**
+  String get msebPresetBright;
+
+  /// No description provided for @msebBandTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get msebBandTemperature;
+
+  /// No description provided for @msebBandBassExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass ext.'**
+  String get msebBandBassExtension;
+
+  /// No description provided for @msebBandBassTexture.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass texture'**
+  String get msebBandBassTexture;
+
+  /// No description provided for @msebBandNoteThickness.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get msebBandNoteThickness;
+
+  /// No description provided for @msebBandVocals.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocals'**
+  String get msebBandVocals;
+
+  /// No description provided for @msebBandFemaleOvertones.
+  ///
+  /// In en, this message translates to:
+  /// **'Overtones'**
+  String get msebBandFemaleOvertones;
+
+  /// No description provided for @msebBandSibilanceLf.
+  ///
+  /// In en, this message translates to:
+  /// **'Sibilance L'**
+  String get msebBandSibilanceLf;
+
+  /// No description provided for @msebBandSibilanceHf.
+  ///
+  /// In en, this message translates to:
+  /// **'Sibilance H'**
+  String get msebBandSibilanceHf;
+
+  /// No description provided for @msebBandImpulseResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Impulse'**
+  String get msebBandImpulseResponse;
+
+  /// No description provided for @msebBandAir.
+  ///
+  /// In en, this message translates to:
+  /// **'Air'**
+  String get msebBandAir;
+
   /// No description provided for @loudnessNormalization.
   ///
   /// In en, this message translates to:

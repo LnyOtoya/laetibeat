@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/playback/audio_effects.dart';
 import '../../core/providers/playback_backend_provider.dart';
+import 'mseb_settings.dart';
 import 'persistence.dart' show sharedPreferencesProvider;
 
 const String kEqualizerEnabledKey = 'audio.equalizer.enabled';
@@ -144,6 +145,10 @@ class EqualizerSettingsNotifier extends Notifier<EqualizerSettings> {
   }
 
   void setEnabled(bool enabled) {
+    if (enabled) {
+      // MSEB 与十段图形均衡器互斥。
+      ref.read(msebSettingsProvider.notifier).setEnabled(false);
+    }
     final next = state.copyWith(enabled: enabled);
     state = next;
     unawaited(

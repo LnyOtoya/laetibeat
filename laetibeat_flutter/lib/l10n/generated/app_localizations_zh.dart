@@ -557,6 +557,66 @@ class AppLocalizationsZh extends AppLocalizations {
   String get equalizerPresetTrebleBoost => '高音增强';
 
   @override
+  String get mseb => 'MSEB';
+
+  @override
+  String get msebEnabled => '启用 MSEB';
+
+  @override
+  String get msebSupporting => 'MageSound 8-Ball 风格的参数音色调音';
+
+  @override
+  String get msebExclusiveHint => 'MSEB 与十段均衡器互斥，开启一个会关闭另一个';
+
+  @override
+  String get msebReset => '重置 MSEB';
+
+  @override
+  String get msebPresets => 'MSEB 预设';
+
+  @override
+  String get msebPresetFlat => '平直';
+
+  @override
+  String get msebPresetVocal => '人声';
+
+  @override
+  String get msebPresetWarm => '温暖';
+
+  @override
+  String get msebPresetBright => '清亮';
+
+  @override
+  String get msebBandTemperature => '整体冷暖';
+
+  @override
+  String get msebBandBassExtension => '低频延伸';
+
+  @override
+  String get msebBandBassTexture => '低频质感';
+
+  @override
+  String get msebBandNoteThickness => '音符厚度';
+
+  @override
+  String get msebBandVocals => '人声';
+
+  @override
+  String get msebBandFemaleOvertones => '女声泛音';
+
+  @override
+  String get msebBandSibilanceLf => '低频齿音';
+
+  @override
+  String get msebBandSibilanceHf => '高频齿音';
+
+  @override
+  String get msebBandImpulseResponse => '瞬态响应';
+
+  @override
+  String get msebBandAir => '空气感';
+
+  @override
   String get loudnessNormalization => '响度均衡';
 
   @override

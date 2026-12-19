@@ -19,6 +19,7 @@ class MpvAudioBackend
         FadeEffectsController,
         LoudnessController,
         SpatialEffectsController,
+        MsebController,
         UserPauseSource,
         AudioDuckController,
         GaplessPlaybackController {
@@ -122,6 +123,8 @@ class MpvAudioBackend
   double _stereoWidenIntensity = 0.5;
   bool _surroundEnabled = false;
   double _surroundIntensity = 0.5;
+  bool _msebEnabled = false;
+  List<double> _msebValues = List<double>.filled(MsebBand.values.length, 0);
   Future<void> _loudnessConfigTail = Future<void>.value();
   Future<void> _effectWriteTail = Future<void>.value();
 
@@ -431,6 +434,7 @@ class MpvAudioBackend
   @override
   Future<void> setEqualizerEnabled(bool enabled) async {
     _equalizerEnabled = enabled;
+    if (enabled) _msebEnabled = false;
     await _applyAudioEffects();
   }
 
@@ -540,6 +544,117 @@ class MpvAudioBackend
     await _applyAudioEffects();
   }
 
+  @override
+  Future<void> configureMseb({
+    required bool enabled,
+    required List<double> values,
+  }) async {
+    final normalized = List<double>.filled(MsebBand.values.length, 0);
+    for (var i = 0; i < normalized.length; i++) {
+      final value = i < values.length ? values[i] : 0.0;
+      normalized[i] = value.clamp(-1.0, 1.0).toDouble();
+    }
+    if (_msebEnabled == enabled && _listEqualsDouble(_msebValues, normalized)) {
+      return;
+    }
+    _msebEnabled = enabled;
+    _msebValues = normalized;
+    if (enabled) _equalizerEnabled = false;
+    await _applyAudioEffects();
+  }
+
+  List<mpv.AudioEffect> _buildMsebEffects() {
+    final v = _msebValues;
+    double value(int index) => v[index];
+    final temperature = value(MsebBand.overallTemperature.index);
+    return <mpv.AudioEffect>[
+      // Overall temperature: warm/cool tilt via opposing low/high shelves.
+      mpv.LowshelfEffect(
+        frequency: 100,
+        gain: temperature * 4.0,
+        width: 0.7071,
+        widthType: mpv.LowshelfWidthType.q,
+      ),
+      mpv.HighshelfEffect(
+        frequency: 4000,
+        gain: -temperature * 4.0,
+        width: 0.7071,
+        widthType: mpv.HighshelfWidthType.q,
+      ),
+      // Bass extension: low shelf 70Hz Q 0.7071.
+      mpv.LowshelfEffect(
+        frequency: 70,
+        gain: value(MsebBand.bassExtension.index) * 10.0,
+        width: 0.7071,
+        widthType: mpv.LowshelfWidthType.q,
+      ),
+      // Bass texture: peaking 100Hz Q 0.85.
+      mpv.EqualizerEffect(
+        frequency: 100,
+        gain: value(MsebBand.bassTexture.index) * 10.0,
+        width: 0.85,
+        widthType: mpv.EqualizerWidthType.q,
+      ),
+      // Note thickness: peaking 200Hz Q 0.667.
+      mpv.EqualizerEffect(
+        frequency: 200,
+        gain: value(MsebBand.noteThickness.index) * 10.0,
+        width: 0.667,
+        widthType: mpv.EqualizerWidthType.q,
+      ),
+      // Vocals: peaking 650Hz Q 0.4.
+      mpv.EqualizerEffect(
+        frequency: 650,
+        gain: value(MsebBand.vocals.index) * 10.0,
+        width: 0.4,
+        widthType: mpv.EqualizerWidthType.q,
+      ),
+      // Female overtones: peaking 3000Hz Q 1.414.
+      mpv.EqualizerEffect(
+        frequency: 3000,
+        gain: value(MsebBand.femaleOvertones.index) * 10.0,
+        width: 1.414,
+        widthType: mpv.EqualizerWidthType.q,
+      ),
+      // Sibilance LF: peaking 5800Hz Q 1.0.
+      mpv.EqualizerEffect(
+        frequency: 5800,
+        gain: value(MsebBand.sibilanceLf.index) * 10.0,
+        width: 1.0,
+        widthType: mpv.EqualizerWidthType.q,
+      ),
+      // Sibilance HF: peaking 9200Hz Q 1.0.
+      mpv.EqualizerEffect(
+        frequency: 9200,
+        gain: value(MsebBand.sibilanceHf.index) * 10.0,
+        width: 1.0,
+        widthType: mpv.EqualizerWidthType.q,
+      ),
+      // Impulse response: peaking 7500Hz Q 0.4.
+      mpv.EqualizerEffect(
+        frequency: 7500,
+        gain: value(MsebBand.impulseResponse.index) * 10.0,
+        width: 0.4,
+        widthType: mpv.EqualizerWidthType.q,
+      ),
+      // Air: high shelf 10kHz Q 0.7071.
+      mpv.HighshelfEffect(
+        frequency: 10000,
+        gain: value(MsebBand.air.index) * 10.0,
+        width: 0.7071,
+        widthType: mpv.HighshelfWidthType.q,
+      ),
+    ];
+  }
+
+  static bool _listEqualsDouble(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if ((a[i] - b[i]).abs() > 0.000001) return false;
+    }
+    return true;
+  }
+
   Future<void> _applyAudioEffects() {
     // 构造当时的快照；滤波器写入串行化，避免构造/open/设置页三者竞争
     // 导致后一次写入被前一次覆盖。
@@ -557,7 +672,9 @@ class MpvAudioBackend
           lra: 11,
           linear: false,
         ),
-      if (_equalizerEnabled)
+      if (_msebEnabled)
+        ..._buildMsebEffects()
+      else if (_equalizerEnabled)
         for (var i = 0; i < _equalizerFrequencies.length; i++)
           mpv.EqualizerEffect(
             frequency: _equalizerFrequencies[i],
@@ -576,6 +693,8 @@ class MpvAudioBackend
           smooth: _surroundIntensity * 0.5,
           focus: _surroundIntensity * 0.6,
         ),
+      if (_msebEnabled)
+        mpv.AlimiterEffect(limit: 0.95, level: false, latency: true),
       if (_fadeOutStart != null && _fadeOutDuration != null)
         mpv.AfadeEffect(
           type: mpv.AfadeType.out,

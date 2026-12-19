@@ -8,6 +8,7 @@ import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
 import '../../../../../features/settings/gapless_settings.dart';
 import '../../../../../features/settings/loudness_settings.dart';
+import '../../../../../features/settings/mseb_settings.dart';
 import '../../../../../features/settings/spatial_settings.dart';
 import '../../../../../widgets/settings/audio_settings_controls.dart';
 import '../mobile_settings_section.dart';
@@ -25,6 +26,8 @@ class MobileAudioSettingsPage extends ConsumerWidget {
     final settings = ref.watch(equalizerSettingsProvider);
     final fade = ref.watch(fadeSettingsProvider);
     final gapless = ref.watch(gaplessSettingsProvider);
+    final mseb = ref.watch(msebSettingsProvider);
+    final msebNotifier = ref.read(msebSettingsProvider.notifier);
     final loudness = ref.watch(loudnessSettingsProvider);
     final loudnessNotifier = ref.read(loudnessSettingsProvider.notifier);
     final spatial = ref.watch(spatialSettingsProvider);
@@ -60,9 +63,11 @@ class MobileAudioSettingsPage extends ConsumerWidget {
                 leading: const Icon(M3EIcons.graphic_eq),
                 trailing: M3ESwitch(
                   value: settings.enabled,
-                  onChanged: (value) => ref
-                      .read(equalizerSettingsProvider.notifier)
-                      .setEnabled(value),
+                  onChanged: mseb.enabled
+                      ? null
+                      : (value) => ref
+                            .read(equalizerSettingsProvider.notifier)
+                            .setEnabled(value),
                 ),
               ),
             ],
@@ -79,6 +84,33 @@ class MobileAudioSettingsPage extends ConsumerWidget {
             onReset: settings.enabled
                 ? () => ref.read(equalizerSettingsProvider.notifier).reset()
                 : null,
+          ),
+          const SizedBox(height: 24),
+          MobileSettingsSection(
+            title: l10n.mseb,
+            children: [
+              MobileSettingsRow(
+                title: l10n.msebEnabled,
+                supportingText: l10n.msebSupporting,
+                leading: const Icon(M3EIcons.tune),
+                trailing: M3ESwitch(
+                  value: mseb.enabled,
+                  onChanged: settings.enabled
+                      ? null
+                      : (value) => msebNotifier.setEnabled(value),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          MsebSettingsPanel(
+            settings: mseb,
+            l10n: l10n,
+            interactive: mseb.enabled && !settings.enabled,
+            onPresetSelected: msebNotifier.setPreset,
+            onBandChanged: (band, value) =>
+                msebNotifier.setBandValue(band, value),
+            onReset: msebNotifier.reset,
           ),
           const SizedBox(height: 24),
           panelHeading(l10n.loudnessNormalization),

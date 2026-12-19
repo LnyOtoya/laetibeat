@@ -57,3 +57,25 @@ abstract interface class SpatialEffectsController {
     double surroundIntensity = 0.5,
   });
 }
+
+/// MSEB（MageSound 8-Ball 风格）参数均衡器的滑块顺序。
+enum MsebBand {
+  overallTemperature,
+  bassExtension,
+  bassTexture,
+  noteThickness,
+  vocals,
+  femaleOvertones,
+  sibilanceLf,
+  sibilanceHf,
+  impulseResponse,
+  air,
+}
+
+/// MSEB 调音控制。每个滑块值为归一化的 -1..1。
+abstract interface class MsebController {
+  Future<void> configureMseb({
+    required bool enabled,
+    required List<double> values,
+  });
+}

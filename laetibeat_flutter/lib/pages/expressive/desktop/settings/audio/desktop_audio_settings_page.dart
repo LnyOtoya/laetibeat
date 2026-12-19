@@ -6,6 +6,7 @@ import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
 import '../../../../../features/settings/gapless_settings.dart';
 import '../../../../../features/settings/loudness_settings.dart';
+import '../../../../../features/settings/mseb_settings.dart';
 import '../../../../../features/settings/spatial_settings.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
 import '../../../../../widgets/settings/audio_settings_controls.dart';
@@ -26,6 +27,8 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
     final gaplessNotifier = ref.read(gaplessSettingsProvider.notifier);
     final equalizer = ref.watch(equalizerSettingsProvider);
     final equalizerNotifier = ref.read(equalizerSettingsProvider.notifier);
+    final mseb = ref.watch(msebSettingsProvider);
+    final msebNotifier = ref.read(msebSettingsProvider.notifier);
     final loudness = ref.watch(loudnessSettingsProvider);
     final loudnessNotifier = ref.read(loudnessSettingsProvider.notifier);
     final spatial = ref.watch(spatialSettingsProvider);
@@ -94,7 +97,7 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
             leading: const Icon(M3EIcons.graphic_eq),
             trailing: M3ESwitch(
               value: equalizer.enabled,
-              onChanged: equalizerNotifier.setEnabled,
+              onChanged: mseb.enabled ? null : equalizerNotifier.setEnabled,
             ),
           ),
           SizedBox(height: theme.spacing.sm),
@@ -104,6 +107,28 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
             onPresetSelected: equalizerNotifier.setPreset,
             onBandGainChanged: equalizerNotifier.setBandGain,
             onReset: equalizer.enabled ? equalizerNotifier.reset : null,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
+        group(l10n.mseb, <Widget>[
+          M3EListItem(
+            headline: l10n.msebEnabled,
+            supportingText: l10n.msebSupporting,
+            leading: const Icon(M3EIcons.tune),
+            trailing: M3ESwitch(
+              value: mseb.enabled,
+              onChanged: equalizer.enabled ? null : msebNotifier.setEnabled,
+            ),
+          ),
+          SizedBox(height: theme.spacing.sm),
+          MsebSettingsPanel(
+            settings: mseb,
+            l10n: l10n,
+            interactive: mseb.enabled && !equalizer.enabled,
+            onPresetSelected: msebNotifier.setPreset,
+            onBandChanged: (band, value) =>
+                msebNotifier.setBandValue(band, value),
+            onReset: msebNotifier.reset,
           ),
         ]),
         SizedBox(height: theme.spacing.lg),

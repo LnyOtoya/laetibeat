@@ -47,4 +47,10 @@ void main() {
     expect(formatSignedDb(3), '+3 dB');
     expect(formatSignedDb(-6), '-6 dB');
   });
+
+  test('MSEB values display as signed hundred-scale values', () {
+    expect(formatMsebValue(0), '0');
+    expect(formatMsebValue(0.5), '+50');
+    expect(formatMsebValue(-0.35), '-35');
+  });
 }
