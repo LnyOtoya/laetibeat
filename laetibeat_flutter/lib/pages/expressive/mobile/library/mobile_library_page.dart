@@ -18,6 +18,7 @@ import 'online/online_detail_pages.dart';
 import 'online/online_fans_page.dart';
 import 'online/online_follows_page.dart';
 import 'online/online_level_page.dart';
+import 'online/online_music_gene_page.dart';
 import 'subsonic_songs_page.dart';
 import 'online/online_widgets.dart';
 import '../stats/online_listen_footprint_page.dart';
@@ -651,12 +652,19 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                 tooltip: '粉丝',
                 semanticLabel: '${profile.followeds} 粉丝',
               ),
-              M3EButtonGroupAction(
-                icon: const Icon(M3EIcons.star),
-                label: Text('${profile.level}'),
-                tooltip: '等级',
-                semanticLabel: '等级 ${profile.level}',
-              ),
+              if (isQq)
+                const M3EButtonGroupAction(
+                  icon: Icon(M3EIcons.fingerprint),
+                  tooltip: '音乐基因',
+                  semanticLabel: '音乐基因',
+                )
+              else
+                M3EButtonGroupAction(
+                  icon: const Icon(M3EIcons.star),
+                  label: Text('${profile.level}'),
+                  tooltip: '等级',
+                  semanticLabel: '等级 ${profile.level}',
+                ),
               M3EButtonGroupAction(
                 icon: const Icon(M3EIcons.bar_chart),
                 label: Text('$listenHours'),
@@ -685,7 +693,9 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                 case 2:
                   pushMobileRootPage(
                     context,
-                    const OnlineLevelPage(),
+                    isQq
+                        ? const OnlineMusicGenePage()
+                        : const OnlineLevelPage(),
                     name: MobileRoutes.libraryArtists,
                   );
                 case 3:

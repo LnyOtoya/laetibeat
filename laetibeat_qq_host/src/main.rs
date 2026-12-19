@@ -165,6 +165,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/user/follow", post(set_user_follow))
         .route("/api/v1/user/artist", get(user_artist))
         .route("/api/v1/user/level", get(user_level))
+        .route("/api/v1/user/music-gene", get(music_gene))
         .route("/api/v1/user/liked/songs", get(liked_song_ids))
         .route("/api/v1/user/like", post(set_song_liked))
         .route("/api/v1/user/recent/songs", get(empty_songs))
@@ -2631,6 +2632,225 @@ async fn user_artist(
         }
     }
     Ok(ok(json!({ "artist": null })))
+}
+
+fn qq_gene_base_fields(base: &Value) -> (String, String, String, String) {
+    (
+        first_string(base, &["TypeTitle", "type_title"]),
+        first_string(base, &["KeyWord", "keyword"]),
+        first_string(base, &["Slogan", "slogan"]),
+        normalize_https(&first_string(base, &["Pic", "pic"])),
+    )
+}
+
+fn qq_gene_first_base(raw: &Value, key: &str) -> Option<Value> {
+    raw.get(key)?
+        .as_array()?
+        .first()?
+        .get("Base")
+        .cloned()
+}
+
+fn qq_gene_card(raw: &Value, show_type: i64) -> Option<Value> {
+    let (kind, base): (&str, Value) = match show_type {
+        20 => ("singers", qq_gene_first_base(raw, "Singers")?),
+        30 => ("ages", qq_gene_first_base(raw, "Ages")?),
+        51 => (
+            "bpm",
+            raw.pointer("/BPM/Base").cloned()?,
+        ),
+        53 => (
+            "grooving",
+            raw.pointer("/Grooving/Base").cloned()?,
+        ),
+        54 => (
+            "personality",
+            raw.pointer("/Personality/Base").cloned()?,
+        ),
+        70 => (
+            "time_preference",
+            raw.pointer("/TimePreference/Base").cloned()?,
+        ),
+        80 => (
+            "character_color",
+            raw.pointer("/CharacterColor/Base").cloned()?,
+        ),
+        90 => {
+            let items = raw
+                .pointer("/StatusIndex/Base")
+                .and_then(Value::as_array)
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|item| {
+                            let title = first_string(item, &["TypeTitle", "title"]);
+                            if title.trim().is_empty() {
+                                return None;
+                            }
+                            let value = first_i64(item, &["Num", "num"])
+                                .map(|num| num.to_string())
+                                .unwrap_or_else(|| first_string(item, &["Num"]));
+                            Some(json!({
+                                "title": title,
+                                "value": value,
+                                "pic": normalize_https(&first_string(item, &["Pic", "pic"])),
+                                "subtitle": first_string(item, &["EnglishName", "english_name"]),
+                            }))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            if items.is_empty() {
+                return None;
+            }
+            return Some(json!({
+                "show_type": show_type,
+                "kind": "status",
+                "title": "情绪状态",
+                "keyword": "",
+                "slogan": "",
+                "pic": "",
+                "value": "",
+                "items": items,
+            }));
+        }
+        _ => return None,
+    };
+    let (title, keyword, slogan, pic) = qq_gene_base_fields(&base);
+    if title.trim().is_empty() && keyword.trim().is_empty() && slogan.trim().is_empty() {
+        return None;
+    }
+    let value = match show_type {
+        30 => raw
+            .get("Ages")
+            .and_then(Value::as_array)
+            .and_then(|list| list.first())
+            .map(|item| first_string(item, &["ChangeAgeTag"]))
+            .unwrap_or_default(),
+        51 => {
+            let min = first_i64(raw.get("BPM").unwrap_or(&Value::Null), &["MinScore"]).unwrap_or(0);
+            let max = first_i64(raw.get("BPM").unwrap_or(&Value::Null), &["MaxScore"]).unwrap_or(0);
+            if max > 0 {
+                format!("{min} - {max} BPM")
+            } else {
+                String::new()
+            }
+        }
+        _ => String::new(),
+    };
+    Some(json!({
+        "show_type": show_type,
+        "kind": kind,
+        "title": title,
+        "keyword": keyword,
+        "slogan": slogan,
+        "pic": pic,
+        "value": value,
+        "items": Vec::<Value>::new(),
+    }))
+}
+
+async fn music_gene(State(state): State<SharedState>) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let euin = user_euin(&cred);
+    let raw: Value = state
+        .client
+        .cgi(
+            "music.recommend.UserProfileSettingSvr",
+            "GetProfileReport",
+            json!({"VisitAccount": euin}),
+        )
+        .credential(cred)
+        .await
+        .map_err(upstream_error)?;
+    let card = raw.get("UserInfoCard").cloned().unwrap_or(Value::Null);
+    let report = raw.pointer("/ListeningReport/Report").and_then(Value::as_array);
+    let monthly_report = report
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let month = first_i64(item, &["Month", "month"])?;
+                    let num = first_i64(item, &["Num", "num"]).unwrap_or(0);
+                    Some(json!({"month": month, "num": num}))
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let current_month = first_i64(&raw, &["ListeningReport/CurrentMonth"])
+        .or_else(|| {
+            raw.pointer("/ListeningReport/CurrentMonth")
+                .and_then(Value::as_i64)
+        })
+        .unwrap_or(0);
+    let mut sort_order = raw
+        .get("SortArray")
+        .and_then(Value::as_array)
+        .or_else(|| raw.get("sortCard").and_then(Value::as_array))
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_i64)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if sort_order.is_empty() {
+        sort_order = vec![90, 20, 54, 30, 70, 80, 51, 53];
+    }
+    let mut cards = Vec::new();
+    for show_type in sort_order {
+        if let Some(card) = qq_gene_card(&raw, show_type) {
+            if !cards.iter().any(|item: &Value| {
+                item.get("show_type").and_then(Value::as_i64) == Some(show_type)
+            }) {
+                cards.push(card);
+            }
+        }
+    }
+    let tags = raw
+        .pointer("/DeepseekInterpretation/Tags")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let interpretation_cards = raw
+        .pointer("/DeepseekInterpretation/Cards")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let title = first_string(item, &["Title", "title"]);
+                    let content = first_string(item, &["Content", "content"]);
+                    if title.trim().is_empty() && content.trim().is_empty() {
+                        return None;
+                    }
+                    Some(json!({"title": title, "content": content}))
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let main_description = first_string(
+        raw.get("MainDescription").unwrap_or(&Value::Null),
+        &["Description", "description"],
+    );
+    Ok(ok(json!({
+        "nickname": first_string(&card, &["NickName", "nickname"]),
+        "avatar_url": normalize_https(&first_string(&card, &["HeadUrl", "head_url"])),
+        "signature": first_string(&card, &["Signature", "signature"]),
+        "current_month": current_month,
+        "monthly_report": monthly_report,
+        "main_description": main_description,
+        "tags": tags,
+        "interpretation_cards": interpretation_cards,
+        "cards": cards,
+    })))
 }
 
 async fn user_level(State(state): State<SharedState>) -> ApiResult {

@@ -710,6 +710,163 @@ class OnlineUserLevel {
   }
 }
 
+class OnlineMusicGeneReportEntry {
+  const OnlineMusicGeneReportEntry({required this.month, required this.num});
+
+  final int month;
+  final int num;
+
+  factory OnlineMusicGeneReportEntry.fromJson(Map<String, dynamic> json) {
+    return OnlineMusicGeneReportEntry(
+      month: _asInt(json['month']),
+      num: _asInt(json['num']),
+    );
+  }
+}
+
+class OnlineMusicGeneItem {
+  const OnlineMusicGeneItem({
+    required this.title,
+    required this.value,
+    required this.pic,
+    required this.subtitle,
+  });
+
+  final String title;
+  final String value;
+  final String pic;
+  final String subtitle;
+
+  factory OnlineMusicGeneItem.fromJson(Map<String, dynamic> json) {
+    return OnlineMusicGeneItem(
+      title: json['title'] as String? ?? '',
+      value: json['value']?.toString() ?? '',
+      pic: json['pic'] as String? ?? '',
+      subtitle: json['subtitle'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineMusicGeneCard {
+  const OnlineMusicGeneCard({
+    required this.showType,
+    required this.kind,
+    required this.title,
+    required this.keyword,
+    required this.slogan,
+    required this.pic,
+    required this.value,
+    required this.items,
+  });
+
+  final int showType;
+  final String kind;
+  final String title;
+  final String keyword;
+  final String slogan;
+  final String pic;
+  final String value;
+  final List<OnlineMusicGeneItem> items;
+
+  factory OnlineMusicGeneCard.fromJson(Map<String, dynamic> json) {
+    final items = json['items'];
+    return OnlineMusicGeneCard(
+      showType: _asInt(json['show_type']),
+      kind: json['kind'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      keyword: json['keyword'] as String? ?? '',
+      slogan: json['slogan'] as String? ?? '',
+      pic: json['pic'] as String? ?? '',
+      value: json['value'] as String? ?? '',
+      items: items is List
+          ? items
+                .whereType<Map>()
+                .map(
+                  (item) => OnlineMusicGeneItem.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineMusicGeneItem>[],
+    );
+  }
+}
+
+class OnlineMusicGeneInterpretation {
+  const OnlineMusicGeneInterpretation({
+    required this.title,
+    required this.content,
+  });
+
+  final String title;
+  final String content;
+
+  factory OnlineMusicGeneInterpretation.fromJson(Map<String, dynamic> json) {
+    return OnlineMusicGeneInterpretation(
+      title: json['title'] as String? ?? '',
+      content: json['content'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineMusicGene {
+  const OnlineMusicGene({
+    required this.nickname,
+    required this.avatarUrl,
+    required this.signature,
+    required this.currentMonth,
+    required this.monthlyReport,
+    required this.mainDescription,
+    required this.tags,
+    required this.interpretations,
+    required this.cards,
+  });
+
+  final String nickname;
+  final String avatarUrl;
+  final String signature;
+  final int currentMonth;
+  final List<OnlineMusicGeneReportEntry> monthlyReport;
+  final String mainDescription;
+  final List<String> tags;
+  final List<OnlineMusicGeneInterpretation> interpretations;
+  final List<OnlineMusicGeneCard> cards;
+
+  factory OnlineMusicGene.fromJson(Map<String, dynamic> json) {
+    List<T> mapList<T>(Object? value, T Function(Map<String, dynamic>) build) {
+      return value is List
+          ? value
+                .whereType<Map>()
+                .map((item) => build(Map<String, dynamic>.from(item)))
+                .toList(growable: false)
+          : <T>[];
+    }
+
+    return OnlineMusicGene(
+      nickname: json['nickname'] as String? ?? '',
+      avatarUrl: json['avatar_url'] as String? ?? '',
+      signature: json['signature'] as String? ?? '',
+      currentMonth: _asInt(json['current_month']),
+      monthlyReport: mapList(
+        json['monthly_report'],
+        OnlineMusicGeneReportEntry.fromJson,
+      ),
+      mainDescription: json['main_description'] as String? ?? '',
+      tags: json['tags'] is List
+          ? (json['tags'] as List)
+                .map((item) => item.toString())
+                .where((item) => item.isNotEmpty)
+                .toList(growable: false)
+          : const <String>[],
+      interpretations: mapList(
+        json['interpretation_cards'],
+        OnlineMusicGeneInterpretation.fromJson,
+      ),
+      cards: mapList(json['cards'], OnlineMusicGeneCard.fromJson),
+    );
+  }
+}
+
 class OnlineProfileBadge {
   const OnlineProfileBadge({
     required this.title,
@@ -1665,6 +1822,11 @@ final onlineListenTodaySongsProvider =
 final onlineUserLevelProvider = FutureProvider<OnlineUserLevel>((ref) async {
   final data = await _onlineGetData(ref, '/api/v1/user/level');
   return OnlineUserLevel.fromJson(data);
+});
+
+final onlineMusicGeneProvider = FutureProvider<OnlineMusicGene>((ref) async {
+  final data = await _onlineGetData(ref, '/api/v1/user/music-gene');
+  return OnlineMusicGene.fromJson(data);
 });
 
 Future<Map<String, dynamic>> _onlineGetData(
