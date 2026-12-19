@@ -1,9 +1,26 @@
 # Laetibeat 项目蓝图
 
-> 最后更新：2026-12-14
-> 当前阶段：`main` 稳定线，版本 `1.5.3`。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
+> 最后更新：2026-12-19
+> 当前阶段：`main` 稳定线，版本 `1.5.3`；当前工作分支 `feature/equalizer-10-band-presets`（未合入 main），完成播放音效体系、无缝播放、淡入淡出与网络/LX 容错增强。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
+
+## 2026-12-19 播放音效与稳定性增强（feature/equalizer-10-band-presets）
+
+- [x] 十段图形均衡器（31Hz–16kHz，±12 dB），每页 5 段横向滑动，预设 Flat / Bass Boost / Vocal / Treble Boost，支持重置与持久化
+- [x] MSEB 风格参数调音：10 滑块 + Flat / Vocal / Warm / Bright 预设，与十段均衡器互斥
+- [x] 响度归一：ReplayGain 按曲目 / 按专辑（preamp / fallback）+ 动态 `LoudnormEffect`（目标 LUFS）
+- [x] 低音增强：`VirtualbassEffect` 开关 + 强度
+- [x] 声场效果：立体声扩展 `ExtrastereoEffect`、空间氛围 `StereowidenEffect` + `AechoEffect` 早期反射、环绕声 `SurroundEffect` 5.1；三者互斥
+- [x] 动态与失真控制：`AcompressorEffect` 压缩器（阈值 / 压缩比）与 `AlimiterEffect` 限幅器（输出上限）
+- [x] 淡入淡出改用 FFmpeg `AfadeEffect` 滤镜链，最大 5 秒，移除旧的音量步进 `PlaybackFadeController`
+- [x] 无缝播放：mpv 原生 gapless + 下一首预取；队列/随机/循环变更撤销旧预取；自动切歌同步统计、通知与网易云 scrobble
+- [x] 网络波动与洛雪后备容错：mpv 网络超时 / 缓存 / Demuxer / 重连配置；解析 / 打开 / 断点恢复指数退避重试；sidecar 启动等待；洛雪预热可重试、等待 60s、直连统一 HTTPS 代理
+- [x] 修复 QQ 曲目统计误记为本地、gapless 统计丢失、淡出与无缝冲突、洛雪后备 12s 提前超时、旧预取 token 竞态等问题
+- [x] 应用启动时自动应用已持久化的音效设置（均衡器/MSEB/响度/低音/声场/动态）
+- [x] 单元测试与静态检查通过（`flutter test` 128 passed, 1 skipped；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过）
+- [ ] 真机听感验证：本地 FLAC / 在线流 / Subsonic 下淡入淡出、空间氛围、环绕声和动态控制的实际听感与 seek 行为
+- [ ] 后续可选：`SourceResolver` 在真正打开时刷新洛雪长曲目过期直链；Crossfeed 耳机交叉馈送；USB DAC 独占输出（本分支暂缓）
 
 ## 2026-12-14 全平台播放引擎迁移到 mpv_audio_kit（feature/mpv-audio-kit）
 
@@ -15,7 +32,7 @@
 - [x] 移除 `media_kit*`、`just_audio` 与直接 `dbus` 依赖；`dbus 0.7.x` 由 `audio_service_mpris` 传递引入
 - [x] 适配播放状态：`playWhenReady`、`stream.completed`、`MpvPlaybackState`、`EndFileError`
 - [x] 修复桌面音量刻度（0..1 → 0..100）、码率单位（bps → Kbps）与 FFmpeg 格式名显示
-- [x] 均衡器改为 mpv/FFmpeg 五段 EQ，桌面端同步生效
+- [x] 均衡器改为 mpv/FFmpeg EQ，桌面端同步生效（2026-12-19 进一步升级为十段 EQ + 预设/MSEB）
 - [x] iOS 最低版本 15.0、macOS 12.0，并补 iOS `UIBackgroundModes: audio`
 - [x] 静态检查、单元测试、Linux debug 构建、Android debug 构建通过
 - [x] **Android 真机：划掉 App 后后台继续播放正常；自动切换下一首正常**
@@ -201,13 +218,13 @@
 - 移动端在线媒体库分页：我喜欢的音乐与歌单/专辑详情支持滚动加载；歌曲 50/页、歌单 30/页、收藏专辑 25/页；歌单简介与专辑独立详情页已展示现有元数据
 - 移动端设置：入口页已迁移到 `m3e_core.M3ESegmentedColumn`；具体设置子页尚未统一迁移
 - 移动端 OpenSubsonic：连接、测试、扫描、歌单、艺术家简介、专辑/曲目浏览已接入真实数据；「为你发现」使用最近聆听艺术家的 `getSimilarSongs2`；本地音乐目录已接入 Android SAF tree URI
-- 音效：移动端已接入系统 5 段均衡器、淡入淡出；配置音源后自动切换默认歌曲来源
+- 音效：Expressive 移动端/桌面端已接入十段均衡器、MSEB、响度归一、低音增强、声场效果、压缩器/限幅器、无缝播放与滤镜淡入淡出（最大 5 秒）；配置音源后自动切换默认歌曲来源
 - 歌词：已接入 LRCLIB、LiriQo 搜索；网易云歌词支持原词、翻译、罗马音；内容设置可选择歌词显示模式
 - 跨平台：Linux 桌面可用；Android UI 已解耦，audio_service 后台/锁屏/通知已验证；Windows/macOS 打包未开始
 - LX 音源：QuickJS、inited、HTTP、AES/RSA、setTimeout、SourceStore、SourceManager、FRB facade、移动端管理 UI、五平台独立搜索、`musicUrl` / `lyric` / `pic` 播放链路已打通
 - LX 剩余重点：脚本执行安全与中断、源生命周期与懒加载、异步 request broker、真实源联调
 - 收藏：本地艺人 / 专辑 / 歌单使用 SharedPreferences；网易云歌曲 / 歌单 / 专辑与 OpenSubsonic 歌曲已接入远端收藏；QQ 收藏未接入
-- 主要功能缺口：QQ 收藏 / QQ 在线媒体库与最近播放、歌单编辑、队列编辑、下载、网易云艺人主页与详情信息子页、热搜/搜索建议、在线账号统计、Linux MPRIS 桌面手测、高级 DSP/响度归一、真实电台内容
+- 主要功能缺口：QQ 收藏 / QQ 在线媒体库与最近播放、歌单编辑、队列编辑、下载、网易云艺人主页与详情信息子页、热搜/搜索建议、在线账号统计、Linux MPRIS 桌面手测、USB DAC 独占 / DSD、真实电台内容（高级 DSP/响度归一已通过 mpv/FFmpeg 效果链实现）
 - 音频后端：全平台统一 `mpv_audio_kit`（libmpv + FFmpeg）+ `audio_service`；Android 后台/通知/锁屏已验证，桌面 MPRIS 与完整播放链路待桌面 UI 完成后手测
 - 设计系统：新增 `lib/design/`（颜色/字体/间距/圆角/尺寸/动效/断点 token、Material You 官方取色、`AppArtwork` / `AppText` / `AppMediaRow` 等基础组件）；页面级左右 gutter 统一为 `AppLayout.pageGutter` + `AppPageBody`；具体页面尚未全部迁移
 - 新 UI 方向：继续 Flutter；`m3e_core` / `material_3_expressive` 只作组件库；Shell、路由、主题与取色自管；MiniPlayer + NavBar 为悬浮 BottomOverlay；移动端所有页面（含 Full Player）共用 root Navigator，Tab 是 Shell 状态（2026-11-28）
@@ -1009,7 +1026,7 @@
 - [ ] 下载
 - [ ] 移动端首页推荐/历史接入，或删除孤立组件
 - [x] MPRIS 迁移到 audio_service，或彻底移除旧实现（2026-12-14 已迁移到 `audio_service_mpris`，桌面手测待补）
-- [ ] 高级 DSP / ReplayGain / 响度归一
+- [x] 高级 DSP / ReplayGain / 响度归一（2026-12-19 通过 mpv/FFmpeg 效果链实现，含十段 EQ、MSEB、响度、低音、声场、动态控制）
 
 ## 设计系统与 Token 化（2026-11-22）
 
@@ -1501,8 +1518,9 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - [ ] 3.13 队列编辑（加入队列、下一首播放、删除、拖动排序、清空）
 - [ ] 3.14 下载（当前按钮为占位）
 - [x] 3.15 播放设置第一版：Android 系统均衡器、淡入淡出
-- [ ] 3.15.1 倍速、跳过静音、ReplayGain / 响度归一
-- [ ] 3.15.2 压缩器/限幅器、Bass Boost、Virtualizer、Stereo Width、Crossfeed
+- [ ] 3.15.1 倍速、跳过静音（ReplayGain / 按专辑增益 / 动态响度归一已完成，2026-12-19）
+- [x] 3.15.2 压缩器/限幅器、低音增强（Virtualbass）、立体声扩展、空间氛围增强、环绕声、MSEB（2026-12-19）
+- [ ] 3.15.2.1 Crossfeed 耳机交叉馈送
 - [ ] 3.16 底部三点菜单/列表行的“加入播放队列”“查看详情”等占位动作
 
 ## 阶段4：OpenSubsonic / Navidrome
@@ -1628,19 +1646,14 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 
 ### 8.6 播放音效第一版
 
-- [x] （历史）JustAudioBackend 接入 `AudioPipeline + AndroidEqualizer`；2026-12-14 起由 mpv/FFmpeg 五段 EQ 取代
-- [x] 移动端“播放器与音频”设置页：5 段竖向均衡器
-- [x] EQ 开关、频段增益持久化
-- [x] 淡入淡出开关、淡入/淡出 0–10 秒设置
-- [x] `PlaybackBackend.setVolume` + `PlayerNotifier` 音量渐变
-- [x] 淡入淡出兼容 Android 音频焦点 duck
-- [ ] ReplayGain / LUFS 响度归一
-- [ ] Compressor / Limiter
-- [ ] Bass Boost / Virtualizer
-- [ ] Stereo Width / Crossfeed
-- [ ] Crossfade / Gapless
-- [ ] 按输出设备保存不同音效 profile（外放/蓝牙/有线/USB DAC）
-- [ ] 音效与 USB DAC bit-perfect 互斥/旁路策略
+- [x] （历史）JustAudioBackend 接入 `AudioPipeline + AndroidEqualizer`；2026-12-14 起由 mpv/FFmpeg 滤镜链取代
+- [x] Expressive 移动端/桌面端“播放与音效”设置页：十段竖向均衡器（每页 5 段横向滑动）、MSEB、响度、低音、声场、动态控制、无缝播放、淡入淡出
+- [x] EQ / MSEB 预设与参数持久化，应用启动自动应用
+- [x] 淡入淡出改用 FFmpeg `AfadeEffect` 滤镜链，最大 5 秒（2026-12-19）
+- [x] 无缝播放（mpv gapless + 下一首预取，2026-12-19）
+- [x] ReplayGain / 按专辑增益 / LUFS 动态响度归一、压缩器/限幅器、低音增强、立体声扩展、空间氛围、环绕声、MSEB（2026-12-19）
+- [ ] Crossfeed / 按输出设备保存不同音效 profile（外放/蓝牙/有线/USB DAC）
+- [ ] 音效与 USB DAC bit-perfect 互斥/旁路策略（USB 独占暂缓）
 
 ## 阶段9：Rust 音频引擎 / 发烧音频（未来）
 
@@ -1676,6 +1689,8 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - [ ] 设备切换、耳机拔出、路由变化处理
 
 ### 9.4 USB DAC 独占
+
+> 2026-12-19：本阶段暂缓。`mpv_audio_kit` 的通用 `setAudioExclusive` 在 Windows/macOS 才接近真正独占，Linux PipeWire 仍可能重采样，Android AAudio 仅低延迟且非系统级，iOS 无效；真正 USB DAC 直通仍需后续独立评估/实现。
 
 - [ ] Android UsbManager 授权与设备枚举
 - [ ] USB fd 转交 Rust/libusb
@@ -1955,10 +1970,10 @@ LX 平台：酷我 / QQ / 网易 / 咪咕 / 酷狗
 - 通知点击回到播放页/当前页面尚未验证
 - 导航 Favorite/History/Daily Recommend 目前只改变选中态，不切换页面
 - 桌面 `chart_page.dart` / `playlist_page.dart` 仍是 `Placeholder`
-- 均衡器由 mpv/FFmpeg 五段 EQ 实现，频率固定为 60 / 230 / 910 / 3600 / 14000 Hz；旧 just_audio 时期的按设备频段设置不再适用
-- 淡入淡出通过音量渐变实现，不是双 deck 的 crossfade；切歌仍有短暂换曲间隔
-- 当前只接入 mpv 五段 EQ；压缩/限幅/Bass Boost/Virtualizer/Crossfeed 尚无实现（旧 just_audio 的 `LoudnessEnhancer` 已随引擎移除）
-- 高级 DSP、USB 独占、DSD 尚未实现；当前没有现成 Flutter 包可直接满足
+- 均衡器由 mpv/FFmpeg 滤镜链实现：2026-12-19 起升级为十段 EQ（31Hz–16kHz），并新增 MSEB 风格参数调音（与十段 EQ 互斥）；旧五段增益不再迁移
+- 淡入淡出改用 FFmpeg `AfadeEffect` 实现（最大 5 秒），不是双 deck crossfade；无缝合唱歌由 mpv 原生 gapless + 预取实现，队列/模式变更会撤销旧预取
+- 已接入 mpv/FFmpeg 的响度归一（ReplayGain 按曲目/按专辑 + `loudnorm`）、低音增强（Virtualbass）、声场效果（立体声扩展 / 空间氛围 / 环绕声互斥）、压缩器与限幅器；Crossfeed 尚未实现
+- 高级 DSP 已通过 mpv/FFmpeg 效果链实现；USB 独占、DSD 尚未实现；当前没有现成 Flutter 包可直接满足真正 USB DAC 独占
 - 蓝牙/外放仍经过 Android 混音与蓝牙编码，DSP 可改善听感但无法 bit-perfect
 - 试听片段与完整音源的差异不明显，音质问题更可能来自解码/系统音效/耳机调音；后续以 ReplayGain、EQ、DSP 为主线
 

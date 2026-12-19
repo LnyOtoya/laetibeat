@@ -1,12 +1,13 @@
 # Laetibeat Architecture
 
-> 最后更新：2026-12-18
-> 当前版本：`main` @ `v1.5.3`；`refactor/pages-features-layout` 进行页面/业务分层与 Spotify 桌面端重构（未合入）。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
+> 最后更新：2026-12-19
+> 当前版本：`main` @ `v1.5.3`；`refactor/pages-features-layout` 已通过 PR #8 合入 `main`。当前工作分支 `feature/equalizer-10-band-presets`（未合入）集中完成播放音效扩展、无缝播放、淡入淡出重写与网络/LX 容错增强。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
 ```text
 main                  稳定线；v1.1.0 起在线音源为两个 Rust sidecar
+feature/equalizer-10-band-presets  当前工作分支：10 段 EQ/MSEB/响度/声场/低音/动态音效、无缝播放、afade 淡入淡出与网络/LX 容错（未合入 main）
 feature/shared-core   共享核心原型，评估后暂缓，未合入
 native                已合并 PR #1，保留历史
 gomusic               go-music-api 回退线，冻结
@@ -127,7 +128,22 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - `LaetibeatAudioHandler` 把 `playerProvider` 的状态、队列和媒体项桥接到 `audio_service`；通知封面复用曲目封面来源解析，在线音源封面仍使用 HTTPS 目标地址。曲目身份或引擎时长变化时会刷新对应媒体项。
 - `lib/core/playback/audio_focus_service.dart` 用 `audio_session` 处理音频焦点、电话/其他应用打断、系统 duck 与耳机拔出。后端通过 `UserPauseSource` 上报“用户主动暂停”，因此打断结束后只在“因打断而暂停”时自动恢复。
 - `playWhenReady` 表示播放意图，`stream.completed` 表示单曲结束；`errorStream` 只上报 `EndFileError`，避免 informational `LogError` 触发误切歌。
-- 均衡器由 mpv/FFmpeg 实现五段 EQ，设置页通过 `AudioEffectsController` 应用；不再使用 just_audio 的 `AndroidEqualizer`。
+- **音频效果链**由 `MpvAudioBackend` 统一管理（`lib/core/playback/audio_effects.dart` 定义可选能力接口，`lib/features/settings/*_settings.dart` 持久化并在启动时由 `PlayerNotifier` 读取应用）。滤镜顺序：淡入 → 动态响度（Loudnorm）→ 十段均衡器 / MSEB（互斥）→ 低音增强 → 声场效果 → 压缩器 → 限幅器 → 淡出。
+  - 十段均衡器：`EqualizerEffect` 10 段（31/62/125/250/500/1k/2k/4k/8k/16k Hz，±12 dB），每页 5 段可左右滑动；预设 Flat / Bass Boost / Vocal / Treble Boost。
+  - MSEB 风格调音：10 个滑块映射到低架/峰值/高架滤波器（含整体冷暖近似），预设 Flat / Vocal / Warm / Bright；与十段均衡器互斥。
+  - 响度归一：ReplayGain `track / album` 模式 + 预增益 / 无标签回退；动态模式使用 `LoudnormEffect`（默认目标 -16 LUFS、真峰值 -1.5 dBTP），两者互斥。
+  - 低音增强：`VirtualbassEffect`（cutoff 250Hz，强度 0.5～3.0）。
+  - 声场效果（三者互斥）：立体声扩展 `ExtrastereoEffect`；空间氛围 `StereowidenEffect` + 轻量 `AechoEffect` 早期反射；环绕声 `SurroundEffect` stereo → 5.1（立体声设备会被 mpv 下混）。
+  - 动态与失真控制：`AcompressorEffect` 压缩器 + `AlimiterEffect` 限幅器；MSEB/空间氛围/低音增强开启且未显式启用用户限幅器时自动追加默认限幅保护。
+  - 淡入淡出：`AfadeEffect`（淡入 `qua` / 淡出 `tri`），最大 5 秒；改为滤镜实现后不再用 `PlaybackFadeController` 修改音量，也不会覆盖音量滑块。
+  - 配置入口：移动端与 Expressive 桌面端“播放与音效”设置页；Spotify 桌面皮肤设置页目前仅保留淡入淡出与时长入口，未挂载上述扩展 DSP 面板。
+- **无缝播放（Gapless）**：使用 `mpv_audio_kit` 的 `Gapless.weak` + `setPrefetchPlaylist(true)`；`PlayerNotifier` 预解析并追加下一首到 mpv 播放列表（通过 `token` 关联自动切歌事件），支持本地 / Subsonic / 网易云 / QQ / 洛雪后备；自动切歌会同步 `currentIndex`、会话统计、通知与网易云 scrobble；队列 / 随机 / 循环变更时立即撤销旧预取并重新预装载。单曲循环不预装载。
+- **网络与解析容错**：
+  - mpv 默认网络设置：超时 15s、缓存 10min / Demuxer 64MiB 前向 + 16MiB 回退 / 预读 5s、`forceSeekable`、`stream-lavf-o reconnect_delay_max=30`；依赖 `mpv_audio_kit` 自带 HTTP 断线重连（最多 5 次、Range 续传）。
+  - 应用层：在线直链解析 / 打开 / 断点恢复失败指数退避重试（最多 3 次，间隔 500 / 1000 / 2000ms，重试时重新解析并清除洛雪直链缓存），全部失败后才自动跳过下一首。
+  - 网易云 / QQ sidecar 未就绪时 `ModeHostController.waitUntilReady()` 等待启动；洛雪 `warmUp()` 可重试、跳过已 ready 源，`_resolveOnlineLxFallback` 等待 60s；洛雪直连与后备统一 `enforceHttps: true` 走 HTTPS-only 转发代理。
+  - 鲁棒性限制：长曲目预取仍依赖打开时的直链有效期；后续可接入 `SourceResolver` 在真正打开 / 打开失败时刷新直链。
+- **USB DAC / 独占输出**：本分支暂不实现。`mpv_audio_kit` 提供 `setAudioExclusive` / `setAudioDriver` / `setAudioSampleRate` / `setAudioFormat` / `setAudioChannels` / `setAudioSpdif` 等能力：Windows WASAPI、macOS CoreAudio 可真正独占；Linux PipeWire 仅排他输出、仍可能重采样；Android `aaudio` 仅在 low-latency + Android 8.1+ 支持设备上请求独占，`audiotrack` 忽略；iOS 无效。后续如实现，建议按平台提示能力边界并补驱动、采样率/格式、缓冲区、直通等设置。
 
 ### 移动端导航
 
@@ -148,7 +164,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 
 ### UI
 
-- 移动端设置分为外观、播放与音效、音乐库与歌词、音源与账号、存储与缓存、关于六类。
+- 移动端设置分为外观、播放与音效、音乐库与歌词、音源与账号、存储与缓存、关于六类；“播放与音效”包含均衡器、MSEB、响度均衡、低音增强、声场效果、动态与失真控制、无缝播放、淡入淡出。
 - 音源与账号设置合并模式切换、在线服务状态、账号登录/退出、音质和 LX 后备；Subsonic 与 LX 的详细配置保留在来源管理。
 - 设置页面使用 `AppPageBar.settings`：紧凑二级页标题栏，仅显示返回键和标题。
 - 桌面端设置与移动端分类对齐：外观、播放器与音频、内容、音源与账号、储存、关于；QQ 音乐暂缓接入。

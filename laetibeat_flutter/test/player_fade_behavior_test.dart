@@ -4,20 +4,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laetibeat/core/providers/playback_backend_provider.dart';
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
+import 'package:laetibeat/core/playback/audio_effects.dart';
 import 'package:laetibeat/core/playback/playback_backend.dart';
 import 'package:laetibeat/features/player/player_provider.dart';
 import 'package:laetibeat/features/settings/fade_settings.dart';
 import 'package:laetibeat/features/settings/persistence.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakePlaybackBackend implements PlaybackBackend {
+class _FakePlaybackBackend implements PlaybackBackend, FadeEffectsController {
   final _position = StreamController<Duration>.broadcast(sync: true);
   final _duration = StreamController<Duration>.broadcast(sync: true);
   final _playing = StreamController<bool>.broadcast(sync: true);
   final _completed = StreamController<void>.broadcast(sync: true);
   final List<double> volumes = <double>[];
+  Duration fadeIn = Duration.zero;
+  Duration? fadeOutStart;
+  Duration? fadeOutDuration;
+  int fadeConfigureCount = 0;
   int playCount = 0;
   int pauseCount = 0;
+
+  @override
+  Future<void> configureFade({
+    Duration fadeIn = Duration.zero,
+    Duration? fadeOutStart,
+    Duration? fadeOutDuration,
+  }) async {
+    this.fadeIn = fadeIn;
+    this.fadeOutStart = fadeOutStart;
+    this.fadeOutDuration = fadeOutDuration;
+    fadeConfigureCount++;
+  }
 
   @override
   Stream<Duration> get positionStream => _position.stream;
@@ -160,63 +177,100 @@ void main() {
       final player = container.read(playerProvider.notifier);
       await player.resume();
       expect(backend.playCount, 1);
-      expect(backend.volumes, <double>[1]);
+      expect(backend.volumes, isEmpty);
+      expect(backend.fadeIn, Duration.zero);
+      expect(backend.fadeOutDuration, isNull);
 
       await player.pause();
       expect(backend.pauseCount, 1);
-      expect(backend.volumes, everyElement(1));
+      expect(backend.volumes, isEmpty);
 
       await player.resume();
       expect(backend.playCount, 2);
-      expect(backend.volumes, everyElement(1));
+      expect(backend.volumes, isEmpty);
 
       backend._position.add(const Duration(seconds: 59, milliseconds: 950));
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-      expect(backend.volumes.last, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(backend.fadeOutDuration, const Duration(milliseconds: 100));
+      expect(
+        backend.fadeOutStart,
+        const Duration(seconds: 59, milliseconds: 900),
+      );
     },
   );
 
-  test('track fade-in waits for playback position to advance', () async {
+  test(
+    'track fade-in applies the filter and disabling fade clears it',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        kFadeEnabledKey: true,
+        kFadeInSecondsKey: 0.1,
+        kFadeOutSecondsKey: 0.1,
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final backend = _FakePlaybackBackend();
+      final container = ProviderContainer(
+        overrides: [
+          playbackBackendProvider.overrideWithValue(backend),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          playbackSnapshotStoreProvider.overrideWithValue(
+            _MemoryPlaybackSnapshotStore(),
+          ),
+          initialPlaybackSnapshotProvider.overrideWithValue(
+            PlaybackSnapshot(
+              queue: <rust.UiTrack>[_track('first'), _track('second')],
+              currentIndex: 0,
+              source: 'test',
+              shuffle: false,
+              repeatMode: 'off',
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final player = container.read(playerProvider.notifier);
+      await player.resume();
+
+      player.next();
+      await _waitUntil(() => backend.playCount == 2);
+      expect(backend.fadeIn, const Duration(milliseconds: 100));
+      expect(backend.fadeOutDuration, isNull);
+
+      backend._position.add(const Duration(milliseconds: 40));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(backend.fadeIn, const Duration(milliseconds: 100));
+
+      backend._position.add(const Duration(milliseconds: 120));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(backend.fadeIn, const Duration(milliseconds: 100));
+
+      container.read(fadeSettingsProvider.notifier).setEnabled(false);
+      await _waitUntil(() => backend.fadeIn == Duration.zero);
+      expect(backend.fadeOutDuration, isNull);
+    },
+  );
+
+  test('fade settings clamp to five seconds', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       kFadeEnabledKey: true,
-      kFadeInSecondsKey: 0.1,
-      kFadeOutSecondsKey: 0.1,
+      kFadeInSecondsKey: 8.0,
+      kFadeOutSecondsKey: 12.0,
     });
     final preferences = await SharedPreferences.getInstance();
-    final backend = _FakePlaybackBackend();
     final container = ProviderContainer(
-      overrides: [
-        playbackBackendProvider.overrideWithValue(backend),
-        sharedPreferencesProvider.overrideWithValue(preferences),
-        playbackSnapshotStoreProvider.overrideWithValue(
-          _MemoryPlaybackSnapshotStore(),
-        ),
-        initialPlaybackSnapshotProvider.overrideWithValue(
-          PlaybackSnapshot(
-            queue: <rust.UiTrack>[_track('first'), _track('second')],
-            currentIndex: 0,
-            source: 'test',
-            shuffle: false,
-            repeatMode: 'off',
-          ),
-        ),
-      ],
+      overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
     );
     addTearDown(container.dispose);
 
-    final player = container.read(playerProvider.notifier);
-    await player.resume();
-    backend.volumes.clear();
+    final initial = container.read(fadeSettingsProvider);
+    expect(initial.fadeInSeconds, kFadeMaxSeconds);
+    expect(initial.fadeOutSeconds, kFadeMaxSeconds);
 
-    player.next();
-    await _waitUntil(() => backend.playCount == 2);
-    expect(backend.volumes.last, 0);
-
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    expect(backend.volumes.last, 0);
-
-    backend._position.add(const Duration(milliseconds: 40));
-    await Future<void>.delayed(const Duration(milliseconds: 160));
-    expect(backend.volumes.last, 1);
+    final notifier = container.read(fadeSettingsProvider.notifier);
+    notifier.setFadeInSeconds(9);
+    notifier.setFadeOutSeconds(7);
+    expect(container.read(fadeSettingsProvider).fadeInSeconds, 5);
+    expect(container.read(fadeSettingsProvider).fadeOutSeconds, 5);
   });
 }

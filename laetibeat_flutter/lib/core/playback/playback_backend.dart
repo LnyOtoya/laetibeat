@@ -30,6 +30,9 @@ class PlaybackTrack {
   /// 在线音源需要经过本机 HTTPS-only 转发器。
   final bool enforceHttps;
 
+  /// 后端回传自动切歌事件时使用的唯一标识。
+  final String? token;
+
   const PlaybackTrack({
     required this.uri,
     this.fallbackDuration = Duration.zero,
@@ -38,7 +41,21 @@ class PlaybackTrack {
     this.playbackOrigin,
     this.headers = const <String, String>{},
     this.enforceHttps = false,
+    this.token,
   });
+
+  PlaybackTrack copyWith({String? token}) {
+    return PlaybackTrack(
+      uri: uri,
+      fallbackDuration: fallbackDuration,
+      isPreview: isPreview,
+      isNeteaseScrobbleEligible: isNeteaseScrobbleEligible,
+      playbackOrigin: playbackOrigin,
+      headers: headers,
+      enforceHttps: enforceHttps,
+      token: token ?? this.token,
+    );
+  }
 }
 
 /// 音频输出设备。id 为设备的唯一标识(name),name 为可读名称。
@@ -134,6 +151,18 @@ abstract interface class AudioDuckController {
   /// 1.0 为正常音量，0.0 为静音；与 [PlaybackBackend.setVolume] 的
   /// 用户音量相乘后生效。
   Future<void> setDuckFactor(double factor);
+}
+
+/// 可选能力：无缝播放（mpv 原生 gapless + 下一首预取）。
+abstract interface class GaplessPlaybackController {
+  /// 启用/关闭无缝播放与播放列表预取。
+  Future<void> setGaplessEnabled(bool enabled);
+
+  /// 为当前曲目（[afterToken]）预装载下一首；传入 null 清空预装载。
+  Future<void> setNextTrack(PlaybackTrack? track, {required String afterToken});
+
+  /// 引擎自动推进到预装载的下一首时发出其 token。
+  Stream<String> get autoAdvancedTokenStream;
 }
 
 // 具体后端的创建由 bootstrap 通过 playbackBackendProvider 注入，

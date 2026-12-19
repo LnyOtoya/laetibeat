@@ -1127,7 +1127,7 @@ abstract class AppLocalizations {
   /// No description provided for @equalizerSupporting.
   ///
   /// In en, this message translates to:
-  /// **'Adjust the gain of each frequency band'**
+  /// **'Adjust 10 bands; swipe left or right for more'**
   String get equalizerSupporting;
 
   /// No description provided for @equalizerReset.
@@ -1136,17 +1136,359 @@ abstract class AppLocalizations {
   /// **'Reset equalizer'**
   String get equalizerReset;
 
+  /// No description provided for @equalizerPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalizer presets'**
+  String get equalizerPresets;
+
+  /// No description provided for @equalizerPresetFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get equalizerPresetFlat;
+
+  /// No description provided for @equalizerPresetBassBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Boost'**
+  String get equalizerPresetBassBoost;
+
+  /// No description provided for @equalizerPresetVocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal'**
+  String get equalizerPresetVocal;
+
+  /// No description provided for @equalizerPresetTrebleBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Treble Boost'**
+  String get equalizerPresetTrebleBoost;
+
+  /// No description provided for @mseb.
+  ///
+  /// In en, this message translates to:
+  /// **'MSEB'**
+  String get mseb;
+
+  /// No description provided for @msebEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable MSEB'**
+  String get msebEnabled;
+
+  /// No description provided for @msebSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Parametric tone controls inspired by MageSound 8-Ball'**
+  String get msebSupporting;
+
+  /// No description provided for @msebExclusiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'MSEB and the 10-band equalizer are mutually exclusive'**
+  String get msebExclusiveHint;
+
+  /// No description provided for @msebReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset MSEB'**
+  String get msebReset;
+
+  /// No description provided for @msebPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'MSEB presets'**
+  String get msebPresets;
+
+  /// No description provided for @msebPresetFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get msebPresetFlat;
+
+  /// No description provided for @msebPresetVocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal'**
+  String get msebPresetVocal;
+
+  /// No description provided for @msebPresetWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get msebPresetWarm;
+
+  /// No description provided for @msebPresetBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright'**
+  String get msebPresetBright;
+
+  /// No description provided for @msebBandTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get msebBandTemperature;
+
+  /// No description provided for @msebBandBassExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass ext.'**
+  String get msebBandBassExtension;
+
+  /// No description provided for @msebBandBassTexture.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass texture'**
+  String get msebBandBassTexture;
+
+  /// No description provided for @msebBandNoteThickness.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get msebBandNoteThickness;
+
+  /// No description provided for @msebBandVocals.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocals'**
+  String get msebBandVocals;
+
+  /// No description provided for @msebBandFemaleOvertones.
+  ///
+  /// In en, this message translates to:
+  /// **'Overtones'**
+  String get msebBandFemaleOvertones;
+
+  /// No description provided for @msebBandSibilanceLf.
+  ///
+  /// In en, this message translates to:
+  /// **'Sibilance L'**
+  String get msebBandSibilanceLf;
+
+  /// No description provided for @msebBandSibilanceHf.
+  ///
+  /// In en, this message translates to:
+  /// **'Sibilance H'**
+  String get msebBandSibilanceHf;
+
+  /// No description provided for @msebBandImpulseResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Impulse'**
+  String get msebBandImpulseResponse;
+
+  /// No description provided for @msebBandAir.
+  ///
+  /// In en, this message translates to:
+  /// **'Air'**
+  String get msebBandAir;
+
+  /// No description provided for @loudnessNormalization.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness normalization'**
+  String get loudnessNormalization;
+
+  /// No description provided for @loudnessMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness mode'**
+  String get loudnessMode;
+
+  /// No description provided for @loudnessSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'ReplayGain uses file tags; dynamic loudness works for untagged and online audio'**
+  String get loudnessSupporting;
+
+  /// No description provided for @loudnessModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get loudnessModeOff;
+
+  /// No description provided for @loudnessModeTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Per track'**
+  String get loudnessModeTrack;
+
+  /// No description provided for @loudnessModeAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Per album'**
+  String get loudnessModeAlbum;
+
+  /// No description provided for @loudnessModeDynamic.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic'**
+  String get loudnessModeDynamic;
+
+  /// No description provided for @loudnessPreamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Preamp'**
+  String get loudnessPreamp;
+
+  /// No description provided for @loudnessFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback gain'**
+  String get loudnessFallback;
+
+  /// No description provided for @loudnessTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target loudness'**
+  String get loudnessTarget;
+
+  /// No description provided for @bassEnhancement.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass enhancement'**
+  String get bassEnhancement;
+
+  /// No description provided for @bassEnhancementEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable bass enhancement'**
+  String get bassEnhancementEnabled;
+
+  /// No description provided for @bassEnhancementSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Create perceived low-end extension with virtual bass'**
+  String get bassEnhancementSupporting;
+
+  /// No description provided for @bassEnhancementIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass intensity'**
+  String get bassEnhancementIntensity;
+
+  /// No description provided for @dynamicsControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamics & distortion control'**
+  String get dynamicsControl;
+
+  /// No description provided for @compressor.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressor'**
+  String get compressor;
+
+  /// No description provided for @compressorSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce dynamic range and keep quiet details audible'**
+  String get compressorSupporting;
+
+  /// No description provided for @compressorThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Threshold'**
+  String get compressorThreshold;
+
+  /// No description provided for @compressorRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratio'**
+  String get compressorRatio;
+
+  /// No description provided for @limiter.
+  ///
+  /// In en, this message translates to:
+  /// **'Limiter'**
+  String get limiter;
+
+  /// No description provided for @limiterSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent clipping and distortion at the output'**
+  String get limiterSupporting;
+
+  /// No description provided for @limiterCeiling.
+  ///
+  /// In en, this message translates to:
+  /// **'Output ceiling'**
+  String get limiterCeiling;
+
+  /// No description provided for @spatialAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial audio'**
+  String get spatialAudio;
+
+  /// No description provided for @spatialExclusiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo widening, spatial ambience, and surround are mutually exclusive'**
+  String get spatialExclusiveHint;
+
+  /// No description provided for @stereoWiden.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo widening'**
+  String get stereoWiden;
+
+  /// No description provided for @stereoWidenSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase the difference between left and right channels'**
+  String get stereoWidenSupporting;
+
+  /// No description provided for @stereoWidenIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Widening intensity'**
+  String get stereoWidenIntensity;
+
+  /// No description provided for @spatialAmbience.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial ambience'**
+  String get spatialAmbience;
+
+  /// No description provided for @spatialAmbienceSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a subtle room-like sense of space with early reflections'**
+  String get spatialAmbienceSupporting;
+
+  /// No description provided for @spatialAmbienceIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambience intensity'**
+  String get spatialAmbienceIntensity;
+
+  /// No description provided for @surroundSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Surround sound'**
+  String get surroundSound;
+
+  /// No description provided for @surroundSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Upmix stereo audio to 5.1 surround'**
+  String get surroundSupporting;
+
+  /// No description provided for @surroundIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Surround intensity'**
+  String get surroundIntensity;
+
   /// No description provided for @audioProcessing.
   ///
   /// In en, this message translates to:
   /// **'Audio processing'**
   String get audioProcessing;
-
-  /// No description provided for @equalizerDesktopUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Equalizer is not supported by the current desktop audio backend'**
-  String get equalizerDesktopUnsupported;
 
   /// No description provided for @audioOutput.
   ///
@@ -1189,6 +1531,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fade out'**
   String get fadeOut;
+
+  /// No description provided for @gaplessPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Gapless playback'**
+  String get gaplessPlayback;
+
+  /// No description provided for @gaplessPlaybackSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Play adjacent tracks without silence and preload the next track'**
+  String get gaplessPlaybackSupporting;
 
   /// No description provided for @lyricsGroup.
   ///

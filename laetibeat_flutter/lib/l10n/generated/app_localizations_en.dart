@@ -546,17 +546,197 @@ class AppLocalizationsEn extends AppLocalizations {
   String get equalizerEnabled => 'Enable equalizer';
 
   @override
-  String get equalizerSupporting => 'Adjust the gain of each frequency band';
+  String get equalizerSupporting =>
+      'Adjust 10 bands; swipe left or right for more';
 
   @override
   String get equalizerReset => 'Reset equalizer';
 
   @override
-  String get audioProcessing => 'Audio processing';
+  String get equalizerPresets => 'Equalizer presets';
 
   @override
-  String get equalizerDesktopUnsupported =>
-      'Equalizer is not supported by the current desktop audio backend';
+  String get equalizerPresetFlat => 'Flat';
+
+  @override
+  String get equalizerPresetBassBoost => 'Bass Boost';
+
+  @override
+  String get equalizerPresetVocal => 'Vocal';
+
+  @override
+  String get equalizerPresetTrebleBoost => 'Treble Boost';
+
+  @override
+  String get mseb => 'MSEB';
+
+  @override
+  String get msebEnabled => 'Enable MSEB';
+
+  @override
+  String get msebSupporting =>
+      'Parametric tone controls inspired by MageSound 8-Ball';
+
+  @override
+  String get msebExclusiveHint =>
+      'MSEB and the 10-band equalizer are mutually exclusive';
+
+  @override
+  String get msebReset => 'Reset MSEB';
+
+  @override
+  String get msebPresets => 'MSEB presets';
+
+  @override
+  String get msebPresetFlat => 'Flat';
+
+  @override
+  String get msebPresetVocal => 'Vocal';
+
+  @override
+  String get msebPresetWarm => 'Warm';
+
+  @override
+  String get msebPresetBright => 'Bright';
+
+  @override
+  String get msebBandTemperature => 'Temperature';
+
+  @override
+  String get msebBandBassExtension => 'Bass ext.';
+
+  @override
+  String get msebBandBassTexture => 'Bass texture';
+
+  @override
+  String get msebBandNoteThickness => 'Thickness';
+
+  @override
+  String get msebBandVocals => 'Vocals';
+
+  @override
+  String get msebBandFemaleOvertones => 'Overtones';
+
+  @override
+  String get msebBandSibilanceLf => 'Sibilance L';
+
+  @override
+  String get msebBandSibilanceHf => 'Sibilance H';
+
+  @override
+  String get msebBandImpulseResponse => 'Impulse';
+
+  @override
+  String get msebBandAir => 'Air';
+
+  @override
+  String get loudnessNormalization => 'Loudness normalization';
+
+  @override
+  String get loudnessMode => 'Loudness mode';
+
+  @override
+  String get loudnessSupporting =>
+      'ReplayGain uses file tags; dynamic loudness works for untagged and online audio';
+
+  @override
+  String get loudnessModeOff => 'Off';
+
+  @override
+  String get loudnessModeTrack => 'Per track';
+
+  @override
+  String get loudnessModeAlbum => 'Per album';
+
+  @override
+  String get loudnessModeDynamic => 'Dynamic';
+
+  @override
+  String get loudnessPreamp => 'Preamp';
+
+  @override
+  String get loudnessFallback => 'Fallback gain';
+
+  @override
+  String get loudnessTarget => 'Target loudness';
+
+  @override
+  String get bassEnhancement => 'Bass enhancement';
+
+  @override
+  String get bassEnhancementEnabled => 'Enable bass enhancement';
+
+  @override
+  String get bassEnhancementSupporting =>
+      'Create perceived low-end extension with virtual bass';
+
+  @override
+  String get bassEnhancementIntensity => 'Bass intensity';
+
+  @override
+  String get dynamicsControl => 'Dynamics & distortion control';
+
+  @override
+  String get compressor => 'Compressor';
+
+  @override
+  String get compressorSupporting =>
+      'Reduce dynamic range and keep quiet details audible';
+
+  @override
+  String get compressorThreshold => 'Threshold';
+
+  @override
+  String get compressorRatio => 'Ratio';
+
+  @override
+  String get limiter => 'Limiter';
+
+  @override
+  String get limiterSupporting =>
+      'Prevent clipping and distortion at the output';
+
+  @override
+  String get limiterCeiling => 'Output ceiling';
+
+  @override
+  String get spatialAudio => 'Spatial audio';
+
+  @override
+  String get spatialExclusiveHint =>
+      'Stereo widening, spatial ambience, and surround are mutually exclusive';
+
+  @override
+  String get stereoWiden => 'Stereo widening';
+
+  @override
+  String get stereoWidenSupporting =>
+      'Increase the difference between left and right channels';
+
+  @override
+  String get stereoWidenIntensity => 'Widening intensity';
+
+  @override
+  String get spatialAmbience => 'Spatial ambience';
+
+  @override
+  String get spatialAmbienceSupporting =>
+      'Add a subtle room-like sense of space with early reflections';
+
+  @override
+  String get spatialAmbienceIntensity => 'Ambience intensity';
+
+  @override
+  String get surroundSound => 'Surround sound';
+
+  @override
+  String get surroundSupporting => 'Upmix stereo audio to 5.1 surround';
+
+  @override
+  String get surroundIntensity => 'Surround intensity';
+
+  @override
+  String get audioProcessing => 'Audio processing';
 
   @override
   String get audioOutput => 'Audio output';
@@ -580,6 +760,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fadeOut => 'Fade out';
+
+  @override
+  String get gaplessPlayback => 'Gapless playback';
+
+  @override
+  String get gaplessPlaybackSupporting =>
+      'Play adjacent tracks without silence and preload the next track';
 
   @override
   String get lyricsGroup => 'Lyrics';

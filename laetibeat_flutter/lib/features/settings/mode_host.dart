@@ -131,6 +131,18 @@ class ModeHostController extends Notifier<ModeHostState> {
     await start();
   }
 
+  /// 等待当前在线模式的 sidecar 运行就绪；如果在启动中则复用同一次启动。
+  Future<void> waitUntilReady() async {
+    final mode = ref.read(appModeProvider);
+    if (!mode.usesOnlineHost) return;
+    await startIfNeeded();
+    final pendingStart = _startFuture;
+    if (pendingStart != null) await pendingStart;
+    if (!ref.read(modeRuntimeProvider).hasBaseUrl) {
+      throw StateError(state.error ?? '${mode.label} sidecar 尚未启动，请稍后重试');
+    }
+  }
+
   Future<void> start() {
     return _startFuture ??= _start().whenComplete(() => _startFuture = null);
   }

@@ -536,16 +536,187 @@ class AppLocalizationsZh extends AppLocalizations {
   String get equalizerEnabled => '启用均衡器';
 
   @override
-  String get equalizerSupporting => '调整不同频段的增益';
+  String get equalizerSupporting => '调整 10 段频段增益，左右滑动查看更多';
 
   @override
   String get equalizerReset => '重置均衡器';
 
   @override
-  String get audioProcessing => '音频处理';
+  String get equalizerPresets => '均衡器预设';
 
   @override
-  String get equalizerDesktopUnsupported => '桌面端当前音频后端暂不支持均衡器';
+  String get equalizerPresetFlat => '平直';
+
+  @override
+  String get equalizerPresetBassBoost => '低音增强';
+
+  @override
+  String get equalizerPresetVocal => '人声';
+
+  @override
+  String get equalizerPresetTrebleBoost => '高音增强';
+
+  @override
+  String get mseb => 'MSEB';
+
+  @override
+  String get msebEnabled => '启用 MSEB';
+
+  @override
+  String get msebSupporting => 'MageSound 8-Ball 风格的参数音色调音';
+
+  @override
+  String get msebExclusiveHint => 'MSEB 与十段均衡器互斥，开启一个会关闭另一个';
+
+  @override
+  String get msebReset => '重置 MSEB';
+
+  @override
+  String get msebPresets => 'MSEB 预设';
+
+  @override
+  String get msebPresetFlat => '平直';
+
+  @override
+  String get msebPresetVocal => '人声';
+
+  @override
+  String get msebPresetWarm => '温暖';
+
+  @override
+  String get msebPresetBright => '清亮';
+
+  @override
+  String get msebBandTemperature => '整体冷暖';
+
+  @override
+  String get msebBandBassExtension => '低频延伸';
+
+  @override
+  String get msebBandBassTexture => '低频质感';
+
+  @override
+  String get msebBandNoteThickness => '音符厚度';
+
+  @override
+  String get msebBandVocals => '人声';
+
+  @override
+  String get msebBandFemaleOvertones => '女声泛音';
+
+  @override
+  String get msebBandSibilanceLf => '低频齿音';
+
+  @override
+  String get msebBandSibilanceHf => '高频齿音';
+
+  @override
+  String get msebBandImpulseResponse => '瞬态响应';
+
+  @override
+  String get msebBandAir => '空气感';
+
+  @override
+  String get loudnessNormalization => '响度均衡';
+
+  @override
+  String get loudnessMode => '响度模式';
+
+  @override
+  String get loudnessSupporting => 'ReplayGain 使用文件标签；动态响度均衡适用于无标签和在线音频';
+
+  @override
+  String get loudnessModeOff => '关闭';
+
+  @override
+  String get loudnessModeTrack => '按曲目';
+
+  @override
+  String get loudnessModeAlbum => '按专辑';
+
+  @override
+  String get loudnessModeDynamic => '动态响度';
+
+  @override
+  String get loudnessPreamp => '预增益';
+
+  @override
+  String get loudnessFallback => '无标签回退增益';
+
+  @override
+  String get loudnessTarget => '目标响度';
+
+  @override
+  String get bassEnhancement => '低音增强';
+
+  @override
+  String get bassEnhancementEnabled => '启用低音增强';
+
+  @override
+  String get bassEnhancementSupporting => '通过虚拟低音增强低频下潜感';
+
+  @override
+  String get bassEnhancementIntensity => '低音强度';
+
+  @override
+  String get dynamicsControl => '动态与失真控制';
+
+  @override
+  String get compressor => '压缩器';
+
+  @override
+  String get compressorSupporting => '压缩动态范围，让小音量细节更清晰';
+
+  @override
+  String get compressorThreshold => '阈值';
+
+  @override
+  String get compressorRatio => '压缩比';
+
+  @override
+  String get limiter => '限幅器';
+
+  @override
+  String get limiterSupporting => '防止输出削波和失真';
+
+  @override
+  String get limiterCeiling => '输出上限';
+
+  @override
+  String get spatialAudio => '声场效果';
+
+  @override
+  String get spatialExclusiveHint => '立体声扩展、空间氛围与环绕声互斥，开启一个会关闭另外两个';
+
+  @override
+  String get stereoWiden => '立体声扩展';
+
+  @override
+  String get stereoWidenSupporting => '增强左右声道差异，扩展立体声宽度';
+
+  @override
+  String get stereoWidenIntensity => '扩展强度';
+
+  @override
+  String get spatialAmbience => '空间氛围增强';
+
+  @override
+  String get spatialAmbienceSupporting => '通过早期反射和延迟增加轻微的房间空间感';
+
+  @override
+  String get spatialAmbienceIntensity => '氛围强度';
+
+  @override
+  String get surroundSound => '环绕声';
+
+  @override
+  String get surroundSupporting => '将立体声音频上混为 5.1 环绕声';
+
+  @override
+  String get surroundIntensity => '环绕强度';
+
+  @override
+  String get audioProcessing => '音频处理';
 
   @override
   String get audioOutput => '音频输出';
@@ -567,6 +738,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fadeOut => '淡出';
+
+  @override
+  String get gaplessPlayback => '无缝播放';
+
+  @override
+  String get gaplessPlaybackSupporting => '相邻曲目无缝衔接，并提前解析、预加载下一首';
 
   @override
   String get lyricsGroup => '歌词';

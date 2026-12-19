@@ -7,7 +7,7 @@ import 'persistence.dart' show sharedPreferencesProvider;
 const String kFadeEnabledKey = 'audio.fade.enabled';
 const String kFadeInSecondsKey = 'audio.fade.in_seconds';
 const String kFadeOutSecondsKey = 'audio.fade.out_seconds';
-const double kFadeMaxSeconds = 10;
+const double kFadeMaxSeconds = 5;
 const double kDefaultFadeInSeconds = 2;
 const double kDefaultFadeOutSeconds = 2;
 
@@ -65,10 +65,7 @@ class FadeSettingsNotifier extends Notifier<FadeSettings> {
     final next = state.copyWith(fadeInSeconds: value);
     state = next;
     unawaited(
-      ref.read(sharedPreferencesProvider).setDouble(
-        kFadeInSecondsKey,
-        value,
-      ),
+      ref.read(sharedPreferencesProvider).setDouble(kFadeInSecondsKey, value),
     );
   }
 
@@ -77,10 +74,7 @@ class FadeSettingsNotifier extends Notifier<FadeSettings> {
     final next = state.copyWith(fadeOutSeconds: value);
     state = next;
     unawaited(
-      ref.read(sharedPreferencesProvider).setDouble(
-        kFadeOutSecondsKey,
-        value,
-      ),
+      ref.read(sharedPreferencesProvider).setDouble(kFadeOutSecondsKey, value),
     );
   }
 
@@ -89,6 +83,7 @@ class FadeSettingsNotifier extends Notifier<FadeSettings> {
   }
 }
 
-final fadeSettingsProvider = NotifierProvider<FadeSettingsNotifier, FadeSettings>(
-  FadeSettingsNotifier.new,
-);
+final fadeSettingsProvider =
+    NotifierProvider<FadeSettingsNotifier, FadeSettings>(
+      FadeSettingsNotifier.new,
+    );

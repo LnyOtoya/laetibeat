@@ -64,6 +64,7 @@ class PlaybackSessionTracker {
     final isOpenSubsonic = track.source == 'opensubsonic';
     final isLx = track.source == 'lx';
     final isNetease = track.source == 'netease';
+    final isQq = track.source == 'qq';
     _session = _Session(
       track: track,
       source: isLx
@@ -72,11 +73,13 @@ class PlaybackSessionTracker {
           ? 'opensubsonic'
           : isNetease
           ? 'netease'
+          : isQq
+          ? 'qq'
           : 'local',
-      sourceId: isOpenSubsonic || isLx || isNetease
+      sourceId: isOpenSubsonic || isLx || isNetease || isQq
           ? track.sourceId
           : sourceId(),
-      trackId: isNetease
+      trackId: isNetease || isQq
           ? _platformTrackId(track)
           : isOpenSubsonic || isLx
           ? track.id

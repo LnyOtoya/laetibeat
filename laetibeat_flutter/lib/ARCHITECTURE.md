@@ -146,9 +146,15 @@ features/
     persistence.dart
     mode_host.dart
     mode_runtime.dart
+    equalizer_settings.dart
+    mseb_settings.dart
+    loudness_settings.dart
+    bass_settings.dart
+    spatial_settings.dart
+    dynamics_settings.dart
+    gapless_settings.dart
     fade_settings.dart
     display_settings.dart
-    equalizer_settings.dart
     download_settings.dart
     lyrics_settings.dart
     lx_settings.dart
@@ -177,6 +183,7 @@ features/
 lib/core/
   playback/
     playback_backend.dart
+    audio_effects.dart
     mpv_audio_backend.dart
     audio_focus_service.dart
     laetibeat_audio_handler.dart
@@ -199,7 +206,9 @@ lib/widgets/
   ...
 ```
 
-- `MpvAudioBackend` 负责播放引擎；系统媒体会话由 `audio_service` 独占。
+- `MpvAudioBackend` 负责播放引擎；系统媒体会话由 `audio_service` 独占。音频效果通过 `audio_effects.dart` 中的可选能力接口接入：`AudioEffectsController`（十段均衡器）、`MsebController`（MSEB，与均衡器互斥）、`LoudnessController`（ReplayGain 按曲目/专辑 + 动态 Loudnorm）、`BassEnhancementController`（Virtualbass）、`SpatialEffectsController`（立体声扩展 / 空间氛围 / 环绕声，三者互斥）、`DynamicsController`（压缩器 + 限幅器）、`FadeEffectsController`（afade 淡入淡出，最大 5 秒）、`GaplessPlaybackController`（mpv gapless + 下一首预取）。
+- 效果链统一由 `MpvAudioBackend._applyAudioEffects` 串行写入，顺序为：淡入 → 动态响度 → 均衡器/MSEB → 低音增强 → 声场效果 → 压缩器 → 限幅器 → 淡出；`PlayerNotifier` 在启动时读取并应用持久化音效设置，并监听淡入淡出变化。
+- 播放容错：mpv 网络超时 15s、缓存 10min、Demuxer 64MiB / 16MiB、预读 5s、`forceSeekable`、断线重连 `reconnect_delay_max=30`；在线解析/打开/断点恢复失败指数退避重试，在线 sidecar 未就绪时等待 `ModeHostController.waitUntilReady()`，洛雪预热可重试且后备等待 60s；队列/模式变化撤销旧的 gapless 预取。
 - 平台服务统一在 `lib/app/bootstrap.dart` 注入 Provider。
 - 在线图片代理配置在 `lib/features/online/online_image.dart`，封面组件通过 `onlineImageConfigProvider` 获取代理 URL 与鉴权头。
 - 在线曲目平台 id 统一通过 `onlinePlatformId(track)` 提取（兼容 `sourceExtraJson` 与 `source:id` 前缀）。

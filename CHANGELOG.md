@@ -4,6 +4,16 @@
 
 ### Added
 
+- 播放音效体系扩展（Expressive 移动端/桌面端“播放与音效”设置页，Material 3 Expressive 组件，均持久化并在启动时自动应用）：
+  - 十段图形均衡器：31 / 62 / 125 / 250 / 500 / 1k / 2k / 4k / 8k / 16k Hz，每页展示 5 段、可左右滑动；内置 Flat、Bass Boost、Vocal、Treble Boost 预设，点击预设自动跳到增益变化最明显的频段页，支持重置与自定义增益。
+  - MSEB 风格参数调音：10 个滑块（整体冷暖、低频延伸、低频质感、音符厚度、人声、女声泛音、低频齿音、高频齿音、瞬态响应、空气感），内置 Flat / Vocal / Warm / Bright 预设与重置；与十段均衡器互斥。
+  - 响度归一：ReplayGain 按曲目 / 按专辑增益（预增益、无标签回退增益），以及 FFmpeg `loudnorm` 动态响度归一（目标响度 -24 ～ -12 LUFS）。
+  - 低音增强：基于 `VirtualbassEffect` 的虚拟低音，强度 0%～100%。
+  - 声场效果：立体声扩展（`ExtrastereoEffect`）、空间氛围增强（`StereowidenEffect` + 轻量 `AechoEffect` 早期反射）、环绕声（`SurroundEffect` 立体声上混 5.1），三者互斥，并带强度滑块。
+  - 动态与失真控制：压缩器（阈值 / 压缩比）与限幅器（输出上限），并与自动限幅保护协同。
+  - 无缝播放：基于 `mpv_audio_kit` 原生 gapless 与下一首预取，支持本地 / Subsonic / 网易云 / QQ / 洛雪及后备音源；自动切歌同步更新播放状态、听歌统计、通知与网易云 scrobble；队列或模式变更时撤销旧预取并重新预装载。
+  - 淡入淡出改用 FFmpeg `AfadeEffect` 滤镜链实现，最大 5 秒，支持淡入 / 淡出时长独立设置。
+- 网络波动与洛雪后备播放容错：mpv 网络超时 15s、缓存 / Demuxer 预读与 `forceSeekable`，延长 `reconnect_delay_max`；解析 / 打开 / 断点恢复失败指数退避重试（最多 3 次），洛雪预热可重试且后备等待放宽到 60s，在线 sidecar 启动时等待就绪，洛雪直连与后备统一走 HTTPS-only 转发代理。
 - 重构 `pages/features/layout`：页面按皮肤收敛到 `lib/pages/expressive/{desktop,mobile}` 与 `lib/pages/spotify/{desktop,mobile}`；业务 Provider 迁入 `lib/features/**`；设计资源按 `lib/skins/expressive/**` 与 `lib/skins/spotify/**` 分离；新增 `lib/app/app_size.dart` 作为唯一窗口断点来源，并抽取共享设置选择器、皮肤设置、更新服务、缓存动作、LX 播放 UI 等共享组件。
 - 新增 Spotify 桌面端完整 Mock UI（以 `reference/ytspot` 与 `styles.css` 为基准）：像素审计对齐；Explore、Mood、More、Downloads、Transfer、独立 Lyrics 路由、搜索最近/空结果、队列与 Now Playing 菜单、右键菜单、滚动恢复、窗口拖拽调宽、Transfer 流程；新增 `MockSpotifyShell` 稳定性与真实壳稳定性测试。
 - 网易云 host 新增接口：`/api/v1/style/list`、`/api/v1/album/newest`、`/api/v1/album/new`（地区/分页）、`/api/v1/user/recent/artists`（最近歌曲聚合艺术家）、`/api/v1/playlist/update`、`/api/v1/playlist/delete`；`/api/v1/playlist/create` 支持创建空歌单；曲目映射补充 `artist_id`。
@@ -29,7 +39,10 @@
 - 评估共享核心 / 跨平台 SDK 抽取后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支，主线继续使用现有 Rust 适配层 + Flutter 编排。
 - 播放引擎统一为 `mpv_audio_kit`（libmpv + FFmpeg）：桌面与移动端共用 `MpvAudioBackend`，移除 `media_kit`、`just_audio` 两套后端及按平台切换逻辑。
 - 系统媒体会话统一由 `audio_service` 持有；mpv 自身 `MediaSession` 保持关闭，Android Manifest 移除 `MpvMediaSessionService`，避免双前台服务与重复音频焦点。
-- 均衡器改为 mpv/FFmpeg 五段 EQ（60/230/910/3600/14000 Hz），桌面端同步启用；旧设置中的增益继续按频段沿用。
+- 均衡器由 mpv/FFmpeg 实现并由五段升级为十段 EQ（31Hz–16kHz），桌面端同步启用；新增预设、MSEB 互斥调音以及响度、低音、声场、动态等完整音频效果链；旧五段增益因频段变化不再沿用，首次升级按 Flat 初始化。
+- 淡入淡出移除旧的 `PlaybackFadeController` 音量步进实现，改用 `AfadeEffect` 滤镜链；最大时长从 10 秒限制为 5 秒，旧配置读取时自动钳制到 5 秒。
+- `MpvAudioBackend` 统一管理音频滤镜链：淡入 → 动态响度 → 均衡器/MSEB → 低音增强 → 声场效果 → 压缩器 → 限幅器 → 淡出，并按能力接口暴露给设置层。
+- 播放失败策略由“失败重试一次后立即自动跳过”调整为指数退避重试，全部失败后再自动跳过；断点恢复也会重试解析。
 - 桌面设备面板改用 mpv 的音频设备、采样参数与输出格式；`s16` / `fltp` 等 FFmpeg 格式名可直接显示位深。
 - 删除自研 `linux_mpris.dart`、Noop `MediaSessionService` / `MediaIntegrationHost`，以及直接 `dbus` 依赖。
 - iOS 最低版本提升到 15.0，macOS 提升到 12.0，并补齐 iOS `UIBackgroundModes: audio`。
@@ -55,11 +68,20 @@
 - 修复桌面音量把 0..1 直接写入 mpv（实际刻度 0..100）导致音量过小的问题。
 - 修复码率把 bps 当作 Kbps 显示、数值大 1000 倍的问题。
 - 修复播放引擎所有 error 日志都会触发重试/切歌的问题；现在只把 `EndFileError` 视为播放失败。
+- 修复无缝自动切歌后新会话未标记播放中导致听歌统计和网易云 scrobble 丢失的问题；修复无缝合唱歌词/当前曲目状态及统计同步。
+- 修复默认开启无缝播放时淡出几乎不生效、以及淡入与无缝切歌冲突的问题；淡入淡出统一由 `afade` 滤镜链处理。
+- 修复 QQ 在线曲目统计被记为本地曲目（source 错误为 `local`）的问题。
+- 修复网易云 / QQ sidecar 尚在启动或重启时立即播放解析失败并连续跳过的问题；现在会等待 sidecar 就绪。
+- 修复洛雪后备预热失败后无法重试、预热超时 12 秒过短导致的偶发“点击不播放后自动跳下一首”问题；增加在线直链解析失败日志。
+- 修复队列/随机/循环变化时旧 gapless 预取 token 仍可能被引擎自动切换的时序问题：变更时立即撤销旧预取并重新预装载。
+- 修复洛雪直连未走 HTTPS-only 代理、与在线后备策略不一致的问题。
+- 修复立体声扩展与环绕声可同时开启导致声音发虚/变小的问题：立体声扩展、空间氛围、环绕声三者改为互斥。
 
 ### Verified
 
 - Android 真机：划掉 App 后后台继续播放正常，自动切换下一首正常。
-- 静态检查、单元测试、Linux debug 构建、Android debug 构建通过。
+- `flutter test`（2026-12-19）：128 passed，1 skipped；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过。
+- 静态检查、单元测试、Linux debug 构建、Android debug 构建通过（历史构建验证）。
 
 ## [1.5.3] - 2026-12-11
 

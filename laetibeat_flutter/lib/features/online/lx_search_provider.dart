@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/lx.dart' as rust_lx;
@@ -84,7 +86,24 @@ class LxRuntimeNotifier extends AsyncNotifier<LxRuntimeSnapshot> {
   /// 后台加载所有已启用源（每个可能几秒），完成后刷新可播列表。
   ///
   /// 多条调用共享同一次预热；单个源失败只记录日志，不影响其它源。
-  Future<void> warmUp() => _warmUp ??= _warmUpOnce();
+  /// 预热结束后释放单飞状态，让后续 ensurePlayable 能重试加载失败的源。
+  Future<void> warmUp() {
+    final existing = _warmUp;
+    if (existing != null) return existing;
+    final future = _warmUpOnce();
+    _warmUp = future;
+    unawaited(
+      future.then<void>(
+        (_) {
+          if (identical(_warmUp, future)) _warmUp = null;
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (identical(_warmUp, future)) _warmUp = null;
+        },
+      ),
+    );
+    return future;
+  }
 
   Future<void> _warmUpOnce() async {
     try {
@@ -95,9 +114,9 @@ class LxRuntimeNotifier extends AsyncNotifier<LxRuntimeSnapshot> {
     if (state.value == null) return;
     try {
       final sources = await rust_lx.listLxSources();
-      // 即使声明已缓存也照样预热：这样本次进程里首次播放不用再等脚本初始化。
+      // 只加载本次进程还没 ready 的源；已就绪的源不要重复重建 QuickJS。
       for (final source in sources) {
-        if (!source.enabled) continue;
+        if (!source.enabled || source.status == 'ready') continue;
         try {
           await rust_lx.loadLxSource(id: source.id);
         } catch (error) {
@@ -116,13 +135,20 @@ class LxRuntimeNotifier extends AsyncNotifier<LxRuntimeSnapshot> {
   /// 初始化失败或超时都返回 false（不抛异常），由调用方决定提示文案。
   Future<bool> ensurePlayable(String platform) async {
     if (platform.isEmpty) return false;
-    final current = state;
+    var current = state;
+    if (current.hasError) {
+      ref.invalidateSelf();
+      try {
+        await future;
+      } catch (_) {
+        return false;
+      }
+      current = state;
+    }
     if (current.hasValue) {
       final snapshot = current.value!;
       if (snapshot.playablePlatforms.contains(platform)) return true;
       if (!snapshot.warming) return false;
-    } else if (current.hasError) {
-      return false;
     }
     try {
       await warmUp().timeout(const Duration(seconds: 90));

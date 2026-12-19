@@ -41,4 +41,22 @@ void main() {
     expect(formatEqualizerFrequency(14000), '14k');
     expect(formatEqualizerFrequency(2500), '2.5k');
   });
+
+  test('loudness dB labels include sign', () {
+    expect(formatSignedDb(0), '0 dB');
+    expect(formatSignedDb(3), '+3 dB');
+    expect(formatSignedDb(-6), '-6 dB');
+  });
+
+  test('MSEB values display as signed hundred-scale values', () {
+    expect(formatMsebValue(0), '0');
+    expect(formatMsebValue(0.5), '+50');
+    expect(formatMsebValue(-0.35), '-35');
+  });
+
+  test('precise dB labels include one decimal and sign', () {
+    expect(formatSignedDbPrecise(0), '0.0 dB');
+    expect(formatSignedDbPrecise(-1.5), '-1.5 dB');
+    expect(formatSignedDbPrecise(2), '+2.0 dB');
+  });
 }

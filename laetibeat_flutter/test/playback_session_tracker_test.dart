@@ -44,6 +44,42 @@ void main() {
     expect(recorded!.playbackOrigin, 'netease_native');
   });
 
+  test('QQ 在线曲目使用独立 source 记录', () {
+    PlaySessionEvent? recorded;
+    final tracker = PlaybackSessionTracker(
+      sourceId: () => 'local-library',
+      queueSource: () => 'QQ 音乐',
+      onEvent: (event) => recorded = event,
+    );
+
+    tracker.onTrackChanged(
+      rust.UiTrack(
+        id: 'qq:002PZvTU4YHsBI',
+        title: 'QQ Song',
+        artist: 'Artist',
+        album: 'Album',
+        albumArtist: 'Artist',
+        albumId: '',
+        artistId: '',
+        duration: '3:00',
+        durationSeconds: BigInt.from(180),
+        path: '',
+        source: 'qq',
+        sourceId: 'musicapi:http://127.0.0.1:8080',
+      ),
+    );
+    tracker.onPlaying(true);
+    for (var second = 1; second <= 30; second++) {
+      tracker.onPosition(Duration(seconds: second));
+    }
+    tracker.onCompleted();
+
+    expect(recorded, isNotNull);
+    expect(recorded!.source, 'qq');
+    expect(recorded!.sourceId, 'musicapi:http://127.0.0.1:8080');
+    expect(recorded!.trackId, '002PZvTU4YHsBI');
+  });
+
   test('fallback 播放的网易云曲目不允许提交', () {
     PlaySessionEvent? recorded;
     final tracker = PlaybackSessionTracker(
