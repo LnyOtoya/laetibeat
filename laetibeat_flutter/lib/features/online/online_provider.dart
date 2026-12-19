@@ -2260,16 +2260,20 @@ final onlineHomeRecommendedPlaylistsProvider =
       final feed = await ref.watch(
         onlineHomeFeedProvider((source: source)).future,
       );
+      List<rust_online.UiOnlineHomeItem> best =
+          const <rust_online.UiOnlineHomeItem>[];
       for (final block in feed.blocks) {
-        if ((block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
-                block.title.contains('推荐歌单')) &&
-            block.items.isNotEmpty) {
-          return block.items
-              .where((item) => item.kind != 'song')
-              .toList(growable: false);
-        }
+        final isPlaylistBlock =
+            block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
+            block.title.contains('推荐歌单') ||
+            block.code.startsWith('qq_home_');
+        if (!isPlaylistBlock) continue;
+        final items = block.items
+            .where((item) => item.kind != 'song')
+            .toList(growable: false);
+        if (items.length > best.length) best = items;
       }
-      return const <rust_online.UiOnlineHomeItem>[];
+      return best;
     });
 
 final onlinePlatformStatusesProvider =

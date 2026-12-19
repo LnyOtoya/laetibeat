@@ -706,8 +706,6 @@ fn parse_bool(value: Option<&str>) -> bool {
 }
 
 async fn home_feed(State(state): State<SharedState>) -> ApiResult {
-    let cred = require_login(&state.client)?;
-    let _ = cred;
     let paged = state.client.recommend().get_home_feed(1, 0, 0, Vec::new());
     let shelves = match paged.collect(Some(1)).await {
         Ok(shelves) => shelves,
@@ -822,83 +820,23 @@ fn map_feed_card(card: &Value, section: &str) -> Option<Value> {
 }
 
 fn feed_card_kind_id(card: &Value) -> Option<(String, String)> {
-    let kind_hint = first_string(card, &["kind", "card_type", "cardType", "type_name"]);
-    let jump = first_string(card, &["jump_url", "jumpUrl", "url", "action"]);
-    let lower_jump = jump.to_ascii_lowercase();
-    let mut kind = String::new();
-    if lower_jump.contains("playlist") || lower_jump.contains("taoge") {
-        kind = "list".to_string();
-    } else if lower_jump.contains("album") {
-        kind = "album".to_string();
-    } else if lower_jump.contains("songdetail") || lower_jump.contains("song") {
-        kind = "song".to_string();
-    } else if lower_jump.contains("singer") {
-        kind = "artist".to_string();
-    } else if kind_hint.contains("album") {
-        kind = "album".to_string();
-    } else if kind_hint.contains("playlist")
-        || kind_hint.contains("songlist")
-        || kind_hint.contains("list")
-    {
-        kind = "list".to_string();
-    } else if kind_hint.contains("song") {
-        kind = "song".to_string();
-    } else if kind_hint.contains("singer") || kind_hint.contains("artist") {
-        kind = "artist".to_string();
-    }
-    let numeric_kind = first_i64(card, &["type", "cardType"]).unwrap_or(-1);
-    if kind.is_empty() {
-        // QQ feed card types used by upstream: 1/2 often playlist, 3/4 album/song.
-        kind = match numeric_kind {
-            1 | 2 => "list".to_string(),
-            3 => "album".to_string(),
-            4 | 5 => "song".to_string(),
-            6 => "artist".to_string(),
-            _ => {
-                if card.get("song").is_some() || card.get("songmid").is_some() {
-                    "song".to_string()
-                } else if card.get("album_mid").is_some() {
-                    "album".to_string()
-                } else {
-                    "list".to_string()
-                }
-            }
-        };
-    }
-    let id = match kind.as_str() {
-        "song" => feed_string_at(
-            card,
-            &["mid", "songmid", "song_mid", "songMid", "songmid"],
-        )
-        .or_else(|| {
-            card.get("song")
-                .and_then(|song| feed_string_at(song, &["mid", "songmid", "song_mid"]))
-        })
-        .or_else(|| feed_string_at(card, &["id"])),
-        "album" => feed_string_at(card, &["album_mid", "albumMid", "albummid", "mid"])
-            .or_else(|| {
-                card.get("album").and_then(|album| {
-                    feed_string_at(album, &["mid", "album_mid", "albumMid"])
-                })
-            }),
-        _ => feed_string_at(
-            card,
-            &["dissid", "tid", "id", "dirid", "playlist_id", "playlistId"],
-        )
-        .or_else(|| {
-            card.get("playlist")
-                .and_then(|list| feed_string_at(list, &["id", "dissid", "tid", "content_id"]))
-        })
-        .or_else(|| {
-            card.get("basic")
-                .and_then(|basic| feed_string_at(basic, &["id", "tid", "dissid"]))
-        }),
-    }
-    .unwrap_or_default();
-    if id.is_empty() {
+    // QQ 推荐 feed 的 v_card.type：500 为歌单（subtype 510 是「每日30首」这类
+    // 客户端功能入口，没有可用的歌单详情）；200 是数字歌曲 id，400/1000/900
+    // 分别是音频节目、榜单和功能卡片，当前首页不直接渲染这些条目。
+    let numeric_type = first_i64(card, &["type"]).unwrap_or(500);
+    let subtype = first_i64(card, &["subtype"]).unwrap_or(0);
+    if numeric_type != 500 || subtype == 510 {
         return None;
     }
-    Some((kind, id))
+    let title = first_string(card, &["title", "name", "playlist_name"]);
+    if title.trim().is_empty() {
+        return None;
+    }
+    let id = feed_string_at(card, &["id", "tid", "dissid", "dirid"])?;
+    if id == "0" {
+        return None;
+    }
+    Some(("list".to_string(), id))
 }
 
 fn feed_string_at(value: &Value, keys: &[&str]) -> Option<String> {
@@ -1240,9 +1178,10 @@ async fn user_playlists(
                 .playlists
                 .iter()
                 .filter(|item| item.songlist.dirid != LIKE_DIRID)
+                .skip(((page - 1) * limit) as usize)
+                .take(limit as usize)
                 .map(map_user_playlist)
                 .collect::<Vec<_>>();
-            let _ = (page, limit);
             Ok(ok(json!({ "playlists": playlists })))
         }
     }
@@ -1861,19 +1800,33 @@ async fn user_profile_playlists(
     if !is_self {
         return Ok(ok(json!({ "playlists": [], "has_more": false })));
     }
+    let page = params.page.unwrap_or(1).max(1);
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
     let response = state
         .client
         .user()
         .get_created_songlist(cred.musicid, Some(cred))
         .await
         .map_err(upstream_error)?;
-    let playlists = response
+    let all = response
         .playlists
         .iter()
         .filter(|item| item.songlist.dirid != LIKE_DIRID)
-        .map(map_user_playlist_entry)
         .collect::<Vec<_>>();
-    Ok(ok(json!({ "playlists": playlists, "has_more": false })))
+    let start = if offset > 0 {
+        offset as usize
+    } else {
+        ((page - 1) * limit) as usize
+    };
+    let playlists = all
+        .iter()
+        .skip(start)
+        .take(limit as usize)
+        .map(|item| map_user_playlist_entry(item))
+        .collect::<Vec<_>>();
+    let has_more = start + playlists.len() < all.len();
+    Ok(ok(json!({ "playlists": playlists, "has_more": has_more })))
 }
 
 async fn relation_list(
@@ -3097,7 +3050,8 @@ mod tests {
     fn maps_feed_cards_with_nested_playlist_fields() {
         let card = json!({
             "id": 8055753904i64,
-            "type": 2,
+            "type": 500,
+            "subtype": 0,
             "title": "KTV 热歌",
             "subtitle": "热门歌单",
             "cover": "http://music-file.y.qq.com/songlist/a.jpg",
@@ -3115,20 +3069,26 @@ mod tests {
     }
 
     #[test]
-    fn maps_feed_song_card() {
-        let card = json!({
-            "type": 4,
-            "mid": "003aAYrm3GE0Ac",
-            "name": "稻香",
-            "singer": [{"name": "周杰伦"}],
-            "album": {"name": "魔杰座", "mid": "002Neh8l0uciQZ"},
-            "interval": 223,
+    fn filters_unsupported_feed_cards() {
+        let song_card = json!({
+            "type": 200,
+            "id": "14988",
+            "title": "春泥",
+            "subtitle": "庾澄庆",
         });
-        let mapped = map_feed_card(&card, "新歌").expect("song card maps");
-        assert_eq!(mapped["kind"], "song");
-        assert_eq!(mapped["id"], "003aAYrm3GE0Ac");
-        assert_eq!(mapped["artists"], "周杰伦");
-        assert_eq!(mapped["album"], "魔杰座");
-        assert_eq!(mapped["album_id"], "002Neh8l0uciQZ");
+        assert!(map_feed_card(&song_card, "新歌").is_none());
+        let shortcut_card = json!({
+            "type": 500,
+            "subtype": 510,
+            "id": "0",
+            "title": "每日30首",
+        });
+        assert!(map_feed_card(&shortcut_card, "推荐").is_none());
+        let game_card = json!({
+            "type": 900,
+            "id": "100017",
+            "title": "在听",
+        });
+        assert!(map_feed_card(&game_card, "推荐").is_none());
     }
 }

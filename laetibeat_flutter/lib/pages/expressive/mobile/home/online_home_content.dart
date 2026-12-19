@@ -86,9 +86,14 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           },
           data: (rust_online.UiOnlineHomeFeed value) {
             final sections = _visibleSections(value.blocks);
-            final recommendedPlaylistBlock = sections
+            final playlistBlocks = sections
                 .where(_isRecommendedPlaylistBlock)
-                .firstOrNull;
+                .toList(growable: false);
+            final recommendedPlaylistBlock = playlistBlocks.isEmpty
+                ? null
+                : playlistBlocks.reduce(
+                    (a, b) => a.items.length >= b.items.length ? a : b,
+                  );
             return m3e_core.M3EPullToRefreshIndicator(
               onRefresh: _refreshFeed,
               onError: (Object error, StackTrace stack) {
@@ -175,7 +180,9 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
 
   static bool _isRecommendedPlaylistBlock(rust_online.UiOnlineHomeBlock block) {
     return block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
-        block.title.contains('推荐歌单');
+        block.title.contains('推荐歌单') ||
+        (block.code.startsWith('qq_home_') &&
+            block.items.any((item) => item.kind != 'song'));
   }
 
   Future<void> _refresh() async {
