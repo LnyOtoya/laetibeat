@@ -586,13 +586,12 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                 tooltip: '等级',
                 semanticLabel: '等级 ${profile.level}',
               ),
-              if (isNetease)
-                M3EButtonGroupAction(
-                  icon: const Icon(M3EIcons.bar_chart),
-                  label: Text('${profile.listenHours}'),
-                  tooltip: '听歌时长',
-                  semanticLabel: '${profile.listenHours} 小时',
-                ),
+              M3EButtonGroupAction(
+                icon: const Icon(M3EIcons.bar_chart),
+                label: Text(isNetease ? '${profile.listenHours}' : '听歌足迹'),
+                tooltip: '听歌足迹',
+                semanticLabel: isNetease ? '${profile.listenHours} 小时' : '听歌足迹',
+              ),
             ],
             onSelectedIndexChanged: (int? index) {
               if (index == null) return;
@@ -619,13 +618,11 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                     name: MobileRoutes.libraryArtists,
                   );
                 case 3:
-                  if (isNetease) {
-                    pushMobileRootPage(
-                      context,
-                      const OnlineListenFootprintPage(),
-                      name: MobileRoutes.stats,
-                    );
-                  }
+                  pushMobileRootPage(
+                    context,
+                    const OnlineListenFootprintPage(),
+                    name: MobileRoutes.stats,
+                  );
               }
             },
           ),

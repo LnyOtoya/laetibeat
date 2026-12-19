@@ -8,6 +8,7 @@ import 'package:m3e_core/m3e_core.dart' as m3e_core;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/app_mode.dart';
 import '../../../../skins/expressive/design/design.dart';
 import '../../../../features/player/player_provider.dart';
 import '../../../../features/online/online_provider.dart';
@@ -125,7 +126,12 @@ class _OnlineListenFootprintPageState
     return DateTime(_anchor.year + 1, 1, 1);
   }
 
-  LocalListenRange get _range => (start: _start, end: _queryEnd);
+  String get _source => ref.read(appModeProvider).hostId ?? 'netease';
+
+  bool get _isQq => _source == 'qq';
+
+  LocalListenRange get _range =>
+      (source: _source, start: _start, end: _queryEnd);
 
   void _move(int direction) {
     setState(() {
@@ -144,6 +150,7 @@ class _OnlineListenFootprintPageState
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
+    final isQq = ref.watch(appModeProvider) == AppMode.qq;
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -167,10 +174,10 @@ class _OnlineListenFootprintPageState
                   _followingLatest = true;
                 });
               },
-              actions: const <M3EButtonGroupAction>[
-                M3EButtonGroupAction(label: Text('本周')),
-                M3EButtonGroupAction(label: Text('本月')),
-                M3EButtonGroupAction(label: Text('年度')),
+              actions: <M3EButtonGroupAction>[
+                const M3EButtonGroupAction(label: Text('本周')),
+                const M3EButtonGroupAction(label: Text('本月')),
+                if (!isQq) const M3EButtonGroupAction(label: Text('年度')),
               ],
             ),
           ),
@@ -258,7 +265,7 @@ class _OnlineListenFootprintPageState
         if (footprint.isEmpty) {
           return AppEmptyState(
             title: '这段时间还没有本机听歌记录',
-            message: '播放网易云歌曲后会出现在这里',
+            message: _isQq ? '播放 QQ 音乐歌曲后会出现在这里' : '播放网易云歌曲后会出现在这里',
             icon: M3EIcons.bar_chart,
           );
         }
@@ -346,14 +353,15 @@ class _OnlineListenFootprintPageState
   }
 
   void _playLocalTracks(List<LocalListenTrack> tracks, int startIndex) {
+    final source = _source;
     final playable = tracks.where((track) => track.trackId.isNotEmpty).toList();
     if (playable.isEmpty) return;
     final queue = <rust.UiTrack>[
-      for (final track in playable) _localTrackToUiTrack(track),
+      for (final track in playable) _localTrackToUiTrack(track, source),
     ];
     final selectedId = tracks[startIndex].trackId;
     final index = queue.indexWhere(
-      (track) => track.id == 'netease:$selectedId',
+      (track) => track.id == '$source:$selectedId',
     );
     ref
         .read(playerProvider.notifier)
@@ -364,13 +372,13 @@ class _OnlineListenFootprintPageState
         );
   }
 
-  rust.UiTrack _localTrackToUiTrack(LocalListenTrack track) {
+  rust.UiTrack _localTrackToUiTrack(LocalListenTrack track, String source) {
     final seconds = (track.durationMs / 1000).round();
     final duration =
         '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
     final platformId = track.trackId;
     return rust.UiTrack(
-      id: 'netease:$platformId',
+      id: '$source:$platformId',
       title: track.title,
       artist: track.artist,
       album: track.album,
@@ -380,12 +388,13 @@ class _OnlineListenFootprintPageState
       duration: duration,
       durationSeconds: BigInt.from(seconds),
       path: '',
-      source: 'netease',
-      sourceId: 'netease',
+      source: source,
+      sourceId: source,
       coverId: track.coverUrl.isEmpty ? null : track.coverUrl,
       sourceExtraJson: jsonEncode(<String, String>{
         'platformId': platformId,
         'songId': platformId,
+        if (source == 'qq') 'songmid': platformId,
       }),
     );
   }
