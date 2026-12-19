@@ -191,83 +191,90 @@ pub fn online_scrobble(
         .map_err(|error| error.to_string())
 }
 
-pub fn online_netease_liked_song_ids(
+pub fn online_liked_song_ids(
     base_url: String,
     token: Option<String>,
+    source: String,
 ) -> Result<Vec<String>, String> {
     let client = client(&base_url, token)?;
     client
-        .netease_liked_song_ids()
+        .liked_song_ids(&source)
         .map_err(|error| error.to_string())
 }
 
-pub fn online_set_netease_song_liked(
+pub fn online_set_song_liked(
     base_url: String,
     token: Option<String>,
+    source: String,
     track_id: String,
     liked: bool,
 ) -> Result<(), String> {
     let client = client(&base_url, token)?;
     client
-        .set_netease_song_liked(&track_id, liked)
+        .set_song_liked(&source, &track_id, liked)
         .map_err(|error| error.to_string())
 }
 
-pub fn online_netease_playlist_favorite_status(
+pub fn online_playlist_favorite_status(
     base_url: String,
     token: Option<String>,
+    source: String,
     playlist_id: String,
 ) -> Result<bool, String> {
     let client = client(&base_url, token)?;
     client
-        .netease_playlist_favorite_status(&playlist_id)
+        .playlist_favorite_status(&source, &playlist_id)
         .map_err(|error| error.to_string())
 }
 
-pub fn online_set_netease_playlist_favorite(
+pub fn online_set_playlist_favorite(
     base_url: String,
     token: Option<String>,
+    source: String,
     playlist_id: String,
     collected: bool,
 ) -> Result<(), String> {
     let client = client(&base_url, token)?;
     client
-        .set_netease_playlist_favorite(&playlist_id, collected)
+        .set_playlist_favorite(&source, &playlist_id, collected)
         .map_err(|error| error.to_string())
 }
 
-pub fn online_create_netease_playlist(
+pub fn online_create_playlist(
     base_url: String,
     token: Option<String>,
+    source: String,
     name: String,
     track_ids: Vec<String>,
 ) -> Result<String, String> {
     let client = client(&base_url, token)?;
     client
-        .create_netease_playlist(&name, &track_ids)
+        .create_playlist(&source, &name, &track_ids)
         .map_err(|error| error.to_string())
 }
 
-pub fn online_netease_album_favorite_status(
+pub fn online_album_favorite_status(
     base_url: String,
     token: Option<String>,
+    source: String,
     album_id: String,
 ) -> Result<bool, String> {
     let client = client(&base_url, token)?;
     client
-        .netease_album_favorite_status(&album_id)
+        .album_favorite_status(&source, &album_id)
         .map_err(|error| error.to_string())
 }
 
-pub fn online_set_netease_album_favorite(
+pub fn online_set_album_favorite(
     base_url: String,
     token: Option<String>,
+    source: String,
     album_id: String,
     collected: bool,
 ) -> Result<(), String> {
     let client = client(&base_url, token)?;
     client
-        .set_netease_album_favorite(&album_id, collected)
+        .set_album_favorite(&source, &album_id, collected)
         .map_err(|error| error.to_string())
 }
 

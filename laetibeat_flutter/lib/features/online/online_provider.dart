@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 
+import '../../app/app_mode.dart';
 import 'online_settings.dart';
 
 const int onlineSearchPageSize = 10;
@@ -51,31 +52,57 @@ class OnlineActions {
     return onlineSendPrivateMessage(_ref, userId: userId, message: message);
   }
 
-  Future<void> setNeteasePlaylistTrack({
+  Future<void> setOnlinePlaylistTrack({
+    required String source,
     required String playlistId,
     required String trackId,
     required bool add,
   }) {
-    return onlineSetNeteasePlaylistTrack(
+    return onlineSetPlaylistTrack(
       _ref,
+      source: source,
       playlistId: playlistId,
       trackId: trackId,
       add: add,
     );
   }
 
-  Future<String> createNeteasePlaylist({
+  Future<void> setNeteasePlaylistTrack({
+    required String playlistId,
+    required String trackId,
+    required bool add,
+  }) {
+    return setOnlinePlaylistTrack(
+      source: 'netease',
+      playlistId: playlistId,
+      trackId: trackId,
+      add: add,
+    );
+  }
+
+  Future<String> createOnlinePlaylist({
+    required String source,
     required String name,
     List<String> trackIds = const <String>[],
   }) async {
-    final id = await onlineCreateNeteasePlaylist(
+    final id = await onlineCreatePlaylist(
       _ref,
+      source: source,
       name: name,
       trackIds: trackIds,
     );
     _ref.invalidate(onlineCreatedPlaylistsPageProvider);
     return id;
   }
+
+  Future<String> createNeteasePlaylist({
+    required String name,
+    List<String> trackIds = const <String>[],
+  }) => createOnlinePlaylist(
+    source: 'netease',
+    name: name,
+    trackIds: trackIds,
+  );
 
   Future<void> renameNeteasePlaylist({
     required String playlistId,
@@ -1208,7 +1235,7 @@ rust.UiTrack onlineTrackFromJson(Map<String, dynamic> json) {
     durationSeconds: BigInt.from(duration),
     path: '',
     source: source,
-    sourceId: 'netease',
+    sourceId: source,
     coverId: json['cover'] as String?,
     sourceExtraJson: extra is Map
         ? jsonEncode(Map<String, dynamic>.from(extra))
@@ -1355,7 +1382,7 @@ final onlineUserProfileProvider = FutureProvider<OnlineUserProfile>((
   }
   final token = await ref.watch(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
@@ -1558,7 +1585,7 @@ Future<Map<String, dynamic>> _onlineGetData(
   }
   final token = await ref.watch(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
@@ -1599,7 +1626,7 @@ Future<void> _onlinePostFollowMutation(
   }
   final token = await ref.read(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
@@ -1675,8 +1702,9 @@ Future<void> onlineSendPrivateMessage(
   ref.invalidate(onlinePrivateHistoryProvider(userId));
 }
 
-Future<void> onlineSetNeteasePlaylistTrack(
+Future<void> onlineSetPlaylistTrack(
   Ref ref, {
+  required String source,
   required String playlistId,
   required String trackId,
   required bool add,
@@ -1687,13 +1715,14 @@ Future<void> onlineSetNeteasePlaylistTrack(
   }
   final token = await ref.read(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
     final request = await client.postUrl(
       Uri.parse('$baseUrl/api/v1/playlist/tracks').replace(
         queryParameters: <String, String>{
+          'source': source,
           'playlist_id': playlistId,
           'track_id': trackId,
           'add': add.toString(),
@@ -1717,8 +1746,9 @@ Future<void> onlineSetNeteasePlaylistTrack(
   }
 }
 
-Future<String> onlineCreateNeteasePlaylist(
+Future<String> onlineCreatePlaylist(
   Ref ref, {
+  required String source,
   required String name,
   required List<String> trackIds,
 }) async {
@@ -1728,11 +1758,11 @@ Future<String> onlineCreateNeteasePlaylist(
   }
   final token = await ref.read(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
-    final query = <String, String>{'name': name};
+    final query = <String, String>{'source': source, 'name': name};
     if (trackIds.isNotEmpty) query['track_ids'] = trackIds.join(',');
     final request = await client.postUrl(
       Uri.parse(
@@ -2439,10 +2469,11 @@ final onlineDailySongsProvider = FutureProvider<List<rust.UiTrack>>((
     throw StateError('当前模式 sidecar 未启动');
   }
   final token = await ref.watch(onlineTokenProvider.future);
+  final source = ref.watch(appModeProvider).hostId ?? 'netease';
   return rust_online.onlineDailySongs(
     baseUrl: baseUrl,
     token: token,
-    source: 'netease',
+    source: source,
     refresh: false,
   );
 });
@@ -2451,7 +2482,7 @@ final onlineNeteaseRecentSongsProvider =
     FutureProvider.autoDispose<List<rust.UiTrack>>((ref) async {
       final baseUrl = ref.watch(onlineBaseUrlProvider);
       if (baseUrl.isEmpty) {
-        throw StateError('网易云 sidecar 未启动');
+        throw StateError('在线音源 sidecar 未启动');
       }
       final token = await ref.watch(onlineTokenProvider.future);
       return rust_online.onlineRecentSongs(
@@ -2490,7 +2521,7 @@ final onlineNeteaseRecentPlaylistsProvider =
 
 rust_online.UiOnlineAlbum _onlineAlbumFromJson(Map<String, dynamic> map) {
   return rust_online.UiOnlineAlbum(
-    source: 'netease',
+    source: map['source'] as String? ?? 'netease',
     id: map['id']?.toString() ?? '',
     name: map['name'] as String? ?? '',
     coverUrl: map['cover'] as String?,
@@ -2583,10 +2614,11 @@ final onlinePersonalFmPreviewProvider = FutureProvider<List<rust.UiTrack>>((
     throw StateError('当前模式 sidecar 未启动');
   }
   final token = await ref.watch(onlineTokenProvider.future);
+  final source = ref.watch(appModeProvider).hostId ?? 'netease';
   return rust_online.onlinePersonalFm(
     baseUrl: baseUrl,
     token: token,
-    source: 'netease',
+    source: source,
     mode: null,
     submode: null,
     limit: 4,

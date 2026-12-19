@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../skins/expressive/design/design.dart';
 import '../../../../../features/player/player_provider.dart';
+import '../../../../../app/app_mode.dart';
 import '../../../../../features/online/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
@@ -119,7 +120,13 @@ class _OnlineArtistDetailPageState
     if (tracks.isEmpty) return;
     ref
         .read(playerProvider.notifier)
-        .load(tracks, index, source: onlineSourceLabel('netease'));
+        .load(
+        tracks,
+        index,
+        source: onlineSourceLabel(
+          ref.read(appModeProvider).hostId ?? 'netease',
+        ),
+      );
   }
 
   @override
@@ -154,7 +161,9 @@ class _OnlineArtistDetailPageState
               coverUrl: cover,
               follow: followAsync.value,
               followBusy: _followBusy,
-              onFollow: followAsync.value == null
+              onFollow:
+                  followAsync.value == null ||
+                      ref.watch(appModeProvider) == AppMode.qq
                   ? null
                   : () => _toggleFollow(followAsync.value!),
               scheme: scheme,
@@ -301,7 +310,7 @@ class _OnlineArtistDetailPageState
       context,
       OnlineAlbumDetailPage(
         album: rust_online.UiOnlineAlbum(
-          source: 'netease',
+          source: ref.read(appModeProvider).hostId ?? 'netease',
           id: album.id,
           name: album.name,
           coverUrl: album.coverUrl,
@@ -738,7 +747,7 @@ class _OnlineArtistAlbumsPageState
       context,
       OnlineAlbumDetailPage(
         album: rust_online.UiOnlineAlbum(
-          source: 'netease',
+          source: ref.read(appModeProvider).hostId ?? 'netease',
           id: album.id,
           name: album.name,
           coverUrl: album.coverUrl,
@@ -1049,7 +1058,9 @@ class _OnlineArtistSongsPageState extends ConsumerState<OnlineArtistSongsPage> {
                             .load(
                               _tracks,
                               index,
-                              source: onlineSourceLabel('netease'),
+                              source: onlineSourceLabel(
+                                ref.read(appModeProvider).hostId ?? 'netease',
+                              ),
                             );
                       },
                       decoration: _artistTrackDecoration(scheme),

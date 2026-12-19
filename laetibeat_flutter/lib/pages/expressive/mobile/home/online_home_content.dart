@@ -38,14 +38,6 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
     if (!mode.usesOnlineHost) return const SizedBox.shrink();
 
-    // 网易云首页已接入；QQ 待接对应首页接口。
-    if (mode != AppMode.netease) {
-      return _Unavailable(
-        bottomInset: bottomInset,
-        message: '${mode.label} 首页推荐即将接入',
-      );
-    }
-
     final source = mode.hostId ?? 'netease';
     final statuses = ref.watch(onlinePlatformStatusesProvider);
 
@@ -82,7 +74,8 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           ),
           error: (Object error, StackTrace? stack) {
             // Cookie 过期时 host 会返回 401；直接回到登录提示，不展示错误页。
-            if (error.toString().contains('需要登录在线音源')) {
+            if (error.toString().contains('需要登录在线音源') ||
+                error.toString().contains('HTTP 401')) {
               return _LoginRequired(bottomInset: bottomInset, source: source);
             }
             return _Unavailable(
@@ -128,7 +121,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                     ),
                     const SizedBox(height: AppSpacing.xl),
                   ],
-                  _usePrivateFmRadio
+                  source == 'netease' && _usePrivateFmRadio
                       ? const _PrivateFmRadioSection()
                       : const _PrivateFmSection(),
                   const SizedBox(height: AppSpacing.xl),
@@ -304,26 +297,27 @@ final _seedRecommendationProvider =
       }
       final token = await ref.watch(onlineTokenProvider.future);
 
+      final source = ref.read(appModeProvider).hostId ?? 'netease';
       final current = ref.read(playerProvider).current;
       rust.UiTrack? seed;
-      if (current != null && current.source == 'netease') {
+      if (current != null && current.source == source) {
         seed = current;
       } else {
         final daily = await ref.watch(onlineDailySongsProvider.future);
         seed = daily.firstOrNull;
       }
       if (seed == null) {
-        throw StateError('需要先播放一首网易云歌曲或登录后使用');
+        throw StateError('需要先播放一首在线歌曲或登录后使用');
       }
 
       final List<rust.UiTrack> tracks;
       switch (mode) {
-        case _SeedRecommendationMode.heart:
+        case _SeedRecommendationMode.heart when source == 'netease':
           String? playlistId;
           try {
             final playlists = await ref.watch(
               onlineUserPlaylistsProvider((
-                source: 'netease',
+                source: source,
                 page: 1,
                 limit: 10,
               )).future,
@@ -336,16 +330,17 @@ final _seedRecommendationProvider =
           tracks = await rust_online.onlineIntelligence(
             baseUrl: baseUrl,
             token: token,
-            source: 'netease',
+            source: source,
             trackId: onlinePlatformId(seed),
             playlistId: playlistId,
             count: 10,
           );
+        case _SeedRecommendationMode.heart:
         case _SeedRecommendationMode.similar:
           tracks = await rust_online.onlineSimilarSongs(
             baseUrl: baseUrl,
             token: token,
-            source: 'netease',
+            source: source,
             trackId: onlinePlatformId(seed),
             limit: 30,
           );
@@ -488,10 +483,11 @@ final _privateFmModeSongsProvider =
         throw StateError('当前模式 sidecar 未启动');
       }
       final token = await ref.watch(onlineTokenProvider.future);
+      final source = ref.watch(appModeProvider).hostId ?? 'netease';
       return rust_online.onlinePersonalFm(
         baseUrl: baseUrl,
         token: token,
-        source: 'netease',
+        source: source,
         mode: selection.mode,
         submode: selection.submode,
         limit: 10,
@@ -1031,8 +1027,9 @@ rust_online.UiOnlineHomeItem _radarItemFromPlaylist(
 
 rust.UiTrack _trackFromHomeItem(rust_online.UiOnlineHomeItem item) {
   final seconds = item.durationSeconds.toInt();
+  final source = item.source.isEmpty ? 'netease' : item.source;
   return rust.UiTrack(
-    id: 'netease:${item.id}',
+    id: '$source:${item.id}',
     title: item.title,
     artist: item.artists,
     album: item.album,
@@ -1042,12 +1039,12 @@ rust.UiTrack _trackFromHomeItem(rust_online.UiOnlineHomeItem item) {
     duration: '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
     durationSeconds: item.durationSeconds,
     path: '',
-    source: item.source.isEmpty ? 'netease' : item.source,
-    sourceId: 'netease',
+    source: source,
+    sourceId: source,
     coverId: item.coverUrl,
     sourceExtraJson: jsonEncode(<String, String>{
       'platformId': item.id,
-      'source': item.source.isEmpty ? 'netease' : item.source,
+      'source': source,
     }),
   );
 }
@@ -1232,7 +1229,7 @@ class _PrivateFmRadioSectionState
                       return _PrivateFmRadioMessage(
                         icon: M3EIcons.auto_awesome,
                         title: '还没有私人 FM 内容',
-                        message: '播放一些网易云歌曲后再试',
+                        message: '播放一些歌曲后再试',
                         onRetry: _refresh,
                       );
                     }
@@ -1683,7 +1680,7 @@ class _SeedRecommendationSectionState
 
   Future<void> _refresh() async {
     await ref.read(onlineActionsProvider).clearCache();
-    ref.invalidate(_seedRecommendationProvider(_mode));
+    ref.invalidate(_seedRecommendationProvider);
   }
 
   void _selectMode(_SeedRecommendationMode mode) {
@@ -1699,7 +1696,11 @@ class _SeedRecommendationSectionState
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
-    final previewAsync = ref.watch(_seedRecommendationProvider(_mode));
+    final source = ref.watch(appModeProvider).hostId ?? 'netease';
+    final effectiveMode = source == 'netease'
+        ? _mode
+        : _SeedRecommendationMode.similar;
+    final previewAsync = ref.watch(_seedRecommendationProvider(effectiveMode));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1733,28 +1734,30 @@ class _SeedRecommendationSectionState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: m3e_core.M3EToggleButtonGroup(
-                      type: m3e_core.M3EButtonGroupType.connected,
-                      shape: m3e_core.M3EButtonShape.square,
-                      size: m3e_core.M3EButtonSize.sm,
-                      style: m3e_core.M3EButtonStyle.tonal,
-                      selectedIndex: _mode.index,
-                      semanticLabel: '为你推荐算法',
-                      onSelectedIndexChanged: (int? index) {
-                        if (index == null) return;
-                        _selectMode(_SeedRecommendationMode.values[index]);
-                      },
-                      actions: <m3e_core.M3EToggleButtonGroupAction>[
-                        for (final mode in _SeedRecommendationMode.values)
-                          m3e_core.M3EToggleButtonGroupAction(
-                            label: Text(mode.label),
-                          ),
-                      ],
+                  if (source == 'netease')
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: m3e_core.M3EToggleButtonGroup(
+                        type: m3e_core.M3EButtonGroupType.connected,
+                        shape: m3e_core.M3EButtonShape.square,
+                        size: m3e_core.M3EButtonSize.sm,
+                        style: m3e_core.M3EButtonStyle.tonal,
+                        selectedIndex: _mode.index,
+                        semanticLabel: '为你推荐算法',
+                        onSelectedIndexChanged: (int? index) {
+                          if (index == null) return;
+                          _selectMode(_SeedRecommendationMode.values[index]);
+                        },
+                        actions: <m3e_core.M3EToggleButtonGroupAction>[
+                          for (final mode in _SeedRecommendationMode.values)
+                            m3e_core.M3EToggleButtonGroupAction(
+                              label: Text(mode.label),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
+                  if (source == 'netease')
+                    const SizedBox(height: AppSpacing.lg),
                   previewAsync.when(
                     loading: () => SizedBox(
                       height: 196,
@@ -1771,7 +1774,7 @@ class _SeedRecommendationSectionState
                           icon: M3EIcons.auto_awesome,
                           title: '暂时无法获取推荐',
                           message: error.toString().contains('需要先播放')
-                              ? '先播放一首网易云歌曲再试'
+                              ? '先播放一首歌曲再试'
                               : '检查网络或登录状态后重试',
                           onRetry: _refresh,
                         ),
@@ -1908,7 +1911,7 @@ class _PrivateFmSection extends ConsumerWidget {
                 ),
                 child: AppEmptyState(
                   title: '暂时无法获取私人 FM',
-                  message: '检查网易云登录状态后再试',
+                  message: '检查登录状态后再试',
                   icon: M3EIcons.auto_awesome,
                 ),
               ),
@@ -1921,7 +1924,7 @@ class _PrivateFmSection extends ConsumerWidget {
                     ),
                     child: AppEmptyState(
                       title: '还没有私人 FM 内容',
-                      message: '播放一些网易云歌曲后再试',
+                      message: '播放一些歌曲后再试',
                       icon: M3EIcons.auto_awesome,
                     ),
                   );

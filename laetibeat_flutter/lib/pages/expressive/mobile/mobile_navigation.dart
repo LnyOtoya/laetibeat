@@ -90,18 +90,23 @@ void openMobileSearch(BuildContext context) {
 
 /// 一级页面折叠 AppBar 的公共动作：最近 / 统计 / 一起听 / 设置。
 List<Widget> mobileTabBarActions(BuildContext context) {
+  final mode = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(appModeProvider);
   return <Widget>[
-    M3EIconButton(
-      key: const ValueKey<String>('tab-recent'),
-      variant: M3EIconButtonVariant.standard,
-      icon: const Icon(M3EIcons.history),
-      tooltip: '最近播放',
-      onPressed: () => pushMobileRootPage(
-        context,
-        const MobileRecentPage(),
-        name: MobileRoutes.recent,
+    if (mode != AppMode.qq)
+      M3EIconButton(
+        key: const ValueKey<String>('tab-recent'),
+        variant: M3EIconButtonVariant.standard,
+        icon: const Icon(M3EIcons.history),
+        tooltip: '最近播放',
+        onPressed: () => pushMobileRootPage(
+          context,
+          const MobileRecentPage(),
+          name: MobileRoutes.recent,
+        ),
       ),
-    ),
     M3EIconButton(
       key: const ValueKey<String>('tab-settings'),
       variant: M3EIconButtonVariant.standard,

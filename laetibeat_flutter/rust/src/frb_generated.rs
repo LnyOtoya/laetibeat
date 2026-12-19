@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -45107885;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -667745266;
 
 // Section: executor
 
@@ -952,6 +952,47 @@ fn wire__crate__api__playlists__mark_local_playlist_subscribed_impl(
         },
     )
 }
+fn wire__crate__api__online__online_album_favorite_status_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "online_album_favorite_status",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_base_url = <String>::sse_decode(&mut deserializer);
+            let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_source = <String>::sse_decode(&mut deserializer);
+            let api_album_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::online::online_album_favorite_status(
+                        api_base_url,
+                        api_token,
+                        api_source,
+                        api_album_id,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__online__online_album_tracks_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -997,7 +1038,7 @@ fn wire__crate__api__online__online_album_tracks_impl(
         },
     )
 }
-fn wire__crate__api__online__online_create_netease_playlist_impl(
+fn wire__crate__api__online__online_create_playlist_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1005,7 +1046,7 @@ fn wire__crate__api__online__online_create_netease_playlist_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "online_create_netease_playlist",
+            debug_name: "online_create_playlist",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -1021,14 +1062,16 @@ fn wire__crate__api__online__online_create_netease_playlist_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_base_url = <String>::sse_decode(&mut deserializer);
             let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_source = <String>::sse_decode(&mut deserializer);
             let api_name = <String>::sse_decode(&mut deserializer);
             let api_track_ids = <Vec<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::online::online_create_netease_playlist(
+                    let output_ok = crate::api::online::online_create_playlist(
                         api_base_url,
                         api_token,
+                        api_source,
                         api_name,
                         api_track_ids,
                     )?;
@@ -1242,6 +1285,45 @@ fn wire__crate__api__online__online_intelligence_impl(
         },
     )
 }
+fn wire__crate__api__online__online_liked_song_ids_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "online_liked_song_ids",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_base_url = <String>::sse_decode(&mut deserializer);
+            let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_source = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::online::online_liked_song_ids(
+                        api_base_url,
+                        api_token,
+                        api_source,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__online__online_logout_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1312,119 +1394,6 @@ fn wire__crate__api__online__online_lyric_impl(
                         api_token,
                         api_source,
                         api_track_id,
-                    )?;
-                    std::result::Result::Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
-fn wire__crate__api__online__online_netease_album_favorite_status_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "online_netease_album_favorite_status",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_base_url = <String>::sse_decode(&mut deserializer);
-            let api_token = <Option<String>>::sse_decode(&mut deserializer);
-            let api_album_id = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::online::online_netease_album_favorite_status(
-                        api_base_url,
-                        api_token,
-                        api_album_id,
-                    )?;
-                    std::result::Result::Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
-fn wire__crate__api__online__online_netease_liked_song_ids_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "online_netease_liked_song_ids",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_base_url = <String>::sse_decode(&mut deserializer);
-            let api_token = <Option<String>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, String>((move || {
-                    let output_ok =
-                        crate::api::online::online_netease_liked_song_ids(api_base_url, api_token)?;
-                    std::result::Result::Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
-fn wire__crate__api__online__online_netease_playlist_favorite_status_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "online_netease_playlist_favorite_status",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_base_url = <String>::sse_decode(&mut deserializer);
-            let api_token = <Option<String>>::sse_decode(&mut deserializer);
-            let api_playlist_id = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::online::online_netease_playlist_favorite_status(
-                        api_base_url,
-                        api_token,
-                        api_playlist_id,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1506,6 +1475,47 @@ fn wire__crate__api__online__online_platform_statuses_impl(
                 transform_result_sse::<_, String>((move || {
                     let output_ok =
                         crate::api::online::online_platform_statuses(api_base_url, api_token)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__online__online_playlist_favorite_status_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "online_playlist_favorite_status",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_base_url = <String>::sse_decode(&mut deserializer);
+            let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_source = <String>::sse_decode(&mut deserializer);
+            let api_playlist_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::online::online_playlist_favorite_status(
+                        api_base_url,
+                        api_token,
+                        api_source,
+                        api_playlist_id,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2012,7 +2022,7 @@ fn wire__crate__api__online__online_search_songs_impl(
         },
     )
 }
-fn wire__crate__api__online__online_set_netease_album_favorite_impl(
+fn wire__crate__api__online__online_set_album_favorite_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2020,7 +2030,7 @@ fn wire__crate__api__online__online_set_netease_album_favorite_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "online_set_netease_album_favorite",
+            debug_name: "online_set_album_favorite",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -2036,14 +2046,16 @@ fn wire__crate__api__online__online_set_netease_album_favorite_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_base_url = <String>::sse_decode(&mut deserializer);
             let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_source = <String>::sse_decode(&mut deserializer);
             let api_album_id = <String>::sse_decode(&mut deserializer);
             let api_collected = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::online::online_set_netease_album_favorite(
+                    let output_ok = crate::api::online::online_set_album_favorite(
                         api_base_url,
                         api_token,
+                        api_source,
                         api_album_id,
                         api_collected,
                     )?;
@@ -2053,7 +2065,7 @@ fn wire__crate__api__online__online_set_netease_album_favorite_impl(
         },
     )
 }
-fn wire__crate__api__online__online_set_netease_playlist_favorite_impl(
+fn wire__crate__api__online__online_set_playlist_favorite_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2061,7 +2073,7 @@ fn wire__crate__api__online__online_set_netease_playlist_favorite_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "online_set_netease_playlist_favorite",
+            debug_name: "online_set_playlist_favorite",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -2077,14 +2089,16 @@ fn wire__crate__api__online__online_set_netease_playlist_favorite_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_base_url = <String>::sse_decode(&mut deserializer);
             let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_source = <String>::sse_decode(&mut deserializer);
             let api_playlist_id = <String>::sse_decode(&mut deserializer);
             let api_collected = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::online::online_set_netease_playlist_favorite(
+                    let output_ok = crate::api::online::online_set_playlist_favorite(
                         api_base_url,
                         api_token,
+                        api_source,
                         api_playlist_id,
                         api_collected,
                     )?;
@@ -2094,7 +2108,7 @@ fn wire__crate__api__online__online_set_netease_playlist_favorite_impl(
         },
     )
 }
-fn wire__crate__api__online__online_set_netease_song_liked_impl(
+fn wire__crate__api__online__online_set_song_liked_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2102,7 +2116,7 @@ fn wire__crate__api__online__online_set_netease_song_liked_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "online_set_netease_song_liked",
+            debug_name: "online_set_song_liked",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -2118,14 +2132,16 @@ fn wire__crate__api__online__online_set_netease_song_liked_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_base_url = <String>::sse_decode(&mut deserializer);
             let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_source = <String>::sse_decode(&mut deserializer);
             let api_track_id = <String>::sse_decode(&mut deserializer);
             let api_liked = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::online::online_set_netease_song_liked(
+                    let output_ok = crate::api::online::online_set_song_liked(
                         api_base_url,
                         api_token,
+                        api_source,
                         api_track_id,
                         api_liked,
                     )?;
@@ -6372,40 +6388,34 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__online__online_album_tracks_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__online__online_create_netease_playlist_impl(
+        27 => wire__crate__api__online__online_album_favorite_status_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__online__online_daily_songs_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__online__online_health_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__online__online_home_feed_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__online__online_hot_songs_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__online__online_intelligence_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__online__online_logout_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__online__online_lyric_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__online__online_netease_album_favorite_status_impl(
+        28 => wire__crate__api__online__online_album_tracks_impl(port, ptr, rust_vec_len, data_len),
+        29 => {
+            wire__crate__api__online__online_create_playlist_impl(port, ptr, rust_vec_len, data_len)
+        }
+        30 => wire__crate__api__online__online_daily_songs_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__online__online_health_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__online__online_home_feed_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__online__online_hot_songs_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__online__online_intelligence_impl(port, ptr, rust_vec_len, data_len),
+        35 => {
+            wire__crate__api__online__online_liked_song_ids_impl(port, ptr, rust_vec_len, data_len)
+        }
+        36 => wire__crate__api__online__online_logout_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__online__online_lyric_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__online__online_personal_fm_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__online__online_platform_statuses_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        37 => wire__crate__api__online__online_netease_liked_song_ids_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        38 => wire__crate__api__online__online_netease_playlist_favorite_status_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        39 => wire__crate__api__online__online_personal_fm_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__online__online_platform_statuses_impl(
+        40 => wire__crate__api__online__online_playlist_favorite_status_impl(
             port,
             ptr,
             rust_vec_len,
@@ -6441,24 +6451,21 @@ fn pde_ffi_dispatcher_primary_impl(
             data_len,
         ),
         52 => wire__crate__api__online__online_search_songs_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__online__online_set_netease_album_favorite_impl(
+        53 => wire__crate__api__online__online_set_album_favorite_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__online__online_set_netease_playlist_favorite_impl(
+        54 => wire__crate__api__online__online_set_playlist_favorite_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__online__online_set_netease_song_liked_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
+        55 => {
+            wire__crate__api__online__online_set_song_liked_impl(port, ptr, rust_vec_len, data_len)
+        }
         56 => {
             wire__crate__api__online__online_similar_songs_impl(port, ptr, rust_vec_len, data_len)
         }

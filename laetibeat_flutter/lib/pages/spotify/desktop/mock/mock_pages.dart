@@ -1183,9 +1183,15 @@ class _MockCollectionPageState extends ConsumerState<MockCollectionPage> {
     final isRealAlbum = isReal && collection.kind == MockKind.album;
     final owned = collection.ownedByViewer;
     final favoriteAsync = isRealPlaylist && !owned
-        ? ref.watch(onlineNeteasePlaylistFavoriteProvider(collection.id))
+        ? ref.watch(onlinePlaylistFavoriteProvider((
+                  source: 'netease',
+                  id: collection.id,
+                )))
         : isRealAlbum
-        ? ref.watch(onlineNeteaseAlbumFavoriteProvider(collection.id))
+        ? ref.watch(onlineAlbumFavoriteProvider((
+                  source: 'netease',
+                  id: collection.id,
+                )))
         : null;
     final saved = favoriteAsync != null
         ? (favoriteAsync.value ?? false)

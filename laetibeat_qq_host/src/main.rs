@@ -15,10 +15,21 @@ use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
-use qqmusic_api::models::base::{CoverSize, Song};
+use qqmusic_api::models::base::{photo_new_cover_url, CoverSize, Song};
 use qqmusic_api::models::login::{QrCode, QrCodeLoginEvent, QrLoginType};
+use qqmusic_api::models::private_message::{PrivateMessageInfo, PrivateMessageUser};
+use qqmusic_api::models::search::{AlbumSearch, SingerSearch, SongListSearch};
+use qqmusic_api::models::singer::{AlbumBrief, SimilarSinger};
+use qqmusic_api::models::user::{
+    RelationUser, UserFavAlbumItem, UserFavSonglistItem, UserPlaylistSummary,
+};
+use qqmusic_api::modules::private_message::{
+    MessageListOptions, SendMessageOptions, SessionListOptions,
+};
 use qqmusic_api::modules::search::{SearchOptions, SearchType};
+use qqmusic_api::modules::singer::OrderType;
 use qqmusic_api::modules::song::Quality;
+use qqmusic_api::modules::songlist::SonglistDetailOptions;
 use qqmusic_api::{Client, Credential};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -29,9 +40,12 @@ use tokio::sync::Mutex;
 const LISTEN_PREFIX: &str = "LAETIBEAT_MUSICAPI_LISTEN=";
 const DEFAULT_ADDR: &str = "127.0.0.1:0";
 const DEFAULT_DATA_DIR: &str = ".laetibeat-qq";
+const LIKE_DIRID: i64 = 201;
+const LIKED_PLAYLIST_ID: &str = "liked";
 
 struct HostState {
     client: Client,
+    image_client: reqwest::Client,
     token: String,
     credential_path: PathBuf,
     qr_sessions: Mutex<HashMap<String, QrCode>>,
@@ -78,6 +92,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let client = builder.build()?;
 
+    let image_client = reqwest::Client::builder()
+        .user_agent(
+            "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 \
+             (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+        )
+        .timeout(Duration::from_secs(20))
+        .build()?;
+
     let token = env_first(&["LAETIBEAT_QQ_TOKEN", "LAETIBEAT_MUSICAPI_TOKEN"]).unwrap_or_default();
     let addr: SocketAddr = env_first(&["LAETIBEAT_QQ_ADDR", "LAETIBEAT_MUSICAPI_ADDR"])
         .unwrap_or_else(|| DEFAULT_ADDR.to_string())
@@ -88,6 +110,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let state = Arc::new(HostState {
         client,
+        image_client,
         token,
         credential_path,
         qr_sessions: Mutex::new(HashMap::new()),
@@ -95,6 +118,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = Router::new()
         .route("/laetibeat/health", get(health))
+        .route("/api/v1/image", get(image_proxy))
+        .route("/laetibeat/cache/clear", post(clear_cache))
         .route("/api/v1/music/search", get(search))
         .route("/api/v1/music/url", get(song_url))
         .route("/api/v1/music/lyric", get(lyric))
@@ -105,10 +130,57 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/system/qr_login/{source}", get(qr_status_compat))
         .route("/laetibeat/system/platforms", get(platforms))
         .route("/laetibeat/system/platforms/{source}", delete(logout))
+        .route("/api/v1/home/feed", get(home_feed))
+        .route("/api/v1/recommend/daily/songs", get(daily_songs))
+        .route("/api/v1/recommend/daily/playlists", get(daily_playlists))
+        .route("/api/v1/personal/fm", get(personal_fm))
+        .route("/api/v1/recommend/intelligence", get(intelligence))
+        .route("/api/v1/music/similar", get(similar_songs))
+        .route("/api/v1/playlist/radar", get(radar_playlists))
         .route("/api/v1/playlist/detail", get(playlist_detail))
-        .route("/api/v1/album/detail", get(album_detail))
+        .route("/api/v1/playlist/meta", get(playlist_meta))
         .route("/api/v1/playlist/user", get(user_playlists))
+        .route("/api/v1/playlist/status", get(playlist_favorite_status))
+        .route("/api/v1/playlist/subscribe", post(set_playlist_favorite))
+        .route("/api/v1/playlist/create", post(create_playlist))
+        .route("/api/v1/playlist/update", post(unsupported_playlist_update))
+        .route("/api/v1/playlist/delete", post(delete_playlist))
+        .route("/api/v1/playlist/tracks", post(set_playlist_tracks))
         .route("/api/v1/playlist/recommend", get(recommend_playlists))
+        .route("/api/v1/album/detail", get(album_detail))
+        .route("/api/v1/album/meta", get(album_meta))
+        .route("/api/v1/album/sublist", get(album_sublist))
+        .route("/api/v1/album/status", get(album_favorite_status))
+        .route("/api/v1/album/subscribe", post(set_album_favorite))
+        .route("/api/v1/album/newest", get(album_newest))
+        .route("/api/v1/album/new", get(album_new))
+        .route("/api/v1/user/profile", get(user_profile))
+        .route("/api/v1/user/detail", get(user_detail))
+        .route("/api/v1/user/playlists", get(user_profile_playlists))
+        .route("/api/v1/user/follows", get(user_follows))
+        .route("/api/v1/user/followers", get(user_followers))
+        .route("/api/v1/user/follow", post(set_user_follow))
+        .route("/api/v1/user/artist", get(user_artist))
+        .route("/api/v1/user/level", get(user_level))
+        .route("/api/v1/user/liked/songs", get(liked_song_ids))
+        .route("/api/v1/user/like", post(set_song_liked))
+        .route("/api/v1/user/recent/songs", get(empty_songs))
+        .route("/api/v1/user/recent/playlists", get(empty_playlists))
+        .route("/api/v1/user/recent/albums", get(empty_albums))
+        .route("/api/v1/user/recent/artists", get(empty_artists))
+        .route("/api/v1/user/scrobble", post(unsupported_scrobble))
+        .route("/api/v1/artist/sublist", get(artist_sublist))
+        .route("/api/v1/artist/follow", post(set_artist_follow))
+        .route("/api/v1/artist/detail", get(artist_detail))
+        .route("/api/v1/artist/follow/count", get(artist_follow_count))
+        .route("/api/v1/artist/top/songs", get(artist_top_songs))
+        .route("/api/v1/artist/songs", get(artist_songs))
+        .route("/api/v1/artist/albums", get(artist_albums))
+        .route("/api/v1/artist/desc", get(artist_desc))
+        .route("/api/v1/artist/similar", get(similar_artists))
+        .route("/api/v1/msg/private/history", get(private_message_history))
+        .route("/api/v1/msg/private/send", post(send_private_message))
+        .route("/api/v1/msg/private/share", post(share_private_message))
         .route("/api/v1/ranking/toplists", get(top_lists))
         .route("/api/v1/ranking/toplist", get(top_list_songs))
         .route("/api/v1/ranking/hot", get(hot_songs))
@@ -137,8 +209,83 @@ async fn health(State(state): State<SharedState>) -> ApiResult {
     Ok(Json(json!({
         "status": "ok",
         "source": "qq",
-        "logged_in": state.client.credential().musicid > 0,
+        "logged_in": state.client.credential().is_valid(),
     })))
+}
+
+#[derive(Debug, Deserialize)]
+struct ImageParams {
+    url: String,
+}
+
+fn is_allowed_image_url(raw: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(raw) else {
+        return false;
+    };
+    if url.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    const SUFFIXES: &[&str] = &["gtimg.cn", "qq.com", "qpic.cn", "qlogo.cn"];
+    SUFFIXES
+        .iter()
+        .any(|suffix| host == *suffix || host.ends_with(&format!(".{suffix}")))
+}
+
+async fn image_proxy(
+    State(state): State<SharedState>,
+    Query(params): Query<ImageParams>,
+) -> Result<Response, (StatusCode, Json<Value>)> {
+    if !is_allowed_image_url(&params.url) {
+        return Err(api_error(StatusCode::BAD_REQUEST, "unsupported image url"));
+    }
+    let upstream = state
+        .image_client
+        .get(&params.url)
+        .header(axum::http::header::REFERER, "https://y.qq.com/")
+        .send()
+        .await
+        .map_err(|error| {
+            api_error(
+                StatusCode::BAD_GATEWAY,
+                format!("image fetch failed: {error}"),
+            )
+        })?;
+    let status = upstream.status();
+    if !status.is_success() {
+        return Err(api_error(
+            StatusCode::BAD_GATEWAY,
+            format!("image upstream returned {status}"),
+        ));
+    }
+    let content_type = upstream
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .cloned();
+    let bytes = upstream.bytes().await.map_err(|error| {
+        api_error(
+            StatusCode::BAD_GATEWAY,
+            format!("image read failed: {error}"),
+        )
+    })?;
+    let mut response = Response::new(axum::body::Body::from(bytes));
+    *response.status_mut() = StatusCode::OK;
+    if let Some(content_type) = content_type {
+        response
+            .headers_mut()
+            .insert(axum::http::header::CONTENT_TYPE, content_type);
+    }
+    response.headers_mut().insert(
+        axum::http::header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("public, max-age=86400"),
+    );
+    Ok(response)
+}
+
+async fn clear_cache() -> ApiResult {
+    Ok(Json(json!({ "code": 200, "msg": "ok", "data": null })))
 }
 
 #[derive(Debug, Deserialize)]
@@ -148,14 +295,18 @@ struct SearchParams {
     kind: Option<String>,
     limit: Option<i64>,
     page: Option<i64>,
+    offset: Option<i64>,
 }
 
 async fn search(State(state): State<SharedState>, Query(params): Query<SearchParams>) -> ApiResult {
     let kind = params.kind.as_deref().unwrap_or("song");
     let search_type = match kind {
         "song" => SearchType::Song,
-        "playlist" => SearchType::SongList,
+        "playlist" | "songlist" => SearchType::SongList,
         "album" => SearchType::Album,
+        "artist" | "singer" => SearchType::Singer,
+        "user" => SearchType::User,
+        "mv" => SearchType::Mv,
         other => {
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
@@ -163,13 +314,16 @@ async fn search(State(state): State<SharedState>, Query(params): Query<SearchPar
             ))
         }
     };
+    let limit = params.limit.unwrap_or(20).clamp(1, 50);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let page = params.page.unwrap_or(offset / limit + 1).max(1);
     let options = SearchOptions {
         search_type,
-        num: params.limit.unwrap_or(10).clamp(1, 50),
-        page: params.page.unwrap_or(1).max(1),
+        num: limit,
+        page,
         ..SearchOptions::default()
     };
-    let page = state
+    let page_data = state
         .client
         .search()
         .search_by_type_with(&params.q, options)
@@ -178,15 +332,22 @@ async fn search(State(state): State<SharedState>, Query(params): Query<SearchPar
 
     let data = match search_type {
         SearchType::Song => json!({
-            "songs": page.song.iter().map(|item| map_song(&item.song)).collect::<Vec<_>>(),
+            "songs": page_data.song.iter().map(|item| map_song(&item.song)).collect::<Vec<_>>(),
         }),
         SearchType::SongList => json!({
-            "playlists": page.songlist.iter().map(map_playlist).collect::<Vec<_>>(),
+            "playlists": page_data.songlist.iter().map(map_playlist_search).collect::<Vec<_>>(),
         }),
         SearchType::Album => json!({
-            "albums": page.album.iter().map(map_album).collect::<Vec<_>>(),
+            "albums": page_data.album.iter().map(map_album_search).collect::<Vec<_>>(),
         }),
-        _ => unreachable!(),
+        SearchType::Singer => json!({
+            "artists": page_data.singer.iter().map(map_singer_search).collect::<Vec<_>>(),
+        }),
+        SearchType::User => json!({
+            "users": page_data.user.iter().map(map_raw_user).collect::<Vec<_>>(),
+        }),
+        SearchType::Mv => json!({ "mvs": page_data.mv }),
+        _ => json!({}),
     };
     Ok(Json(json!({ "code": 200, "msg": "ok", "data": data })))
 }
@@ -264,11 +425,20 @@ async fn lyric(State(state): State<SharedState>, Query(params): Query<LyricParam
         "msg": "ok",
         "data": {
             "lyric": response.lyric,
-            "trans": response.trans,
-            "roma": response.roma,
+            "trans": non_empty_opt(response.trans),
+            "roma": non_empty_opt(response.roma),
             "source": "qq",
         }
     })))
+}
+
+fn non_empty_opt(value: String) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -319,7 +489,12 @@ async fn qr_create_compat(
     let login_type = match source.as_str() {
         "qq" => QrLoginType::Qq,
         "qq_wx" => QrLoginType::Wx,
-        _ => return Err(api_error(StatusCode::NOT_FOUND, "unknown QQ login source")),
+        _ => {
+            return Err(api_error(
+                StatusCode::NOT_FOUND,
+                "unknown QQ login source",
+            ))
+        }
     };
     let (key, mimetype, image) = create_qr_data(&state, login_type).await?;
     Ok(Json(json!({
@@ -419,8 +594,8 @@ async fn check_qr_data(
             state.qr_sessions.lock().await.remove(identifier);
             ("success", "登录成功", true)
         }
-        QrCodeLoginEvent::Scan => ("scanned", "已扫码，请在手机上确认", false),
-        QrCodeLoginEvent::Conf => ("confirmed", "已确认，正在登录", false),
+        QrCodeLoginEvent::Scan => ("waiting", "等待扫码", false),
+        QrCodeLoginEvent::Conf => ("scanned", "已扫码，请在手机上确认", false),
         QrCodeLoginEvent::Timeout => ("expired", "二维码已过期", false),
         QrCodeLoginEvent::Refuse => ("failed", "登录被拒绝", false),
     };
@@ -431,7 +606,7 @@ async fn platforms(State(state): State<SharedState>) -> ApiResult {
     Ok(Json(json!([
         {
             "source": "qq",
-            "has_cookie": state.client.credential().musicid > 0,
+            "has_cookie": state.client.credential().is_valid(),
         }
     ])))
 }
@@ -440,6 +615,7 @@ async fn logout(State(state): State<SharedState>, AxumPath(source): AxumPath<Str
     if source != "qq" && source != "qq_wx" {
         return Err(api_error(StatusCode::NOT_FOUND, "unknown QQ source"));
     }
+    let _ = state.client.login().logout(None).await;
     if state.credential_path.exists() {
         fs::remove_file(&state.credential_path).map_err(|error| {
             api_error(
@@ -467,40 +643,879 @@ async fn qualities() -> ApiResult {
 }
 
 #[derive(Debug, Deserialize)]
-struct ListParams {
+#[allow(dead_code)]
+struct BasicParams {
     id: Option<String>,
-    page: Option<u32>,
+    uid: Option<String>,
+    page: Option<i64>,
     limit: Option<i64>,
-    #[serde(default)]
+    offset: Option<i64>,
+    kind: Option<String>,
+    refresh: Option<String>,
+    cursor: Option<String>,
+    mode: Option<String>,
+    submode: Option<String>,
+    count: Option<i64>,
+    pid: Option<String>,
     toplist_id: Option<String>,
+    area: Option<String>,
+    order: Option<String>,
+    name: Option<String>,
+    desc: Option<String>,
+    track_ids: Option<String>,
+    playlist_id: Option<String>,
+    track_id: Option<String>,
+    add: Option<String>,
+    collected: Option<String>,
+    liked: Option<String>,
+    followed: Option<String>,
+    q: Option<String>,
+    msg: Option<String>,
+    #[serde(rename = "type")]
+    resource_type: Option<String>,
 }
 
-async fn playlist_detail(
+fn require_login(client: &Client) -> Result<Credential, (StatusCode, Json<Value>)> {
+    let cred = client.credential();
+    if cred.is_valid() {
+        Ok(cred)
+    } else {
+        Err(api_error(StatusCode::UNAUTHORIZED, "需要登录在线音源"))
+    }
+}
+
+fn user_euin(cred: &Credential) -> String {
+    if !cred.encrypt_uin.trim().is_empty() {
+        cred.encrypt_uin.clone()
+    } else {
+        cred.uin()
+    }
+}
+
+fn resolve_euin(cred: &Credential, uid: &str) -> String {
+    let uid = uid.trim();
+    if uid.is_empty() || uid == cred.musicid.to_string() || uid == cred.uin() {
+        user_euin(cred)
+    } else {
+        uid.to_string()
+    }
+}
+
+fn parse_bool(value: Option<&str>) -> bool {
+    matches!(value, Some("1" | "true" | "True" | "yes"))
+}
+
+async fn home_feed(State(state): State<SharedState>) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let _ = cred;
+    let paged = state.client.recommend().get_home_feed(1, 0, 0, Vec::new());
+    let shelves = match paged.collect(Some(1)).await {
+        Ok(shelves) => shelves,
+        Err(error) => {
+            tracing::warn!("QQ home feed unavailable: {error}");
+            Vec::new()
+        }
+    };
+    let mut blocks = Vec::new();
+    for shelf in shelves.into_iter().flat_map(|page| page.shelves) {
+        let mut items = Vec::new();
+        let mut niche_title = String::new();
+        let mut card_section = String::new();
+        for niche in &shelf.niches {
+            if niche_title.is_empty() && !niche.title_content.trim().is_empty() {
+                niche_title = niche.title_content.clone();
+            }
+            if card_section.is_empty() && !niche.title_content.trim().is_empty() {
+                card_section = niche.title_content.clone();
+            }
+            for card in &niche.cards {
+                if let Some(item) = map_feed_card(card, &niche.title_content) {
+                    items.push(item);
+                }
+            }
+        }
+        if items.is_empty() {
+            continue;
+        }
+        let title = [shelf.title_content.trim(), shelf.title_template.trim()]
+            .into_iter()
+            .find(|value| !value.is_empty())
+            .or_else(|| Some(niche_title.trim()).filter(|value| !value.is_empty()))
+            .unwrap_or("");
+        let title = if title.is_empty() {
+            "推荐".to_string()
+        } else {
+            title.to_string()
+        };
+        blocks.push(json!({
+            "code": format!("qq_home_{}", shelf.id),
+            "showType": "1",
+            "title": title,
+            "action": "",
+            "items": items,
+        }));
+    }
+    Ok(ok(json!({ "cursor": null, "blocks": blocks })))
+}
+
+fn map_feed_card(card: &Value, section: &str) -> Option<Value> {
+    let (kind, id) = feed_card_kind_id(card)?;
+    if id.trim().is_empty() {
+        return None;
+    }
+    let title = first_string(
+        card,
+        &[
+            "title",
+            "name",
+            "song_name",
+            "dissname",
+            "playlist_name",
+            "album_name",
+            "singer_name",
+            "show_name",
+        ],
+    );
+    if title.trim().is_empty() && kind != "song" {
+        return None;
+    }
+    let subtitle = first_string(card, &["subtitle", "sub_title", "desc", "description"]);
+    let cover = feed_card_cover(card);
+    let artists = feed_card_artists(card);
+    let album = card
+        .get("album")
+        .map(|album| first_string(album, &["name", "album_name", "albumName"]))
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            let value = first_string(card, &["album", "album_name", "albumName"]);
+            (!value.is_empty()).then_some(value)
+        })
+        .unwrap_or_default();
+    let album_id = feed_string_at(card, &["album_mid", "albumMid", "album_id"])
+        .or_else(|| {
+            card.get("album")
+                .and_then(|album| feed_string_at(album, &["mid", "mid", "album_mid"]))
+        })
+        .unwrap_or_default();
+    let duration = first_i64(card, &["interval", "duration"])
+        .map(|value| if value > 1000 { value / 1000 } else { value })
+        .unwrap_or(0);
+    let play_count = first_i64(card, &["listennum", "play_count", "playCount"]).unwrap_or(0);
+    let track_count = first_i64(card, &["songnum", "song_count", "track_count"]).unwrap_or(0);
+    let action = first_string(card, &["jump_url", "jumpUrl", "url", "action"]);
+    Some(json!({
+        "kind": kind,
+        "id": id,
+        "title": title,
+        "subtitle": subtitle,
+        "cover": cover,
+        "section": section,
+        "artists": artists,
+        "album": album,
+        "album_id": album_id,
+        "duration": duration,
+        "play_count": play_count,
+        "track_count": track_count,
+        "action": action,
+        "source": "qq",
+    }))
+}
+
+fn feed_card_kind_id(card: &Value) -> Option<(String, String)> {
+    let kind_hint = first_string(card, &["kind", "card_type", "cardType", "type_name"]);
+    let jump = first_string(card, &["jump_url", "jumpUrl", "url", "action"]);
+    let lower_jump = jump.to_ascii_lowercase();
+    let mut kind = String::new();
+    if lower_jump.contains("playlist") || lower_jump.contains("taoge") {
+        kind = "list".to_string();
+    } else if lower_jump.contains("album") {
+        kind = "album".to_string();
+    } else if lower_jump.contains("songdetail") || lower_jump.contains("song") {
+        kind = "song".to_string();
+    } else if lower_jump.contains("singer") {
+        kind = "artist".to_string();
+    } else if kind_hint.contains("album") {
+        kind = "album".to_string();
+    } else if kind_hint.contains("playlist")
+        || kind_hint.contains("songlist")
+        || kind_hint.contains("list")
+    {
+        kind = "list".to_string();
+    } else if kind_hint.contains("song") {
+        kind = "song".to_string();
+    } else if kind_hint.contains("singer") || kind_hint.contains("artist") {
+        kind = "artist".to_string();
+    }
+    let numeric_kind = first_i64(card, &["type", "cardType"]).unwrap_or(-1);
+    if kind.is_empty() {
+        // QQ feed card types used by upstream: 1/2 often playlist, 3/4 album/song.
+        kind = match numeric_kind {
+            1 | 2 => "list".to_string(),
+            3 => "album".to_string(),
+            4 | 5 => "song".to_string(),
+            6 => "artist".to_string(),
+            _ => {
+                if card.get("song").is_some() || card.get("songmid").is_some() {
+                    "song".to_string()
+                } else if card.get("album_mid").is_some() {
+                    "album".to_string()
+                } else {
+                    "list".to_string()
+                }
+            }
+        };
+    }
+    let id = match kind.as_str() {
+        "song" => feed_string_at(
+            card,
+            &["mid", "songmid", "song_mid", "songMid", "songmid"],
+        )
+        .or_else(|| {
+            card.get("song")
+                .and_then(|song| feed_string_at(song, &["mid", "songmid", "song_mid"]))
+        })
+        .or_else(|| feed_string_at(card, &["id"])),
+        "album" => feed_string_at(card, &["album_mid", "albumMid", "albummid", "mid"])
+            .or_else(|| {
+                card.get("album").and_then(|album| {
+                    feed_string_at(album, &["mid", "album_mid", "albumMid"])
+                })
+            }),
+        _ => feed_string_at(
+            card,
+            &["dissid", "tid", "id", "dirid", "playlist_id", "playlistId"],
+        )
+        .or_else(|| {
+            card.get("playlist")
+                .and_then(|list| feed_string_at(list, &["id", "dissid", "tid", "content_id"]))
+        })
+        .or_else(|| {
+            card.get("basic")
+                .and_then(|basic| feed_string_at(basic, &["id", "tid", "dissid"]))
+        }),
+    }
+    .unwrap_or_default();
+    if id.is_empty() {
+        return None;
+    }
+    Some((kind, id))
+}
+
+fn feed_string_at(value: &Value, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        if let Some(item) = value.get(*key) {
+            let text = match item {
+                Value::String(text) => text.clone(),
+                Value::Number(number) => number.to_string(),
+                _ => String::new(),
+            };
+            if !text.trim().is_empty() {
+                return Some(text.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn feed_card_cover(card: &Value) -> String {
+    if let Some(value) = feed_string_at(
+        card,
+        &[
+            "cover",
+            "pic",
+            "picurl",
+            "picUrl",
+            "img",
+            "imgurl",
+            "cover_url",
+            "coverUrl",
+        ],
+    ) {
+        return normalize_https(&value);
+    }
+    for pointer in [
+        "/basic/cover/default_url",
+        "/basic/cover/defaultUrl",
+        "/cover/default_url",
+        "/cover/defaultUrl",
+        "/image",
+        "/pic_url",
+    ] {
+        if let Some(value) = card.pointer(pointer).and_then(Value::as_str) {
+            if !value.trim().is_empty() {
+                return normalize_https(value);
+            }
+        }
+    }
+    String::new()
+}
+
+fn feed_card_artists(card: &Value) -> String {
+    if let Some(artists) = card.get("singer").or_else(|| card.get("singer_list")) {
+        if let Some(items) = artists.as_array() {
+            let joined = items
+                .iter()
+                .filter_map(|item| {
+                    item.get("name")
+                        .or_else(|| item.get("title"))
+                        .and_then(Value::as_str)
+                })
+                .collect::<Vec<_>>()
+                .join("/");
+            if !joined.is_empty() {
+                return joined;
+            }
+        }
+    }
+    first_string(
+        card,
+        &["singer_name", "singerName", "creator", "nickname", "author"],
+    )
+}
+
+async fn daily_songs(State(state): State<SharedState>) -> ApiResult {
+    let cred = state.client.credential();
+    let response = state
+        .client
+        .recommend()
+        .get_guess_recommend(cred.is_valid().then_some(cred))
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "songs": response.songs.iter().map(map_song).collect::<Vec<_>>(),
+    })))
+}
+
+async fn daily_playlists(State(state): State<SharedState>) -> ApiResult {
+    let playlists = state
+        .client
+        .recommend()
+        .get_recommend_songlist(1, 20)
+        .collect_items(Some(20))
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "playlists": playlists.iter().map(map_recommend_playlist).collect::<Vec<_>>(),
+    })))
+}
+
+async fn personal_fm(
     State(state): State<SharedState>,
-    Query(params): Query<ListParams>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(10).clamp(1, 50) as usize;
+    let songs = state
+        .client
+        .recommend()
+        .get_radar_recommend(1)
+        .collect_items(Some(limit))
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "songs": songs.iter().map(map_song).collect::<Vec<_>>(),
+    })))
+}
+
+async fn resolve_similar(
+    state: &SharedState,
+    id: &str,
+    limit: usize,
+) -> Result<Vec<Song>, (StatusCode, Json<Value>)> {
+    let detail = state
+        .client
+        .song()
+        .get_detail(id)
+        .await
+        .map_err(upstream_error)?;
+    let response = state
+        .client
+        .song()
+        .get_similar_song(detail.track.id)
+        .await
+        .map_err(upstream_error)?;
+    let songs = response
+        .song
+        .into_iter()
+        .flat_map(|group| group.song)
+        .filter(|song| song.mid != detail.track.mid)
+        .take(limit)
+        .collect();
+    Ok(songs)
+}
+
+async fn similar_songs(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
 ) -> ApiResult {
     let id = params
         .id
         .as_deref()
-        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing song id"))?;
+    let limit = params.limit.unwrap_or(30).clamp(1, 100) as usize;
+    let songs = resolve_similar(&state, id, limit).await?;
+    Ok(ok(json!({
+        "songs": songs.iter().map(map_song).collect::<Vec<_>>(),
+    })))
+}
+
+async fn intelligence(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing song id"))?;
+    let count = params.count.unwrap_or(10).clamp(1, 50) as usize;
+    let songs = resolve_similar(&state, id, count).await?;
+    Ok(ok(json!({
+        "songs": songs.iter().map(map_song).collect::<Vec<_>>(),
+    })))
+}
+
+async fn radar_playlists(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let limit = params.limit.unwrap_or(50).clamp(1, 50) as usize;
+    let playlists = state
+        .client
+        .recommend()
+        .get_recommend_songlist(1, limit as i64)
+        .collect_items(Some(limit))
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "playlists": playlists.iter().map(map_recommend_playlist).collect::<Vec<_>>(),
+    })))
+}
+
+async fn playlist_detail(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    let limit = params.limit.unwrap_or(50).clamp(1, 200);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let page = offset / limit + 1;
+    let songs = if id == LIKED_PLAYLIST_ID {
+        let cred = require_login(&state.client)?;
+        let response = state
+            .client
+            .user()
+            .get_fav_song(&user_euin(&cred), page, limit, Some(cred))
+            .await
+            .map_err(upstream_error)?;
+        response.songs
+    } else {
+        let numeric = id
+            .parse::<i64>()
+            .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid playlist id"))?;
+        let response = state
+            .client
+            .songlist()
+            .get_detail_with(
+                numeric,
+                SonglistDetailOptions {
+                    num: limit,
+                    page,
+                    ..SonglistDetailOptions::default()
+                },
+            )
+            .await
+            .map_err(upstream_error)?;
+        response.songs
+    };
+    Ok(ok(Value::Array(
+        songs.iter().map(map_song).collect::<Vec<_>>(),
+    )))
+}
+
+async fn playlist_meta(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    if id == LIKED_PLAYLIST_ID {
+        return Ok(ok(json!({
+            "id": LIKED_PLAYLIST_ID,
+            "name": "我喜欢",
+            "cover": "",
+            "track_count": 0,
+            "play_count": 0,
+            "creator": "",
+            "creator_id": "",
+            "creator_avatar": "",
+            "description": "",
+        })));
+    }
+    let numeric = id
         .parse::<i64>()
         .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid playlist id"))?;
     let response = state
         .client
         .songlist()
-        .get_detail(id)
+        .get_detail(numeric)
         .await
         .map_err(upstream_error)?;
-    Ok(Json(json!({
-        "code": 200,
-        "msg": "ok",
-        "data": response.songs.iter().map(map_song).collect::<Vec<_>>(),
+    let playlist = response.info.songlist;
+    let creator = response.info.creator;
+    Ok(ok(json!({
+        "id": playlist.id.to_string(),
+        "name": playlist.title,
+        "cover": normalize_https(&playlist.picurl),
+        "track_count": playlist.songnum,
+        "play_count": playlist.listennum,
+        "creator": creator.nick,
+        "creator_id": if creator.encrypt_uin.trim().is_empty() {
+            creator.musicid.to_string()
+        } else {
+            creator.encrypt_uin.clone()
+        },
+        "creator_avatar": normalize_https(&creator.headurl),
+        "description": playlist.desc,
     })))
+}
+
+async fn user_playlists(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let cred = state.client.credential();
+    if !cred.is_valid() {
+        return Ok(ok(json!({ "playlists": [] })));
+    }
+    let kind = params.kind.as_deref().unwrap_or("created");
+    let page = params.page.unwrap_or(1).max(1);
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    match kind {
+        "liked" => {
+            let track_count = state
+                .client
+                .user()
+                .get_fav_song(&user_euin(&cred), 1, 1, Some(cred.clone()))
+                .await
+                .map(|page| page.total)
+                .unwrap_or(0);
+            Ok(ok(json!({
+                "playlists": [{
+                    "id": LIKED_PLAYLIST_ID,
+                    "name": "我喜欢",
+                    "cover": "",
+                    "track_count": track_count,
+                    "play_count": 0,
+                    "creator": "",
+                    "creator_id": cred.musicid.to_string(),
+                    "special_type": 0,
+                    "description": "",
+                    "source": "qq",
+                }]
+            })))
+        }
+        "collected" => {
+            let response = state
+                .client
+                .user()
+                .get_fav_songlist(&user_euin(&cred), page, limit, Some(cred))
+                .await
+                .map_err(upstream_error)?;
+            Ok(ok(json!({
+                "playlists": response.playlists.iter().map(map_fav_playlist).collect::<Vec<_>>(),
+            })))
+        }
+        _ => {
+            let response = state
+                .client
+                .user()
+                .get_created_songlist(cred.musicid, Some(cred))
+                .await
+                .map_err(upstream_error)?;
+            let playlists = response
+                .playlists
+                .iter()
+                .filter(|item| item.songlist.dirid != LIKE_DIRID)
+                .map(map_user_playlist)
+                .collect::<Vec<_>>();
+            let _ = (page, limit);
+            Ok(ok(json!({ "playlists": playlists })))
+        }
+    }
+}
+
+async fn playlist_favorite_status(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    let numeric = id
+        .parse::<i64>()
+        .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid playlist id"))?;
+    let cred = require_login(&state.client)?;
+    let playlists = state
+        .client
+        .user()
+        .get_fav_songlist(&user_euin(&cred), 1, 50, Some(cred))
+        .collect_items(Some(500))
+        .await
+        .map_err(upstream_error)?;
+    let is_collected = playlists.iter().any(|item| item.songlist.id == numeric);
+    Ok(ok(json!({ "is_favorite": is_collected })))
+}
+
+async fn set_playlist_favorite(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    let numeric = id
+        .parse::<i64>()
+        .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid playlist id"))?;
+    let collected = parse_bool(params.collected.as_deref());
+    let cred = require_login(&state.client)?;
+    let changed = if collected {
+        state
+            .client
+            .user()
+            .fav_songlist(numeric, Some(cred))
+            .await
+            .map_err(upstream_error)?
+    } else {
+        state
+            .client
+            .user()
+            .unfav_songlist(numeric, Some(cred))
+            .await
+            .map_err(upstream_error)?
+    };
+    if !changed {
+        return Err(api_error(StatusCode::BAD_GATEWAY, "QQ 音乐未接受歌单收藏操作"));
+    }
+    Ok(ok(json!({ "collected": collected })))
+}
+
+async fn resolve_song_pair(
+    client: &Client,
+    track_mid: &str,
+) -> Result<(i64, i64), (StatusCode, Json<Value>)> {
+    let detail = client
+        .song()
+        .get_detail(track_mid)
+        .await
+        .map_err(upstream_error)?;
+    Ok((detail.track.id, detail.track.r#type))
+}
+
+async fn playlist_dirid(
+    client: &Client,
+    playlist_id: &str,
+) -> Result<i64, (StatusCode, Json<Value>)> {
+    if playlist_id == LIKED_PLAYLIST_ID {
+        return Ok(LIKE_DIRID);
+    }
+    let numeric = playlist_id
+        .parse::<i64>()
+        .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid playlist id"))?;
+    let detail = client
+        .songlist()
+        .get_detail(numeric)
+        .await
+        .map_err(upstream_error)?;
+    Ok(detail.info.songlist.dirid)
+}
+
+async fn set_playlist_tracks(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let playlist_id = params
+        .playlist_id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist_id"))?;
+    let track_id = params
+        .track_id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing track_id"))?;
+    let add = parse_bool(params.add.as_deref());
+    let cred = require_login(&state.client)?;
+    let dirid = playlist_dirid(&state.client, playlist_id).await?;
+    let pair = resolve_song_pair(&state.client, track_id).await?;
+    let changed = if dirid == LIKE_DIRID {
+        if add {
+            state
+                .client
+                .songlist()
+                .like_song(&[pair], Some(cred))
+                .await
+                .map_err(upstream_error)?
+        } else {
+            state
+                .client
+                .songlist()
+                .unlike_song(&[pair], Some(cred))
+                .await
+                .map_err(upstream_error)?
+        }
+    } else if add {
+        state
+            .client
+            .songlist()
+            .add_songs(dirid, &[pair], 0, Some(cred))
+            .await
+            .map_err(upstream_error)?
+    } else {
+        state
+            .client
+            .songlist()
+            .del_songs(dirid, &[pair], 0, Some(cred))
+            .await
+            .map_err(upstream_error)?
+    };
+    Ok(ok(json!({
+        "playlist_id": playlist_id,
+        "track_id": track_id,
+        "added": add,
+        "changed": changed,
+    })))
+}
+
+async fn create_playlist(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let name = params.name.as_deref().unwrap_or("").trim();
+    if name.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "歌单名不能为空"));
+    }
+    if name.chars().count() > 40 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "歌单名不能超过 40 个字符",
+        ));
+    }
+    let track_ids = params
+        .track_ids
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    if track_ids.len() > 1000 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "单个歌单最多添加 1000 首歌曲",
+        ));
+    }
+    let cred = require_login(&state.client)?;
+    let created = state
+        .client
+        .songlist()
+        .create(name, Some(cred.clone()))
+        .await
+        .map_err(upstream_error)?;
+    if created.ret_code != 0 || created.id <= 0 {
+        return Err(api_error(StatusCode::BAD_GATEWAY, "创建歌单失败"));
+    }
+    if !track_ids.is_empty() {
+        let mut pairs = Vec::with_capacity(track_ids.len());
+        for track_mid in &track_ids {
+            pairs.push(resolve_song_pair(&state.client, track_mid).await?);
+        }
+        let added = state
+            .client
+            .songlist()
+            .add_songs(created.dirid, &pairs, 0, Some(cred.clone()))
+            .await
+            .map_err(upstream_error)?;
+        if !added {
+            let _ = state
+                .client
+                .songlist()
+                .delete(created.dirid, Some(cred))
+                .await;
+            return Err(api_error(StatusCode::BAD_GATEWAY, "QQ 音乐未接受添加歌曲"));
+        }
+    }
+    Ok(ok(json!({
+        "id": created.id.to_string(),
+        "name": if created.name.is_empty() { name.to_string() } else { created.name.clone() },
+    })))
+}
+
+async fn unsupported_playlist_update() -> ApiResult {
+    Err(api_error(
+        StatusCode::NOT_IMPLEMENTED,
+        "QQ 音乐暂不支持修改歌单信息",
+    ))
+}
+
+async fn delete_playlist(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    let cred = require_login(&state.client)?;
+    let dirid = playlist_dirid(&state.client, id).await?;
+    if dirid == LIKE_DIRID {
+        return Err(api_error(StatusCode::BAD_REQUEST, "不能删除“我喜欢”歌单"));
+    }
+    let response = state
+        .client
+        .songlist()
+        .delete(dirid, Some(cred))
+        .await
+        .map_err(upstream_error)?;
+    if response.ret_code != 0 {
+        return Err(api_error(StatusCode::BAD_GATEWAY, "QQ 音乐未接受删除歌单"));
+    }
+    Ok(ok(json!({ "id": id })))
 }
 
 async fn album_detail(
     State(state): State<SharedState>,
-    Query(params): Query<ListParams>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing album id"))?;
+    let limit = params.limit.unwrap_or(50).clamp(1, 200);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let page = offset / limit + 1;
+    let response = state
+        .client
+        .album()
+        .get_song(id, limit, page)
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(Value::Array(
+        response
+            .song_list
+            .iter()
+            .map(map_song)
+            .collect::<Vec<_>>(),
+    )))
+}
+
+async fn album_meta(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
 ) -> ApiResult {
     let id = params
         .id
@@ -509,47 +1524,855 @@ async fn album_detail(
     let response = state
         .client
         .album()
-        .get_song(id, 100, 1)
+        .get_detail(id)
         .await
         .map_err(upstream_error)?;
-    Ok(Json(json!({
-        "code": 200,
-        "msg": "ok",
-        "data": response.song_list.iter().map(map_song).collect::<Vec<_>>(),
+    let album = &response.album.album;
+    let mut artists = Vec::new();
+    for singer in &response.singers {
+        artists.push(json!({
+            "id": singer.mid,
+            "name": singer.name,
+            "avatar": singer.cover_url(CoverSize::S300),
+        }));
+    }
+    let primary = artists.first();
+    let primary_name = primary
+        .and_then(|item| item.get("name"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let primary_id = primary
+        .and_then(|item| item.get("id"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let primary_avatar = primary
+        .and_then(|item| item.get("avatar"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    Ok(ok(json!({
+        "id": album.mid,
+        "name": album.name,
+        "cover": album.cover_url(CoverSize::S500),
+        "artist": primary_name,
+        "artist_id": primary_id,
+        "artist_avatar": primary_avatar,
+        "artists": artists,
+        "publish_time": parse_date_ms(&album.time_public),
+        "description": response.album.desc,
+        "company": response.company.name,
     })))
 }
 
-async fn user_playlists(
+async fn album_sublist(
     State(state): State<SharedState>,
-    Query(params): Query<ListParams>,
+    Query(params): Query<BasicParams>,
 ) -> ApiResult {
-    let musicid = state.client.credential().musicid;
-    if musicid <= 0 {
-        return Ok(Json(json!({
-            "code": 200,
-            "msg": "ok",
-            "data": { "playlists": [] }
-        })));
-    }
+    let cred = require_login(&state.client)?;
+    let limit = params.limit.unwrap_or(25).clamp(1, 100);
+    let page = params.page.unwrap_or(1).max(1);
     let response = state
         .client
         .user()
-        .get_created_songlist(musicid, None)
+        .get_fav_album(&user_euin(&cred), page, limit, Some(cred))
         .await
         .map_err(upstream_error)?;
-    let _ = (params.page, params.limit);
-    Ok(Json(json!({
-        "code": 200,
-        "msg": "ok",
-        "data": {
-            "playlists": response.playlists.iter().map(map_user_playlist).collect::<Vec<_>>()
+    Ok(ok(json!({
+        "albums": response.albums.iter().map(map_fav_album).collect::<Vec<_>>(),
+    })))
+}
+
+async fn album_favorite_status(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing album id"))?;
+    let cred = require_login(&state.client)?;
+    let target_mid = if let Ok(detail) = state.client.album().get_detail(id).await {
+        Some(detail.album.album.mid)
+    } else {
+        None
+    };
+    let albums = state
+        .client
+        .user()
+        .get_fav_album(&user_euin(&cred), 1, 50, Some(cred))
+        .collect_items(Some(500))
+        .await
+        .map_err(upstream_error)?;
+    let is_collected = albums.iter().any(|item| {
+        item.album.mid == id
+            || item.album.id.to_string() == id
+            || target_mid
+                .as_deref()
+                .is_some_and(|mid| item.album.mid == mid)
+    });
+    Ok(ok(json!({ "is_favorite": is_collected })))
+}
+
+async fn set_album_favorite(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing album id"))?;
+    let collected = parse_bool(params.collected.as_deref());
+    let cred = require_login(&state.client)?;
+    let numeric = if let Ok(numeric) = id.parse::<i64>() {
+        numeric
+    } else {
+        state
+            .client
+            .album()
+            .get_detail(id)
+            .await
+            .map_err(upstream_error)?
+            .album
+            .album
+            .id
+    };
+    let response = if collected {
+        state
+            .client
+            .album()
+            .fav_album(&[numeric], Some(cred))
+            .await
+            .map_err(upstream_error)?
+    } else {
+        state
+            .client
+            .album()
+            .del_fav_album(&[numeric], Some(cred))
+            .await
+            .map_err(upstream_error)?
+    };
+    if !response.success() {
+        return Err(api_error(StatusCode::BAD_GATEWAY, "QQ 音乐未接受专辑收藏操作"));
+    }
+    Ok(ok(json!({ "collected": collected })))
+}
+
+async fn album_newest(State(state): State<SharedState>) -> ApiResult {
+    let albums = state
+        .client
+        .album()
+        .get_new_album(1, 20, 1)
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "albums": albums.albums.iter().map(map_new_album).collect::<Vec<_>>(),
+    })))
+}
+
+async fn album_new(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let area = params
+        .area
+        .as_deref()
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(1);
+    let limit = params.limit.unwrap_or(20).clamp(1, 50);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let page = offset / limit + 1;
+    let response = state
+        .client
+        .album()
+        .get_new_album(area, limit, page)
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "albums": response.albums.iter().map(map_new_album).collect::<Vec<_>>(),
+        "total": response.total,
+    })))
+}
+
+async fn liked_song_ids(State(state): State<SharedState>) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let songs = state
+        .client
+        .user()
+        .get_fav_song(&user_euin(&cred), 1, 50, Some(cred))
+        .collect_items(Some(10000))
+        .await
+        .map_err(upstream_error)?;
+    let ids = songs.into_iter().map(|song| song.mid).collect::<Vec<_>>();
+    Ok(ok(json!({ "ids": ids })))
+}
+
+async fn set_song_liked(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let track_id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing song id"))?;
+    let liked = parse_bool(params.liked.as_deref());
+    let cred = require_login(&state.client)?;
+    let pair = resolve_song_pair(&state.client, track_id).await?;
+    let changed = if liked {
+        state
+            .client
+            .songlist()
+            .like_song(&[pair], Some(cred))
+            .await
+            .map_err(upstream_error)?
+    } else {
+        state
+            .client
+            .songlist()
+            .unlike_song(&[pair], Some(cred))
+            .await
+            .map_err(upstream_error)?
+    };
+    Ok(ok(json!({ "liked": liked, "changed": changed })))
+}
+
+async fn user_profile(State(state): State<SharedState>) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let euin = user_euin(&cred);
+    let homepage = state
+        .client
+        .user()
+        .get_homepage(&euin, Some(cred.clone()))
+        .await
+        .ok();
+    let vip = state
+        .client
+        .user()
+        .get_vip_info(Some(cred.clone()))
+        .await
+        .ok();
+    let power = state
+        .client
+        .sound_power()
+        .get_detail(Some(cred.clone()))
+        .await
+        .ok();
+    let base = homepage.as_ref().map(|item| &item.base_info);
+    let level = power
+        .as_ref()
+        .map(|item| item.power_info.level)
+        .unwrap_or(0);
+    let listen_seconds = power
+        .as_ref()
+        .map(|item| item.today_listen_time)
+        .unwrap_or(0);
+    let mut memberships = Vec::new();
+    if let Some(vip) = &vip {
+        if vip.identity.vip > 0 || vip.identity.level > 0 {
+            memberships.push(json!({
+                "key": "vip",
+                "label": "绿钻",
+                "level": vip.identity.level,
+                "active": vip.identity.vip > 0,
+                "expires_at": 0,
+            }));
+        }
+        if vip.identity.huge_vip > 0 || vip.svip > 0 {
+            memberships.push(json!({
+                "key": "hugevip",
+                "label": "超级会员",
+                "level": vip.identity.level,
+                "active": vip.identity.huge_vip > 0 || vip.svip > 0,
+                "expires_at": 0,
+            }));
+        }
+    }
+    Ok(ok(json!({
+        "uid": cred.musicid,
+        "nickname": base.map(|item| item.name.clone()).unwrap_or_default(),
+        "avatar_url": normalize_https(base.map(|item| item.avatar.as_str()).unwrap_or("")),
+        "signature": "",
+        "vip_type": if vip.as_ref().is_some_and(|item| item.svip > 0 || item.identity.huge_vip > 0) { 1 } else { 0 },
+        "user_type": base.map(|item| item.user_type).unwrap_or(0),
+        "level": level,
+        "follows": 0,
+        "followeds": 0,
+        "listen_songs": 0,
+        "listen_seconds": listen_seconds,
+        "create_days": 0,
+        "memberships": memberships,
+    })))
+}
+
+async fn user_detail(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let uid = resolve_euin(
+        &cred,
+        params
+            .uid
+            .as_deref()
+            .or(params.id.as_deref())
+            .unwrap_or(""),
+    );
+    let homepage = state
+        .client
+        .user()
+        .get_homepage(&uid, Some(cred.clone()))
+        .await
+        .map_err(upstream_error)?;
+    let base = &homepage.base_info;
+    let is_singer = homepage.singer.get("SingerMID").is_some()
+        || homepage.singer.get("SingerMid").is_some()
+        || homepage.singer.get("SingerName").is_some()
+        || base.user_type != 0;
+    Ok(ok(json!({
+        "user": {
+            "id": uid,
+            "nickname": base.name,
+            "avatar_url": normalize_https(&base.avatar),
+            "signature": "",
+            "description": "",
+            "identify_desc": "",
+            "user_type": base.user_type,
+            "auth_status": if is_singer { 1 } else { 0 },
+            "follows": 0,
+            "followeds": 0,
+            "playlist_count": 0,
+            "all_subscribed_count": 0,
+            "level": 0,
+            "listen_songs": 0,
+            "followed": homepage.is_followed != 0,
+            "follow_time": 0,
         }
     })))
 }
 
+async fn user_profile_playlists(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let uid = params.uid.as_deref().unwrap_or("").trim();
+    let is_self = uid.is_empty() || uid == user_euin(&cred) || uid == cred.musicid.to_string();
+    if !is_self {
+        return Ok(ok(json!({ "playlists": [], "has_more": false })));
+    }
+    let response = state
+        .client
+        .user()
+        .get_created_songlist(cred.musicid, Some(cred))
+        .await
+        .map_err(upstream_error)?;
+    let playlists = response
+        .playlists
+        .iter()
+        .filter(|item| item.songlist.dirid != LIKE_DIRID)
+        .map(map_user_playlist_entry)
+        .collect::<Vec<_>>();
+    Ok(ok(json!({ "playlists": playlists, "has_more": false })))
+}
+
+async fn relation_list(
+    state: &SharedState,
+    params: &BasicParams,
+    kind: &str,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let cred = require_login(&state.client)?;
+    let euin = resolve_euin(&cred, params.uid.as_deref().unwrap_or(""));
+    let page = params.page.unwrap_or(1).max(1)
+        + (params.offset.unwrap_or(0).max(0) / params.limit.unwrap_or(30).clamp(1, 100));
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let user = state.client.user();
+    let paged = match kind {
+        "followers" => user.get_fans(&euin, page, limit, Some(cred)),
+        "artists" => user.get_follow_singers(&euin, page, limit, Some(cred)),
+        _ => user.get_follow_user(&euin, page, limit, Some(cred)),
+    };
+    let response = paged.await.map_err(upstream_error)?;
+    if kind == "artists" {
+        let artists = response.users.iter().map(map_relation_singer).collect::<Vec<_>>();
+        return Ok(ok(json!({
+            "artists": artists,
+            "total": response.total,
+            "has_more": response.has_more,
+        })));
+    }
+    Ok(ok(json!({
+        "users": response.users.iter().map(map_relation_user).collect::<Vec<_>>(),
+        "has_more": response.has_more,
+    })))
+}
+
+async fn user_follows(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    relation_list(&state, &params, "follows").await
+}
+
+async fn user_followers(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    relation_list(&state, &params, "followers").await
+}
+
+async fn artist_sublist(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    relation_list(&state, &params, "artists").await
+}
+
+async fn set_user_follow() -> ApiResult {
+    Err(api_error(
+        StatusCode::NOT_IMPLEMENTED,
+        "QQ 音乐暂不支持在应用内关注用户",
+    ))
+}
+
+async fn set_artist_follow() -> ApiResult {
+    Err(api_error(
+        StatusCode::NOT_IMPLEMENTED,
+        "QQ 音乐暂不支持在应用内关注歌手",
+    ))
+}
+
+async fn user_artist() -> ApiResult {
+    Ok(ok(json!({ "artist": null })))
+}
+
+async fn user_level(State(state): State<SharedState>) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let power = state
+        .client
+        .sound_power()
+        .get_detail(Some(cred))
+        .await
+        .map_err(upstream_error)?;
+    let info = &power.power_info;
+    let progress = if info.next_value > 0 {
+        info.current_value as f64 / info.next_value as f64
+    } else {
+        0.0
+    };
+    Ok(ok(json!({
+        "level": info.level,
+        "progress": progress,
+        "nowPlayCount": info.current_value,
+        "nextPlayCount": info.next_value,
+        "nowLoginCount": 0,
+        "nextLoginCount": 0,
+        "info": power.equity_text,
+    })))
+}
+
+async fn artist_detail(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .or(params.uid.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing artist id"))?;
+    let mut name = String::new();
+    let mut avatar = String::new();
+    let mut brief_desc = String::new();
+    let mut album_count = 0;
+    let mut track_count = 0;
+    if let Ok(desc) = state.client.singer().get_desc(&[id]).await {
+        if let Some(singer) = desc.singer_list.first() {
+            name = singer.basic_info.name.clone();
+            if name.is_empty() {
+                name = singer.basic_info.title.clone();
+            }
+            brief_desc = if !singer.ex_info.desc.trim().is_empty() {
+                singer.ex_info.desc.clone()
+            } else {
+                singer.wiki.clone()
+            };
+            if !singer.pic.pic.is_empty() {
+                avatar = singer.pic.pic.clone();
+            }
+        }
+    }
+    if let Ok(info) = state.client.singer().get_info(id).await {
+        if name.is_empty() {
+            name = info.singer.name.clone();
+            if name.is_empty() {
+                name = info.base_info.name.clone();
+            }
+        }
+        if avatar.is_empty() {
+            avatar = info.base_info.avatar.clone();
+        }
+    }
+    if let Ok(songs) = state
+        .client
+        .singer()
+        .get_songs_list(id, 1, 1, OrderType::Hot)
+        .await
+    {
+        track_count = songs.total_num;
+    }
+    if let Ok(albums) = state
+        .client
+        .singer()
+        .get_album_list(id, 1, 1, OrderType::Hot, None)
+        .await
+    {
+        album_count = albums.total;
+    }
+    let mv_count = 0;
+    let cover = if avatar.is_empty() {
+        photo_new_cover_url("T001", id, CoverSize::S500)
+    } else {
+        normalize_https(&avatar)
+    };
+    Ok(ok(json!({
+        "artist": {
+            "id": id,
+            "name": name,
+            "cover": cover,
+            "avatar": cover,
+            "alias": [],
+            "trans_names": [],
+            "identities": [],
+            "identify_tag": [],
+            "brief_desc": brief_desc,
+            "album_count": album_count,
+            "track_count": track_count,
+            "mv_count": mv_count,
+            "source": "qq",
+        },
+        "identify": null,
+        "identify_desc": brief_desc,
+        "secondary_identities": [],
+        "video_count": mv_count,
+    })))
+}
+
+async fn artist_follow_count(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params.id.as_deref().unwrap_or("").trim();
+    if id.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "missing artist id"));
+    }
+    let cred = state.client.credential();
+    let mut fans_count = 0;
+    let mut followed = false;
+    if cred.is_valid() {
+        if let Ok(list) = state
+            .client
+            .user()
+            .get_follow_singers(&user_euin(&cred), 1, 100, Some(cred))
+            .collect_items(Some(500))
+            .await
+        {
+            if let Some(item) = list.iter().find(|item| item.mid == id) {
+                followed = true;
+                fans_count = item.fan_num;
+            }
+        }
+    }
+    Ok(ok(json!({
+        "followed": followed,
+        "fans_count": fans_count,
+        "follow_count": 0,
+        "follow_days": 0,
+        "follow_day": "",
+    })))
+}
+
+async fn artist_top_songs(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .or(params.uid.as_deref())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing artist id"))?;
+    let response = state
+        .client
+        .singer()
+        .get_songs_list(id, 5, 1, OrderType::Hot)
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "tracks": response.song_list.iter().map(map_song).collect::<Vec<_>>(),
+        "more": response.total_num > 5,
+    })))
+}
+
+async fn artist_songs(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing artist id"))?;
+    let limit = params.limit.unwrap_or(50).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let page = offset / limit + 1;
+    let order = if params.order.as_deref() == Some("time")
+        || params.order.as_deref() == Some("latest")
+    {
+        OrderType::Latest
+    } else {
+        OrderType::Hot
+    };
+    let response = state
+        .client
+        .singer()
+        .get_songs_list(id, limit, page, order)
+        .await
+        .map_err(upstream_error)?;
+    let total = response.total_num;
+    Ok(ok(json!({
+        "tracks": response.song_list.iter().map(map_song).collect::<Vec<_>>(),
+        "total": total,
+        "has_more": offset + limit < total,
+    })))
+}
+
+async fn artist_albums(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing artist id"))?;
+    let limit = params.limit.unwrap_or(30).clamp(1, 100);
+    let offset = params.offset.unwrap_or(0).max(0);
+    let page = offset / limit + 1;
+    let response = state
+        .client
+        .singer()
+        .get_album_list(id, limit, page, OrderType::Latest, None)
+        .await
+        .map_err(upstream_error)?;
+    let total = response.total;
+    Ok(ok(json!({
+        "albums": response.album_list.iter().map(map_artist_album).collect::<Vec<_>>(),
+        "has_more": offset + limit < total,
+    })))
+}
+
+async fn artist_desc(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing artist id"))?;
+    let response = state
+        .client
+        .singer()
+        .get_desc(&[id])
+        .await
+        .map_err(upstream_error)?;
+    let (brief_desc, wiki) = match response.singer_list.first() {
+        Some(singer) => (singer.ex_info.desc.clone(), singer.wiki.clone()),
+        None => (String::new(), String::new()),
+    };
+    let text = if !brief_desc.trim().is_empty() {
+        brief_desc.clone()
+    } else {
+        wiki.clone()
+    };
+    let mut introduction = Vec::new();
+    if !brief_desc.trim().is_empty() {
+        introduction.push(json!({ "title": "简介", "text": brief_desc }));
+    }
+    if !wiki.trim().is_empty() && wiki != brief_desc {
+        introduction.push(json!({ "title": "百科", "text": wiki }));
+    }
+    Ok(ok(json!({
+        "brief_desc": text,
+        "introduction": introduction,
+    })))
+}
+
+async fn similar_artists(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let id = params
+        .id
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing artist id"))?;
+    let response = state
+        .client
+        .singer()
+        .get_similar(id, 10)
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({
+        "artists": response.singerlist.iter().map(map_similar_singer).collect::<Vec<_>>(),
+    })))
+}
+
+async fn private_message_history(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let uid = params
+        .uid
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing uid"))?;
+    let limit = params.limit.unwrap_or(50).clamp(1, 100);
+    let session = state
+        .client
+        .private_message()
+        .get_sessions(
+            SessionListOptions {
+                encrypt_from_uin: Some(uid.to_string()),
+                size: 1,
+                ..SessionListOptions::default()
+            },
+            Some(cred.clone()),
+        )
+        .await
+        .map_err(upstream_error)?
+        .sessions
+        .into_iter()
+        .next();
+    let Some(session) = session else {
+        return Ok(ok(json!({ "messages": [] })));
+    };
+    let peer_uin = session
+        .user
+        .as_ref()
+        .map(|user| user.uin.clone())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| uid.to_string());
+    let messages = state
+        .client
+        .private_message()
+        .get_messages(
+            MessageListOptions {
+                session_id: session.session_id.clone(),
+                user_id: peer_uin,
+                size: limit,
+                ..MessageListOptions::default()
+            },
+            Some(cred),
+        )
+        .await
+        .map_err(upstream_error)?
+        .messages;
+    Ok(ok(json!({
+        "messages": messages.iter().map(map_private_message).collect::<Vec<_>>(),
+    })))
+}
+
+async fn send_private_message(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let cred = require_login(&state.client)?;
+    let uid = params
+        .uid
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing uid"))?;
+    let message = params.msg.as_deref().unwrap_or("").trim();
+    if message.is_empty() {
+        return Err(api_error(StatusCode::BAD_REQUEST, "消息不能为空"));
+    }
+    let session = state
+        .client
+        .private_message()
+        .get_sessions(
+            SessionListOptions {
+                encrypt_from_uin: Some(uid.to_string()),
+                size: 1,
+                ..SessionListOptions::default()
+            },
+            Some(cred.clone()),
+        )
+        .await
+        .map_err(upstream_error)?
+        .sessions
+        .into_iter()
+        .next();
+    let Some(session) = session else {
+        return Err(api_error(StatusCode::NOT_FOUND, "未找到该用户的私信会话"));
+    };
+    let peer_uin = session
+        .user
+        .as_ref()
+        .map(|user| user.uin.clone())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| uid.to_string());
+    let last = session.new_msg.as_ref();
+    let options = SendMessageOptions {
+        session_id: session.session_id.clone(),
+        last_id: last.map(|msg| msg.id.clone()).unwrap_or_default(),
+        last_msg_seq: last.map(|msg| msg.sequence).unwrap_or(0),
+        meta_data: Some(json!({ "content": message })),
+        client_key: format!("laetibeat-{}", now_millis()),
+        ..SendMessageOptions::default()
+    };
+    let _ = state
+        .client
+        .private_message()
+        .send_message(&peer_uin, 0, options, Some(cred))
+        .await
+        .map_err(upstream_error)?;
+    Ok(ok(json!({ "sent": true })))
+}
+
+async fn share_private_message() -> ApiResult {
+    Err(api_error(
+        StatusCode::NOT_IMPLEMENTED,
+        "QQ 音乐暂不支持分享卡片",
+    ))
+}
+
+async fn empty_songs() -> ApiResult {
+    Ok(ok(json!({ "songs": [] })))
+}
+
+async fn empty_playlists() -> ApiResult {
+    Ok(ok(json!({ "playlists": [] })))
+}
+
+async fn empty_albums() -> ApiResult {
+    Ok(ok(json!({ "albums": [] })))
+}
+
+async fn empty_artists() -> ApiResult {
+    Ok(ok(json!({ "artists": [] })))
+}
+
+async fn unsupported_scrobble() -> ApiResult {
+    Err(api_error(
+        StatusCode::NOT_IMPLEMENTED,
+        "QQ 音乐暂不支持听歌上报",
+    ))
+}
+
 async fn recommend_playlists(
     State(state): State<SharedState>,
-    Query(_params): Query<ListParams>,
+    Query(_params): Query<BasicParams>,
 ) -> ApiResult {
     let response = state
         .client
@@ -557,17 +2380,16 @@ async fn recommend_playlists(
         .get_recommend_songlist(1, 20)
         .await
         .map_err(upstream_error)?;
-    Ok(Json(json!({
-        "code": 200,
-        "msg": "ok",
-        "data": response.songlists.iter().map(map_recommend_playlist).collect::<Vec<_>>()
-    })))
+    Ok(ok(Value::Array(
+        response
+            .songlists
+            .iter()
+            .map(map_recommend_playlist)
+            .collect::<Vec<_>>(),
+    )))
 }
 
-async fn top_lists(
-    State(state): State<SharedState>,
-    Query(_params): Query<ListParams>,
-) -> ApiResult {
+async fn top_lists(State(state): State<SharedState>) -> ApiResult {
     let response = state
         .client
         .top()
@@ -580,16 +2402,12 @@ async fn top_lists(
         .flat_map(|group| group.toplist.iter())
         .map(map_top_list)
         .collect::<Vec<_>>();
-    Ok(Json(json!({
-        "code": 200,
-        "msg": "ok",
-        "data": { "toplists": lists }
-    })))
+    Ok(ok(json!({ "toplists": lists })))
 }
 
 async fn top_list_songs(
     State(state): State<SharedState>,
-    Query(params): Query<ListParams>,
+    Query(params): Query<BasicParams>,
 ) -> ApiResult {
     let raw = params
         .toplist_id
@@ -600,22 +2418,21 @@ async fn top_list_songs(
         .parse::<i64>()
         .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid toplist id"))?;
     let limit = params.limit.unwrap_or(100).clamp(1, 300);
+    let page = params.offset.unwrap_or(0).max(0) / limit + 1;
     let response = state
         .client
         .top()
-        .get_detail(id, limit, 1, false)
+        .get_detail(id, limit, page, false)
         .await
         .map_err(upstream_error)?;
-    Ok(Json(json!({
-        "code": 200,
-        "msg": "ok",
-        "data": { "songs": response.songs.iter().map(map_song).collect::<Vec<_>>() }
+    Ok(ok(json!({
+        "songs": response.songs.iter().map(map_song).collect::<Vec<_>>(),
     })))
 }
 
 async fn hot_songs(
     State(state): State<SharedState>,
-    Query(params): Query<ListParams>,
+    Query(params): Query<BasicParams>,
 ) -> ApiResult {
     let limit = params.limit.unwrap_or(20).clamp(1, 100);
     // QQ 热歌榜 topId = 26。
@@ -625,11 +2442,13 @@ async fn hot_songs(
         .get_detail(26, limit, 1, false)
         .await
         .map_err(upstream_error)?;
-    Ok(Json(json!({
-        "code": 200,
-        "msg": "ok",
-        "data": { "songs": response.songs.iter().map(map_song).collect::<Vec<_>>() }
+    Ok(ok(json!({
+        "songs": response.songs.iter().map(map_song).collect::<Vec<_>>(),
     })))
+}
+
+fn ok(data: Value) -> Json<Value> {
+    Json(json!({ "code": 200, "msg": "ok", "data": data }))
 }
 
 fn map_song(song: &Song) -> Value {
@@ -640,10 +2459,16 @@ fn map_song(song: &Song) -> Value {
     } else {
         (song.file.size_128mp3, 128)
     };
+    let artist_id = song
+        .singer
+        .first()
+        .map(|singer| singer.mid.clone())
+        .unwrap_or_default();
     json!({
         "id": song.mid,
         "name": song.name,
         "artist": song.singer_names(),
+        "artist_id": artist_id,
         "album": song.album.name,
         "album_id": song.album.mid,
         "duration": song.interval,
@@ -651,41 +2476,86 @@ fn map_song(song: &Song) -> Value {
         "bitrate": bitrate,
         "source": "qq",
         "cover": song.cover_url(CoverSize::S300),
+        "link": format!("https://y.qq.com/n/ryqq/songDetail/{}", song.mid),
         "is_vip": song.requires_vip(),
         "extra": {
+            "platformId": song.mid,
+            "songId": song.mid,
             "songmid": song.mid,
             "media_mid": song.file.media_mid,
             "song_id": song.id.to_string(),
+            "song_type": song.r#type.to_string(),
             "source": "qq",
         }
     })
 }
 
-fn map_playlist(item: &qqmusic_api::models::search::SongListSearch) -> Value {
+fn map_playlist_search(item: &SongListSearch) -> Value {
     json!({
         "id": item.songlist.id.to_string(),
         "name": item.songlist.title,
-        "cover": item.songlist.picurl,
+        "cover": normalize_https(&item.songlist.picurl),
         "track_count": item.songlist.songnum,
         "play_count": item.songlist.listennum,
         "creator": item.nickname,
+        "creator_id": "",
+        "special_type": 0,
         "description": item.songlist.desc,
         "source": "qq",
+        "link": format!("https://y.qq.com/n/ryqq/playlist/{}", item.songlist.id),
         "extra": {
-            "dirid": item.songlist.dirid,
+            "dirid": item.songlist.dirid.to_string(),
             "source": "qq",
         }
     })
 }
 
-fn map_user_playlist(item: &qqmusic_api::models::user::UserPlaylistSummary) -> Value {
+fn map_user_playlist(item: &UserPlaylistSummary) -> Value {
     json!({
         "id": item.songlist.id.to_string(),
         "name": item.songlist.title,
-        "cover": item.songlist.picurl,
+        "cover": normalize_https(&item.songlist.picurl),
         "track_count": item.songlist.songnum,
         "play_count": item.songlist.listennum,
         "creator": item.nick,
+        "creator_id": item.uin,
+        "special_type": 0,
+        "description": item.songlist.desc,
+        "source": "qq",
+        "extra": {
+            "dirid": item.songlist.dirid.to_string(),
+            "source": "qq",
+        }
+    })
+}
+
+fn map_user_playlist_entry(item: &UserPlaylistSummary) -> Value {
+    json!({
+        "id": item.songlist.id.to_string(),
+        "name": item.songlist.title,
+        "cover": normalize_https(&item.songlist.picurl),
+        "track_count": item.songlist.songnum,
+        "play_count": item.songlist.listennum,
+        "creator": item.nick,
+        "creator_id": item.uin,
+        "special_type": 0,
+        "subscribed": false,
+        "description": item.songlist.desc,
+        "source": "qq",
+    })
+}
+
+fn map_fav_playlist(item: &UserFavSonglistItem) -> Value {
+    json!({
+        "id": item.songlist.id.to_string(),
+        "name": item.songlist.title,
+        "cover": normalize_https(&item.songlist.picurl),
+        "track_count": item.songlist.songnum,
+        "play_count": item.songlist.listennum,
+        "creator": item.nickname,
+        "creator_id": item.uin,
+        "special_type": 0,
+        "subscribed": true,
         "description": item.songlist.desc,
         "source": "qq",
     })
@@ -695,25 +2565,34 @@ fn map_recommend_playlist(item: &qqmusic_api::models::recommend::RecommendSongli
     json!({
         "id": item.id.to_string(),
         "name": item.title,
-        "cover": item.picurl,
+        "cover": normalize_https(&item.picurl),
         "track_count": item.songnum,
         "play_count": item.listennum,
         "creator": item.creator_nick,
         "description": item.desc,
         "source": "qq",
+        "extra": {
+            "dirid": item.dirid.to_string(),
+            "source": "qq",
+        }
     })
 }
 
 fn map_top_list(item: &qqmusic_api::models::top::TopSummary) -> Value {
     let cover = if !item.head_pic_url.is_empty() {
         item.head_pic_url.clone()
-    } else {
+    } else if !item.front_pic_url.is_empty() {
         item.front_pic_url.clone()
+    } else {
+        item.songs
+            .first()
+            .map(|song| song.cover.clone())
+            .unwrap_or_default()
     };
     json!({
         "id": item.id.to_string(),
         "name": item.name,
-        "cover": cover,
+        "cover": normalize_https(&cover),
         "description": item.intro,
         "update_frequency": item.update_time,
         "track_count": item.total_num,
@@ -722,7 +2601,7 @@ fn map_top_list(item: &qqmusic_api::models::top::TopSummary) -> Value {
     })
 }
 
-fn map_album(item: &qqmusic_api::models::search::AlbumSearch) -> Value {
+fn map_album_search(item: &AlbumSearch) -> Value {
     let artist = if !item.singer.is_empty() {
         item.singer.clone()
     } else {
@@ -732,20 +2611,317 @@ fn map_album(item: &qqmusic_api::models::search::AlbumSearch) -> Value {
             .collect::<Vec<_>>()
             .join("/")
     };
+    let cover = if !item.pic.is_empty() {
+        normalize_https(&item.pic)
+    } else {
+        item.album.cover_url(CoverSize::S300)
+    };
     json!({
         "id": item.album.mid,
         "name": item.album.name,
         "artist": artist,
         "creator": artist,
-        "cover": item.album.cover_url(CoverSize::S300),
+        "cover": cover,
         "track_count": 0,
         "description": item.description,
         "source": "qq",
         "extra": {
-            "album_id": item.album.id,
+            "album_id": item.album.id.to_string(),
             "source": "qq",
         }
     })
+}
+
+fn map_singer_search(item: &SingerSearch) -> Value {
+    let cover = if !item.pic.is_empty() {
+        normalize_https(&item.pic)
+    } else {
+        item.singer.cover_url(CoverSize::S300)
+    };
+    json!({
+        "id": item.singer.mid,
+        "name": item.singer.name,
+        "cover": cover,
+        "avatar": cover,
+        "alias": [],
+        "album_count": item.album_num,
+        "track_count": item.song_num,
+        "source": "qq",
+    })
+}
+
+fn map_relation_user(item: &RelationUser) -> Value {
+    json!({
+        "id": if item.enc_uin.trim().is_empty() { item.mid.clone() } else { item.enc_uin.clone() },
+        "nickname": item.name,
+        "avatar_url": normalize_https(&item.avatar_url),
+        "signature": item.desc,
+        "follows": 0,
+        "followeds": item.fan_num,
+        "user_type": 0,
+        "playlist_count": 0,
+        "source": "qq",
+    })
+}
+
+fn map_relation_singer(item: &RelationUser) -> Value {
+    let id = if !item.mid.trim().is_empty() {
+        item.mid.clone()
+    } else if !item.enc_uin.trim().is_empty() {
+        item.enc_uin.clone()
+    } else {
+        item.name.clone()
+    };
+    let cover = if !item.avatar_url.trim().is_empty() {
+        normalize_https(&item.avatar_url)
+    } else {
+        photo_new_cover_url("T001", &id, CoverSize::S300)
+    };
+    json!({
+        "id": id,
+        "name": item.name,
+        "cover": cover,
+        "avatar": cover,
+        "alias": [],
+        "album_count": 0,
+        "track_count": 0,
+        "source": "qq",
+    })
+}
+
+fn map_raw_user(item: &Value) -> Value {
+    let id = first_value_string(
+        item,
+        &[
+            "encrypt_uin",
+            "encryptUin",
+            "euin",
+            "uin",
+            "id",
+            "uid",
+            "musicid",
+        ],
+    );
+    json!({
+        "id": id,
+        "nickname": first_string(item, &["nickname", "nick", "name", "title"]),
+        "avatar_url": normalize_https(&first_string(
+            item,
+            &["avatar_url", "avatarUrl", "avatar", "headurl", "head_url", "pic"]
+        )),
+        "signature": first_string(item, &["signature", "desc", "description"]),
+        "follows": first_i64(item, &["follows", "follow_num"]).unwrap_or(0),
+        "followeds": first_i64(item, &["followeds", "fans_num", "fan_num"]).unwrap_or(0),
+        "user_type": first_i64(item, &["user_type", "userType"]).unwrap_or(0),
+        "playlist_count": first_i64(item, &["playlist_count", "playlistCount"]).unwrap_or(0),
+        "source": "qq",
+    })
+}
+
+fn first_value_string(value: &Value, keys: &[&str]) -> String {
+    for key in keys {
+        if let Some(item) = value.get(*key) {
+            let text = match item {
+                Value::String(text) => text.clone(),
+                Value::Number(number) => number.to_string(),
+                _ => continue,
+            };
+            if !text.trim().is_empty() {
+                return text;
+            }
+        }
+    }
+    String::new()
+}
+
+fn map_fav_album(item: &UserFavAlbumItem) -> Value {
+    let artist = item
+        .singers
+        .iter()
+        .map(|singer| singer.name.as_str())
+        .collect::<Vec<_>>()
+        .join("/");
+    json!({
+        "id": item.album.mid,
+        "name": item.album.name,
+        "cover": item.album.cover_url(CoverSize::S300),
+        "track_count": item.songnum,
+        "play_count": 0,
+        "artist": artist,
+        "creator": artist,
+        "description": "",
+        "source": "qq",
+        "extra": {
+            "album_id": item.album.id.to_string(),
+            "source": "qq",
+        }
+    })
+}
+
+fn map_new_album(item: &qqmusic_api::models::album::NewAlbumItem) -> Value {
+    let artist = item
+        .singers
+        .iter()
+        .map(|singer| singer.name.as_str())
+        .collect::<Vec<_>>()
+        .join("/");
+    json!({
+        "id": item.album.mid,
+        "name": item.album.name,
+        "cover": item.album.cover_url(CoverSize::S300),
+        "track_count": 0,
+        "play_count": 0,
+        "artist": artist,
+        "creator": artist,
+        "description": "",
+        "source": "qq",
+    })
+}
+
+fn map_artist_album(item: &AlbumBrief) -> Value {
+    let album_type = {
+        let lowered = item.album_type.to_ascii_lowercase();
+        if item.album_type.contains("录音室") || item.album_type.contains("专辑") && !item.album_type.contains("现场") {
+            "专辑".to_string()
+        } else if lowered == "single" || item.album_type.contains("单曲") {
+            "Single".to_string()
+        } else if lowered == "ep" || item.album_type.to_ascii_uppercase() == "EP" {
+            "EP".to_string()
+        } else if item.album_type.is_empty() {
+            String::new()
+        } else {
+            item.album_type.clone()
+        }
+    };
+    json!({
+        "id": item.mid,
+        "name": item.name,
+        "cover": item.cover_url(CoverSize::S300),
+        "type": album_type,
+        "sub_type": "",
+        "size": item.total_num,
+        "publish_time": parse_date_ms(&item.time_public),
+        "company": "",
+        "source": "qq",
+    })
+}
+
+fn map_similar_singer(item: &SimilarSinger) -> Value {
+    let cover = if !item.singer_pic.trim().is_empty() {
+        normalize_https(&item.singer_pic)
+    } else {
+        photo_new_cover_url("T001", &item.mid, CoverSize::S300)
+    };
+    json!({
+        "id": item.mid,
+        "name": item.name,
+        "cover": cover,
+        "avatar": cover,
+        "alias": [],
+        "album_count": 0,
+        "track_count": 0,
+        "source": "qq",
+    })
+}
+
+fn map_private_message(message: &PrivateMessageInfo) -> Value {
+    let from = message.from_user.as_ref();
+    let (from_id, from_nick, from_avatar) = private_user_fields(from);
+    let content = message
+        .meta_data
+        .as_ref()
+        .map(|meta| meta.content.clone())
+        .unwrap_or_default();
+    json!({
+        "id": message.id,
+        "from_user_id": from_id,
+        "from_nickname": from_nick,
+        "from_avatar": normalize_https(&from_avatar),
+        "to_user_id": "",
+        "content": content,
+        "kind": "text",
+        "text": content,
+        "share_title": "",
+        "share_name": "",
+        "share_subtitle": "",
+        "share_cover": "",
+        "target_id": "",
+        "time": message.time,
+        "type": message.msg_type,
+    })
+}
+
+fn private_user_fields(user: Option<&PrivateMessageUser>) -> (String, String, String) {
+    match user {
+        Some(user) => {
+            let id = if !user.encrypt_uin.trim().is_empty() {
+                user.encrypt_uin.clone()
+            } else {
+                user.uin.clone()
+            };
+            (id, user.nick.clone(), user.avatar.clone())
+        }
+        None => (String::new(), String::new(), String::new()),
+    }
+}
+
+fn first_string(value: &Value, keys: &[&str]) -> String {
+    for key in keys {
+        if let Some(item) = value.get(*key) {
+            let result = match item {
+                Value::String(text) => text.clone(),
+                Value::Number(number) => number.to_string(),
+                _ => String::new(),
+            };
+            if !result.is_empty() {
+                return result;
+            }
+        }
+    }
+    String::new()
+}
+
+fn first_i64(value: &Value, keys: &[&str]) -> Option<i64> {
+    keys.iter().find_map(|key| {
+        value.get(*key).and_then(|item| {
+            item.as_i64()
+                .or_else(|| item.as_str().and_then(|text| text.parse().ok()))
+        })
+    })
+}
+
+fn normalize_https(value: &str) -> String {
+    value
+        .strip_prefix("http://")
+        .map(|rest| format!("https://{rest}"))
+        .unwrap_or_else(|| value.to_string())
+}
+
+/// QQ publish dates arrive as `YYYY-MM-DD`; convert to Unix milliseconds
+/// so the Flutter album/artist pages can share the NetEase formatter.
+fn parse_date_ms(value: &str) -> i64 {
+    let text = value.trim();
+    if text.is_empty() {
+        return 0;
+    }
+    let parts: Vec<i64> = text
+        .split(['-', '/', ' '])
+        .take(3)
+        .filter_map(|part| part.parse::<i64>().ok())
+        .collect();
+    if parts.len() < 3 {
+        return 0;
+    }
+    let (mut year, month, day) = (parts[0], parts[1].clamp(1, 12), parts[2].clamp(1, 31));
+    if month <= 2 {
+        year -= 1;
+    }
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let yoe = year - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    days * 86_400_000
 }
 
 fn parse_login_type(value: &str) -> Result<QrLoginType, (StatusCode, Json<Value>)> {
@@ -774,6 +2950,13 @@ fn save_credential(path: &Path, credential: &Credential) -> Result<(), (StatusCo
         let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
     }
     Ok(())
+}
+
+fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 fn api_error(status: StatusCode, message: impl Into<String>) -> (StatusCode, Json<Value>) {
@@ -880,4 +3063,72 @@ fn env_first(names: &[&str]) -> Option<String> {
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())
     })
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_urls_are_limited_to_qq_hosts() {
+        assert!(is_allowed_image_url(
+            "https://y.gtimg.cn/music/photo_new/T002R300x300M000abc.jpg"
+        ));
+        assert!(is_allowed_image_url(
+            "https://music-file.y.qq.com/songlist/u/a/b.jpg"
+        ));
+        assert!(is_allowed_image_url("https://q.qlogo.cn/headimg_dl"));
+        assert!(!is_allowed_image_url("http://y.gtimg.cn/a.jpg"));
+        assert!(!is_allowed_image_url("https://example.com/a.jpg"));
+        assert!(!is_allowed_image_url("https://gtimg.cn.evil.com/a.jpg"));
+    }
+
+    #[test]
+    fn parses_qq_release_dates_to_millis() {
+        assert_eq!(parse_date_ms("1970-01-01"), 0);
+        assert_eq!(parse_date_ms("2003-07-31"), 1059609600000);
+        assert_eq!(parse_date_ms("2008-10-15"), 1224028800000);
+        assert_eq!(parse_date_ms(""), 0);
+        assert_eq!(parse_date_ms("bad"), 0);
+    }
+
+    #[test]
+    fn maps_feed_cards_with_nested_playlist_fields() {
+        let card = json!({
+            "id": 8055753904i64,
+            "type": 2,
+            "title": "KTV 热歌",
+            "subtitle": "热门歌单",
+            "cover": "http://music-file.y.qq.com/songlist/a.jpg",
+            "listennum": 100,
+            "songnum": 20,
+            "creator": {"nick": "张三"},
+        });
+        let mapped = map_feed_card(&card, "推荐").expect("card maps");
+        assert_eq!(mapped["kind"], "list");
+        assert_eq!(mapped["id"], "8055753904");
+        assert_eq!(mapped["title"], "KTV 热歌");
+        assert_eq!(mapped["cover"], "https://music-file.y.qq.com/songlist/a.jpg");
+        assert_eq!(mapped["source"], "qq");
+        assert_eq!(mapped["track_count"], 20);
+    }
+
+    #[test]
+    fn maps_feed_song_card() {
+        let card = json!({
+            "type": 4,
+            "mid": "003aAYrm3GE0Ac",
+            "name": "稻香",
+            "singer": [{"name": "周杰伦"}],
+            "album": {"name": "魔杰座", "mid": "002Neh8l0uciQZ"},
+            "interval": 223,
+        });
+        let mapped = map_feed_card(&card, "新歌").expect("song card maps");
+        assert_eq!(mapped["kind"], "song");
+        assert_eq!(mapped["id"], "003aAYrm3GE0Ac");
+        assert_eq!(mapped["artists"], "周杰伦");
+        assert_eq!(mapped["album"], "魔杰座");
+        assert_eq!(mapped["album_id"], "002Neh8l0uciQZ");
+    }
 }

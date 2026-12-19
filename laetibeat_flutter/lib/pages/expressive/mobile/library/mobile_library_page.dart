@@ -167,15 +167,16 @@ class MobileLibraryPage extends ConsumerWidget {
       page: OnlineAlbumCollectionPage(),
     );
 
+    final onlineMode = appMode.usesOnlineHost;
     final segments = switch (appMode) {
       AppMode.subsonic => subsonicSegments,
-      AppMode.netease => const <_LibrarySegment>[],
-      AppMode.local || AppMode.qq => localSegments,
+      AppMode.netease || AppMode.qq => const <_LibrarySegment>[],
+      AppMode.local => localSegments,
     };
     final sectionTitle = switch (appMode) {
       AppMode.subsonic => '私服音乐',
-      AppMode.local || AppMode.qq => '本地音乐',
-      AppMode.netease => '我的音乐',
+      AppMode.local => '本地音乐',
+      AppMode.netease || AppMode.qq => '我的音乐',
     };
     final sectionKey = ValueKey<String>('library_group_${appMode.id}');
 
@@ -215,11 +216,11 @@ class MobileLibraryPage extends ConsumerWidget {
       controller: ref.watch(mobileLibraryScrollControllerProvider),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(
-        top: appMode == AppMode.netease ? AppSpacing.xl : AppSpacing.sm,
+        top: onlineMode ? AppSpacing.xl : AppSpacing.sm,
         bottom: AppSpacing.lg + bottomInset,
       ),
       children: <Widget>[
-        if (appMode == AppMode.netease) ...<Widget>[
+        if (onlineMode) ...<Widget>[
           const _OnlineUserProfileCard(),
           const SizedBox(height: AppSpacing.xl),
           _OnlineLibraryQuickRow(
@@ -255,7 +256,7 @@ class MobileLibraryPage extends ConsumerWidget {
         backgroundColor: scheme.surfaceContainerHigh,
         actionsBuilder: (bool _) => mobileTabBarActions(context),
       ),
-      body: appMode == AppMode.netease
+      body: onlineMode
           ? m3e_core.M3EPullToRefreshIndicator(
               onRefresh: () => _refreshOnlineLibrary(ref),
               onError: (Object error, StackTrace stack) {
@@ -473,15 +474,18 @@ class _ProfileSurface extends StatelessWidget {
   }
 }
 
-class _OnlineUserProfileContent extends StatelessWidget {
+class _OnlineUserProfileContent extends ConsumerWidget {
   const _OnlineUserProfileContent({required this.profile});
 
   final OnlineUserProfile profile;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
+    final mode = ref.watch(appModeProvider);
+    final source = mode.hostId ?? 'netease';
+    final isNetease = source == 'netease';
     final activeMemberships = profile.activeMemberships;
     final chips = activeMemberships.isEmpty
         ? <Widget>[const M3EChip(label: '普通用户', type: M3EChipType.assist)]
@@ -527,7 +531,9 @@ class _OnlineUserProfileContent extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      profile.nickname.isEmpty ? '网易云用户' : profile.nickname,
+                      profile.nickname.isEmpty
+                          ? '${onlineSourceLabel(source)}用户'
+                          : profile.nickname,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.typeScale.titleLarge.copyWith(
@@ -580,12 +586,13 @@ class _OnlineUserProfileContent extends StatelessWidget {
                 tooltip: '等级',
                 semanticLabel: '等级 ${profile.level}',
               ),
-              M3EButtonGroupAction(
-                icon: const Icon(M3EIcons.bar_chart),
-                label: Text('${profile.listenHours}'),
-                tooltip: '听歌时长',
-                semanticLabel: '${profile.listenHours} 小时',
-              ),
+              if (isNetease)
+                M3EButtonGroupAction(
+                  icon: const Icon(M3EIcons.bar_chart),
+                  label: Text('${profile.listenHours}'),
+                  tooltip: '听歌时长',
+                  semanticLabel: '${profile.listenHours} 小时',
+                ),
             ],
             onSelectedIndexChanged: (int? index) {
               if (index == null) return;
@@ -612,11 +619,13 @@ class _OnlineUserProfileContent extends StatelessWidget {
                     name: MobileRoutes.libraryArtists,
                   );
                 case 3:
-                  pushMobileRootPage(
-                    context,
-                    const OnlineListenFootprintPage(),
-                    name: MobileRoutes.stats,
-                  );
+                  if (isNetease) {
+                    pushMobileRootPage(
+                      context,
+                      const OnlineListenFootprintPage(),
+                      name: MobileRoutes.stats,
+                    );
+                  }
               }
             },
           ),

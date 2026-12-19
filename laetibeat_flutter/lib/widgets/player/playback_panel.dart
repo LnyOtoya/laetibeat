@@ -99,7 +99,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
     }
 
     final favoriteIdsAsync = switch (track.source) {
-      'netease' => ref.watch(onlineNeteaseLikedSongIdsProvider),
+      'netease' || 'qq' => ref.watch(onlineLikedSongIdsProvider),
       'opensubsonic' => ref.watch(
         subsonicStarredSongIdsProvider(track.sourceId),
       ),
@@ -491,6 +491,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
               if (!_showLyrics &&
                   track != null &&
                   (track.source == 'netease' ||
+                      track.source == 'qq' ||
                       track.source == 'opensubsonic')) {
                 if (!_favoriteBusy) {
                   unawaited(_toggleTrackFavorite(context, track));
@@ -521,6 +522,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                 !_showLyrics &&
                         track != null &&
                         (track.source == 'netease' ||
+                            track.source == 'qq' ||
                             track.source == 'opensubsonic')
                     ? (isFavorite
                           ? M3EIcons.favorite
@@ -532,6 +534,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                     !_showLyrics &&
                         track != null &&
                         (track.source == 'netease' ||
+                            track.source == 'qq' ||
                             track.source == 'opensubsonic')
                     ? (isFavorite
                           ? theme.colorScheme.error
@@ -542,6 +545,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                   !_showLyrics &&
                       track != null &&
                       (track.source == 'netease' ||
+                          track.source == 'qq' ||
                           track.source == 'opensubsonic')
                   ? (isFavorite
                         ? l10n.removeFromFavorites
@@ -553,6 +557,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                   !_showLyrics &&
                       track != null &&
                       (track.source == 'netease' ||
+                          track.source == 'qq' ||
                           track.source == 'opensubsonic')
                   ? (isFavorite
                         ? l10n.removeFromFavorites
@@ -573,9 +578,10 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
   }
 
   String _favoriteTrackId(rust.UiTrack track) {
-    const neteasePrefix = 'netease:';
-    if (track.source == 'netease' && track.id.startsWith(neteasePrefix)) {
-      return track.id.substring(neteasePrefix.length);
+    final prefix = '${track.source}:';
+    if ((track.source == 'netease' || track.source == 'qq') &&
+        track.id.startsWith(prefix)) {
+      return track.id.substring(prefix.length);
     }
     return track.id;
   }
@@ -586,10 +592,13 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
   ) async {
     setState(() => _favoriteBusy = true);
     try {
-      if (track.source == 'netease') {
+      if (track.source == 'netease' || track.source == 'qq') {
         await ref
             .read(libraryFavoriteActionsProvider)
-            .toggleNeteaseSong(_favoriteTrackId(track));
+            .toggleOnlineSong(
+              _favoriteTrackId(track),
+              source: track.source,
+            );
       } else {
         await ref
             .read(libraryFavoriteActionsProvider)
