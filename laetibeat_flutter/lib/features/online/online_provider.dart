@@ -913,10 +913,15 @@ class OnlineArtistPage {
 }
 
 class OnlineFollowUserPage {
-  const OnlineFollowUserPage({required this.users, required this.hasMore});
+  const OnlineFollowUserPage({
+    required this.users,
+    required this.hasMore,
+    this.total,
+  });
 
   final List<OnlineFollowUser> users;
   final bool hasMore;
+  final int? total;
 }
 
 class OnlineArtistIdentity {
@@ -2260,6 +2265,7 @@ final onlineFollowedUsersPageProvider =
                   .toList(growable: false)
             : const <OnlineFollowUser>[],
         hasMore: data['has_more'] as bool? ?? false,
+        total: data['total'] == null ? null : _asInt(data['total']),
       );
     });
 

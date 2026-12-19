@@ -2542,6 +2542,7 @@ async fn relation_list(
     }
     Ok(ok(json!({
         "users": response.users.iter().map(map_relation_user).collect::<Vec<_>>(),
+        "total": response.total,
         "has_more": response.has_more,
     })))
 }

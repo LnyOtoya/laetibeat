@@ -201,7 +201,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
     final profile = await ref.read(onlineUserProfileProvider.future);
     final uid = profile.uid.toString();
     _uid = uid;
-    _userTotal ??= profile.follows;
+    if (ref.read(appModeProvider) != AppMode.qq) {
+      _userTotal ??= profile.follows;
+    }
     return uid;
   }
 
@@ -229,6 +231,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
         state.hasMore = page.hasMore;
         state.loading = false;
         state.initialized = true;
+        _userTotal = page.total ?? _userTotal;
       });
     } catch (error) {
       if (!mounted) return;
@@ -871,10 +874,10 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
         secondaryActions: canUnfollow
             ? <m3e_core.M3ESwipeAction>[
                 m3e_core.M3ESwipeAction(
-            icon: const Icon(M3EIcons.person_remove),
-            label: const Text('取消关注'),
-            isPrimary: true,
-            dismissOnTap: true,
+                  icon: const Icon(M3EIcons.person_remove),
+                  label: const Text('取消关注'),
+                  isPrimary: true,
+                  dismissOnTap: true,
                   backgroundColor: scheme.errorContainer,
                   foregroundColor: scheme.onErrorContainer,
                 ),
