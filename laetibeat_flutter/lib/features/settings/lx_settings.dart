@@ -5,7 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'persistence.dart';
 
 const String kLxDefaultQualityKey = 'lx.defaultQuality';
-const List<String> kLxQualityOptions = <String>['128k', '320k', 'flac'];
+const List<String> kLxQualityOptions = <String>[
+  '128k',
+  '320k',
+  'flac',
+  'flac24bit',
+];
 
 /// Default quality requested from LX sources when a track does not carry a
 /// more specific bitrate preference.

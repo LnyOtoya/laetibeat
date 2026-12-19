@@ -1,10 +1,10 @@
 # Laetibeat 多音源计划
 
-> 状态（2026-12-19）：`native` 已通过 PR #1 合入 `main`；`refactor/pages-features-layout` 已通过 PR #8 合入 `main`；`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`；当前稳定版本 `v1.5.3`。当前在 `main` 上修复播放页视觉、暗色模式与移动端 MiniPlayer 交互。共享核心迁移评估后暂缓：当前只做 Flutter，原型保留在 `feature/shared-core` 分支。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
+> 状态（2026-12-19）：`native` 已通过 PR #1 合入 `main`；`refactor/pages-features-layout` 已通过 PR #8 合入 `main`；`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`；当前稳定版本 `v1.5.3`。当前在 `main` 上完成播放页视觉、暗色模式、移动端 MiniPlayer 交互修复与在线/洛雪音质统一；下载功能完成方案评估后暂缓。共享核心迁移评估后暂缓：当前只做 Flutter，原型保留在 `feature/shared-core` 分支。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为回退。
 > 最后更新：2026-12-19
 > 关联文档：`docs/native-modes-migration.md`（native 设计）、`docs/release-checklist.md`（发版）、`TODO.md`（工程债）、`THIRD_PARTY_NOTICES.md`（许可）
 >
-> 2026-12-19：`feature/equalizer-10-band-presets` 完成十段均衡器与预设、MSEB 风格调音（与 EQ 互斥）、响度归一（ReplayGain 按曲目/专辑 + 动态 loudnorm）、低音增强、声场效果（立体声扩展 / 空间氛围 / 环绕声互斥）、压缩器与限幅器、无缝播放（mpv gapless + 预取）、FFmpeg afade 淡入淡出（最大 5 秒），以及网络波动 / 洛雪后备 / sidecar 启动容错；设置页位于 Expressive 移动端与桌面端“播放与音效”。USB DAC 独占输出本阶段暂缓评估与实现（平台限制见 `ARCHITECTURE.md`）。同日 `main` 继续修复移动端 MiniPlayer 上拉卡死、播放页 Accent Canvas 容器对比度与底部大圆角容器，以及暗色模式播放页背景和传输按钮适配。
+> 2026-12-19：`feature/equalizer-10-band-presets` 完成十段均衡器与预设、MSEB 风格调音（与 EQ 互斥）、响度归一（ReplayGain 按曲目/专辑 + 动态 loudnorm）、低音增强、声场效果（立体声扩展 / 空间氛围 / 环绕声互斥）、压缩器与限幅器、无缝播放（mpv gapless + 预取）、FFmpeg afade 淡入淡出（最大 5 秒），以及网络波动 / 洛雪后备 / sidecar 启动容错；设置页位于 Expressive 移动端与桌面端“播放与音效”。USB DAC 独占输出本阶段暂缓评估与实现（平台限制见 `ARCHITECTURE.md`）。同日 `main` 继续修复移动端 MiniPlayer 上拉卡死、播放页 Accent Canvas 容器对比度与底部大圆角容器，以及暗色模式播放页背景和传输按钮适配；并统一在线/洛雪音质：洛雪后备继承在线默认音质并映射 `128k / 320k / flac / flac24bit` 阶梯，洛雪默认音质新增 `flac24bit`。下载功能完成网易云下载接口、洛雪后备和存储方案评估后暂缓实现。
 >
 > 2026-12-12：评估共享核心 / 跨平台 SDK 抽取；因当前只做 Flutter，决定暂缓，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。
 > 2026-12-06：`feature/local-listen-footprint` 将网易云听歌足迹的本周 / 本月改为本机 `play_events` 统计：包含洛雪后备、排除试听，年度继续使用官方报告；新增封面、点击播放、高饱和柱状图取色、统一日期范围和本地午夜自动跨周期。

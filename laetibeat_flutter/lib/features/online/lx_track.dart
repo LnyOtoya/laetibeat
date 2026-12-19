@@ -32,6 +32,26 @@ String lxQualityForTrack(rust.UiTrack track) {
   return '128k';
 }
 
+/// 在线原生音质到洛雪后备质量阶梯的映射。
+///
+/// 以洛雪四档（`flac24bit / flac / 320k / 128k`）为基准，按请求档位从高到低
+/// 逐档降级；网易云 / QQ 的 hires（以及当前映射到 hires 的 master）对应
+/// 24bit FLAC。`auto` 与网易云 host 一致按 standard 处理。
+List<String> lxOnlineFallbackQualities(String onlineQuality) {
+  return switch (onlineQuality) {
+    'standard' || 'auto' => const <String>['128k'],
+    'high' => const <String>['320k', '128k'],
+    'lossless' => const <String>['flac', '320k', '128k'],
+    'hires' || 'master' => const <String>[
+      'flac24bit',
+      'flac',
+      '320k',
+      '128k',
+    ],
+    _ => const <String>['320k', '128k'],
+  };
+}
+
 rust.UiTrack lxSearchTrackToUiTrack(rust_lx.UiLxSearchTrack track) {
   final artist = track.singer.join('、');
   final seconds = track.interval < 0 ? 0 : track.interval;

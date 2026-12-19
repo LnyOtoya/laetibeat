@@ -92,7 +92,7 @@ String? lxQualityLabel(AppLocalizations l10n, rust.UiTrack track) {
   final types = lxAvailableQualities(track.sourceExtraJson);
   if (types.isEmpty) return null;
   return switch (types.first) {
-    'flac24bit' => l10n.lxQualityFlac,
+    'flac24bit' => l10n.lxQualityFlac24Bit,
     'flac' => l10n.lxQualityFlac,
     '320k' => l10n.lxQuality320,
     '128k' => l10n.lxQuality128,

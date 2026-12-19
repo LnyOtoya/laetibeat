@@ -211,6 +211,7 @@ lib/widgets/
 - 播放容错：mpv 网络超时 15s、缓存 10min、Demuxer 64MiB / 16MiB、预读 5s、`forceSeekable`、断线重连 `reconnect_delay_max=30`；在线解析/打开/断点恢复失败指数退避重试，在线 sidecar 未就绪时等待 `ModeHostController.waitUntilReady()`，洛雪预热可重试且后备等待 60s；队列/模式变化撤销旧的 gapless 预取。
 - 播放页视觉：移动端全屏播放页使用 `PlaybackCoverScope(accentCanvas: true)`；亮色背景取 HCT tone `24..76`，暗色背景取 `18..34` 且固定白色前景；黑白封面使用中性灰。`_accentCanvasScheme` 将 `surfaceContainerLow/Container/High/Highest` 重映射为 8% / 14% / 20% / 26% 前景色混合，`secondaryContainer` 18%、`primaryContainer` 22%、`tertiaryContainer` 26%；暗色 Accent Canvas 的上一曲/下一曲使用 `surfaceContainerHigh`，播放/暂停使用 `surfaceContainerHighest`，图标文字用 `onSurface`。底部传输控制区不套外层大圆角容器。
 - 移动端 MiniPlayer 生命周期：播放器 route 展开期间通过 `Offstage` 保持 MiniPlayer 挂载，避免上拉拖动时 State 被卸载后手势访问失效 `context`；减少动画设置在 `didChangeDependencies` 缓存，折叠完成后正常 pop 透明 route。
+- 在线/洛雪音质：`lx_track.dart` 的 `lxOnlineFallbackQualities` 将在线默认音质映射为洛雪后备阶梯（`standard/auto → 128k`，`high → 320k → 128k`，`lossless → flac → 320k → 128k`，`hires/master → flac24bit → flac → 320k → 128k`）；洛雪默认音质选项与标签支持 `128k / 320k / flac / flac24bit`。下载功能评估后暂缓，当前保留下载目录配置与占位入口。
 - 平台服务统一在 `lib/app/bootstrap.dart` 注入 Provider。
 - 在线图片代理配置在 `lib/features/online/online_image.dart`，封面组件通过 `onlineImageConfigProvider` 获取代理 URL 与鉴权头。
 - 在线曲目平台 id 统一通过 `onlinePlatformId(track)` 提取（兼容 `sourceExtraJson` 与 `source:id` 前缀）。

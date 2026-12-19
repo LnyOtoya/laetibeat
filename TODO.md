@@ -1,7 +1,7 @@
 # Laetibeat 项目蓝图
 
 > 最后更新：2026-12-19
-> 当前阶段：`main` 稳定线，版本 `1.5.3`；`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`，当前在 `main` 上继续完成播放页视觉、暗色模式与移动端 MiniPlayer 交互修复。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
+> 当前阶段：`main` 稳定线，版本 `1.5.3`；`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`，当前在 `main` 上继续完成播放页视觉、暗色模式、移动端 MiniPlayer 交互修复与在线/洛雪音质统一。下载功能已完成方案评估，当前暂缓实现。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
@@ -21,7 +21,9 @@
 - [x] 修复移动端 MiniPlayer 上拉松手后 `State` 已卸载异常与透明 route 残留导致的界面卡死；播放器 route 期间以 `Offstage` 保持 MiniPlayer 挂载
 - [x] 播放页 Accent Canvas 容器层次增强，修复喜欢/歌词、随机/循环、队列/更多按钮背景过淡；移除底部控制区外层大圆角容器
 - [x] 播放页暗色模式 Accent Canvas 背景（tone 18–34）与上一曲/下一曲/播放暂停按钮暗色容器适配
-- [x] 单元测试与静态检查通过（`flutter test` 133 passed, 1 skipped；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过）
+- [x] 在线与洛雪音质统一：洛雪后备继承在线默认音质并按 `128k / 320k / flac / flac24bit` 阶梯降级；洛雪默认音质设置与标签新增 `flac24bit`（Hi-Res FLAC 24bit）
+- [x] 评估网易云下载方案（`song_download_url` / `song_download_url_v1` 双接口、洛雪 `wy` 后备、SAF/桌面流式写入与已下载索引）；当前决定暂不做下载
+- [x] 单元测试与静态检查通过（`flutter test` 135 passed, 1 skipped；新增/修改逻辑 `flutter analyze` 无新增问题；`cargo check --workspace` 通过）
 - [ ] 真机听感验证：本地 FLAC / 在线流 / Subsonic 下淡入淡出、空间氛围、环绕声和动态控制的实际听感与 seek 行为
 - [ ] 后续可选：`SourceResolver` 在真正打开时刷新洛雪长曲目过期直链；Crossfeed 耳机交叉馈送；USB DAC 独占输出（暂缓）
 
@@ -961,7 +963,7 @@
 - [x] 为 QuickJS 增加执行超时、内存上限、中断与死循环保护（新增死循环中断测试）
 - [x] 本地音乐库改为单 SAF tree 目录：`saf.walk` 发现文件，原始 fd 经 `dup` 交给 Rust；标签/内嵌封面/内嵌歌词真机验证通过
 - [x] 设置页增加“下载目录”（独立 SAF tree + 持久授权）与“是否在音乐库内”判断
-- [ ] 下载写入 SAF、目录结构模板、下载后增量扫描
+- [ ] 下载写入 SAF、目录结构模板、下载后增量扫描（下载功能评估后暂缓）
 - [x] `PlaybackBackend` 增加 buffering / error / processing phase，`LaetibeatAudioHandler` 映射真实 `processingState` 与 `bufferedPosition`
 
 > Android 本地音乐定稿（2026-11-10）：只允许一个音乐库目录；用户选择哪个 SAF 目录就扫描哪个，不做多根合并。下载目录单独在设置中选择，可等于音乐库目录、音乐库子目录或独立目录；独立目录不自动进入音乐库。首次启动引导页后续复用同一套设置。

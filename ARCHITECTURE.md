@@ -1,7 +1,7 @@
 # Laetibeat Architecture
 
 > 最后更新：2026-12-19
-> 当前版本：`main` @ `v1.5.3`；`refactor/pages-features-layout` 已通过 PR #8 合入 `main`，`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`，当前在 `main` 上继续修复播放页视觉与移动端 MiniPlayer 交互。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
+> 当前版本：`main` @ `v1.5.3`；`refactor/pages-features-layout` 已通过 PR #8 合入 `main`，`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`，当前在 `main` 上继续完成播放页视觉、暗色模式、MiniPlayer 交互与在线/洛雪音质统一。下载功能已完成接口与存储方案评估，暂时不做。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
@@ -205,6 +205,7 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 2. 在线 URL 解析失败且非登录错误时，开启 LX 后备则按 `onlineLxPlatform(source)` 映射 `wy` / `tx` 并调用 LX 解析。
 3. 网易云 URL 响应带 `is_preview` 时，开启 LX 后备则优先解析完整音源；后备失败会报错，不播放试听片段。关闭后备时保留试听 URL，并把试听状态传给播放器。
 4. 返回 `PlaybackTrack(uri, headers, enforceHttps: true, playbackOrigin: ...)`；完整在线音源、试听状态与播放来源随响应传递，并写入本地统计。
+5. **在线 ↔ 洛雪音质统一**：洛雪后备继承在线默认音质并映射为洛雪质量阶梯：`standard/auto → 128k`，`high → 320k → 128k`，`lossless → flac → 320k → 128k`，`hires/master → flac24bit → flac → 320k → 128k`。洛雪直连默认音质支持 `128k / 320k / flac / flac24bit` 四档，搜索/歌单元数据与曲目标签区分 `flac` 与 `flac24bit`（Hi-Res FLAC 24bit）。下载功能已完成网易云双下载接口、洛雪后备与 SAF/桌面写入方案评估，当前暂缓实现。
 
 音频 URL 经 `lib/core/playback/online_audio_https_proxy.dart`：
 

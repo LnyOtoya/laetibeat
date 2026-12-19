@@ -450,6 +450,7 @@ class SpotifyLxFallbackSection extends ConsumerWidget {
           subtitle: switch (quality) {
             '320k' => '320K',
             'flac' => 'FLAC',
+            'flac24bit' => 'Hi-Res FLAC 24bit',
             _ => '128K',
           },
           trailing: const Icon(
@@ -483,6 +484,7 @@ class SpotifyLxFallbackSection extends ConsumerWidget {
       '128k': '128K',
       '320k': '320K',
       'flac': 'FLAC',
+      'flac24bit': 'Hi-Res FLAC 24bit',
     };
     final picked = await showDialog<String>(
       context: context,

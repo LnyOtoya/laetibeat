@@ -1070,6 +1070,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lxQualityFlac => 'Lossless FLAC';
 
   @override
+  String get lxQualityFlac24Bit => 'Hi-Res FLAC 24bit';
+
+  @override
   String get commonBack => 'Back';
 
   @override

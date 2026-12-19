@@ -1035,6 +1035,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lxQualityFlac => '无损 FLAC';
 
   @override
+  String get lxQualityFlac24Bit => 'Hi-Res FLAC 24bit';
+
+  @override
   String get commonBack => '返回';
 
   @override

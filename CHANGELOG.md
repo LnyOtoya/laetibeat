@@ -29,6 +29,7 @@
 
 ### Changed
 
+- 在线与洛雪音质统一：在线音源开启洛雪后备时改为继承当前在线默认音质并映射为洛雪质量阶梯（`standard/auto → 128k`，`high → 320k → 128k`，`lossless → flac → 320k → 128k`，`hires/master → flac24bit → flac → 320k → 128k`）；洛雪默认音质设置与曲目音质标签新增 `flac24bit`（Hi-Res FLAC 24bit）。
 - 播放页 Accent Canvas 视觉调整：提高 `surfaceContainer*` / `secondaryContainer` / `primaryContainer` / `tertiaryContainer` 等容器叠加比例，解决鲜艳封面下喜欢/歌词、随机/循环、队列/更多等按钮底色过淡的问题；移除底部控制区外围的大圆角容器；暗色模式改用低明度封面色背景（HCT tone 18–34）与白色前景，上一曲/下一曲/播放暂停按钮改用暗色容器底。
 - 结构调整：`pages` 按 Expressive/Spotify 与 desktop/mobile 收拢；`features` 承载共享业务 Provider；皮肤负责根主题与导航外观；`app_size.dart` 统一窗口断点；Expressive 与 Spotify 主题/设计 token 分离，保留旧桌面实现为历史页面而非默认入口。
 - Spotify 桌面皮肤入口固定为 `MockSpotifyShell`；设置页“Mock 预览”只切换数据来源（真实 Provider / `mock_data`），不再切换两套壳；旧 `SpotifyShell` 保留但不再挂载。
@@ -83,7 +84,7 @@
 ### Verified
 
 - Android 真机：划掉 App 后后台继续播放正常，自动切换下一首正常。
-- `flutter test`（2026-12-19）：133 passed，1 skipped（含 MiniPlayer 手势、Accent Canvas 亮/暗色与暗色传输按钮回归测试）；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过。
+- `flutter test`（2026-12-19）：135 passed，1 skipped（含 MiniPlayer 手势、Accent Canvas 亮/暗色、暗色传输按钮、在线/洛雪音质映射与 `flac24bit` 持久化测试）；新增/修改逻辑 `flutter analyze` 无新增问题；`cargo check --workspace` 通过。
 - 静态检查、单元测试、Linux debug 构建、Android debug 构建通过（历史构建验证）。
 
 ## [1.5.3] - 2026-12-11

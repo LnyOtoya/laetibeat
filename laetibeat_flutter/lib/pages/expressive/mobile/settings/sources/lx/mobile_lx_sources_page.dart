@@ -284,6 +284,7 @@ class _MobileLxSourcesPageState extends ConsumerState<MobileLxSourcesPage> {
       '128k': l10n.lxQuality128,
       '320k': l10n.lxQuality320,
       'flac': l10n.lxQualityFlac,
+      'flac24bit': l10n.lxQualityFlac24Bit,
     };
     final currentLabel = labels[current] ?? current;
     final picked = await M3EDialog.showSelectionScreen(
@@ -442,6 +443,7 @@ class _MobileLxSourcesPageState extends ConsumerState<MobileLxSourcesPage> {
             final qualityLabel = switch (quality) {
               '320k' => l10n.lxQuality320,
               'flac' => l10n.lxQualityFlac,
+              'flac24bit' => l10n.lxQualityFlac24Bit,
               _ => l10n.lxQuality128,
             };
             return M3EListItem(

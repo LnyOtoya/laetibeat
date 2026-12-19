@@ -1572,8 +1572,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       img: track.coverId,
       extraJson: track.sourceExtraJson,
     );
-    final preferred = ref.read(lxDefaultQualityProvider);
-    final qualities = <String>{preferred, '320k', '128k'};
+    final onlineQuality = ref.read(onlineDefaultQualityProvider);
+    final qualities = lxOnlineFallbackQualities(onlineQuality);
     for (final quality in qualities) {
       try {
         final url = await rust_lx.resolveLxMusicUrl(

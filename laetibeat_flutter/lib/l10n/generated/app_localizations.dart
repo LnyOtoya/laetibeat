@@ -2120,6 +2120,12 @@ abstract class AppLocalizations {
   /// **'Lossless FLAC'**
   String get lxQualityFlac;
 
+  /// No description provided for @lxQualityFlac24Bit.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi-Res FLAC 24bit'**
+  String get lxQualityFlac24Bit;
+
   /// No description provided for @commonBack.
   ///
   /// In en, this message translates to:
