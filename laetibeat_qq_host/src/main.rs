@@ -18,7 +18,7 @@ use base64::Engine;
 use qqmusic_api::models::base::{photo_new_cover_url, CoverSize, Song};
 use qqmusic_api::models::login::{QrCode, QrCodeLoginEvent, QrLoginType};
 use qqmusic_api::models::private_message::{PrivateMessageInfo, PrivateMessageUser};
-use qqmusic_api::models::recommend::RecommendShelf;
+use qqmusic_api::models::recommend::{RecommendNiche, RecommendShelf};
 use qqmusic_api::models::search::{AlbumSearch, SingerSearch, SongListSearch};
 use qqmusic_api::models::songlist::GetSonglistDetailResponse;
 use qqmusic_api::models::singer::{AlbumBrief, SimilarSinger};
@@ -892,10 +892,13 @@ fn shelf_cover(shelf: &RecommendShelf) -> String {
 async fn fetch_home_shelves(
     client: &Client,
 ) -> Result<Vec<RecommendShelf>, (StatusCode, Json<Value>)> {
-    let mut all = Vec::new();
-    let mut seen = HashSet::new();
+    let mut merged: Vec<RecommendShelf> = Vec::new();
+    let mut index_by_key: HashMap<String, usize> = HashMap::new();
+    let mut seen_cards: HashSet<String> = HashSet::new();
     let mut v_cache: Vec<String> = Vec::new();
     let mut s_num = 0i64;
+    // 1-2 页是常规首页楼层；第 3 页起服务端只继续返回「专属乐流」
+    // (shelf 315) 的新卡片。这里合并最多 4 页，去重卡片后停止。
     for page in 1..=4 {
         let response = client
             .recommend()
@@ -912,28 +915,69 @@ async fn fetch_home_shelves(
             break;
         }
         s_num += raw_count as i64;
-        let mut added = 0usize;
+        let mut new_cards = 0usize;
         for shelf in response.shelves {
-            let cards: usize = shelf.niches.iter().map(|niche| niche.cards.len()).sum();
-            let signature = format!(
-                "{}|{}|{}|{}",
-                shelf.id, shelf.title_template, shelf.title_content, cards
-            );
-            if !seen.insert(signature) {
-                continue;
-            }
             let id_text = shelf.id.to_string();
             if !v_cache.contains(&id_text) {
                 v_cache.push(id_text);
             }
-            all.push(shelf);
-            added += 1;
+            let shelf_key = format!(
+                "{}|{}|{}",
+                shelf.id, shelf.title_template, shelf.title_content
+            );
+            if let Some(&index) = index_by_key.get(&shelf_key) {
+                let existing = &mut merged[index];
+                for niche in shelf.niches {
+                    for card in niche.cards {
+                        let card_key = format!(
+                            "{}|{}|{}|{}|{}",
+                            shelf_key,
+                            first_i64(&card, &["type"]).unwrap_or(-1),
+                            first_i64(&card, &["subtype"]).unwrap_or(-1),
+                            feed_string_at(&card, &["id"]).unwrap_or_default(),
+                            first_string(&card, &["title", "name"]),
+                        );
+                        if !seen_cards.insert(card_key) {
+                            continue;
+                        }
+                        if let Some(first) = existing.niches.first_mut() {
+                            first.cards.push(card);
+                        } else {
+                            let mut created = RecommendNiche::default();
+                            created.cards.push(card);
+                            existing.niches.push(created);
+                        }
+                        new_cards += 1;
+                    }
+                }
+            } else {
+                let mut keys = Vec::new();
+                for niche in &shelf.niches {
+                    for card in &niche.cards {
+                        keys.push(format!(
+                            "{}|{}|{}|{}|{}",
+                            shelf_key,
+                            first_i64(card, &["type"]).unwrap_or(-1),
+                            first_i64(card, &["subtype"]).unwrap_or(-1),
+                            feed_string_at(card, &["id"]).unwrap_or_default(),
+                            first_string(card, &["title", "name"]),
+                        ));
+                    }
+                }
+                for key in keys {
+                    if seen_cards.insert(key) {
+                        new_cards += 1;
+                    }
+                }
+                index_by_key.insert(shelf_key, merged.len());
+                merged.push(shelf);
+            }
         }
-        if added == 0 {
+        if new_cards == 0 {
             break;
         }
     }
-    Ok(all)
+    Ok(merged)
 }
 
 async fn fetch_song_shelf(

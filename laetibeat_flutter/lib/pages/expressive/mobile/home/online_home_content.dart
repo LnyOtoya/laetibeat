@@ -101,9 +101,6 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                       )
                       .firstOrNull
                 : null;
-            final dailyItem = dailyBlock?.items
-                .where((item) => item.kind == 'daily')
-                .firstOrNull;
             final millionBlock = isQq
                 ? sections
                       .where((block) => block.title.contains('百万收藏'))
@@ -155,20 +152,7 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                 ),
                 children: <Widget>[
                   if (isQq) ...<Widget>[
-                    if (dailyItem != null)
-                      _RecommendedPlaylistSection(
-                        block: rust_online.UiOnlineHomeBlock(
-                          code: 'qq_home_daily',
-                          showType: '1',
-                          title: '今日推荐',
-                          action: '',
-                          items: <rust_online.UiOnlineHomeItem>[dailyItem],
-                        ),
-                        subtitle: dailyItem.title,
-                        showAction: false,
-                      )
-                    else
-                      const _DailyRecommendationGrid(),
+                    const _DailyRecommendationGrid(),
                     const SizedBox(height: AppSpacing.xl),
                     _QqCuratedRecommendationSection(
                       millionPlaylistId:
@@ -178,16 +162,19 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                     ),
                     for (final block in qqFeedBlocks) ...<Widget>[
                       const SizedBox(height: AppSpacing.xl),
-                      _RecommendedPlaylistSection(
-                        block: block,
-                        subtitle: null,
-                        showAction: block.items.length > 1,
-                        onOpen: () => _openBlock(
-                          context,
-                          title: block.title,
+                      if (_isSongShelfBlock(block))
+                        _QqSongShelfSection(block: block)
+                      else
+                        _RecommendedPlaylistSection(
                           block: block,
+                          subtitle: null,
+                          showAction: block.items.length > 1,
+                          onOpen: () => _openBlock(
+                            context,
+                            title: block.title,
+                            block: block,
+                          ),
                         ),
-                      ),
                     ],
                   ] else ...<Widget>[
                     const _DailyRecommendationGrid(),
@@ -608,6 +595,7 @@ class _DailyRecommendationGridState
   Widget build(BuildContext context) {
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
     final daily = ref.watch(onlineDailySongsProvider);
+    final isQq = ref.watch(appModeProvider).hostId == 'qq';
 
     return daily.when(
       loading: () => _DailyGridSkeleton(gutter: gutter),
@@ -655,7 +643,7 @@ class _DailyRecommendationGridState
                   padding: EdgeInsets.symmetric(horizontal: gutter),
                   child: AppSectionHeader(
                     title: '今日推荐',
-                    subtitle: '您可能会喜欢的歌曲',
+                    subtitle: isQq ? '每日30首' : '您可能会喜欢的歌曲',
                     titleColorRole: AppColorRole.primary,
                     trailing: _SectionAction(
                       label: '全部',
@@ -1829,6 +1817,182 @@ class _QqCuratedRecommendationSectionState
           ),
         ),
       ],
+    );
+  }
+}
+
+bool _isSongShelfBlock(rust_online.UiOnlineHomeBlock block) {
+  return block.items.isNotEmpty &&
+      block.items.first.id.startsWith('songshelf:');
+}
+
+/// QQ 场景歌曲楼层：横向滑动的歌曲列，每列 3 首，默认展示一列并露出下一列。
+class _QqSongShelfSection extends ConsumerWidget {
+  const _QqSongShelfSection({required this.block});
+
+  final rust_online.UiOnlineHomeBlock block;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = block.items.first;
+    final key = (source: 'qq', id: item.id, limit: 100, offset: 0);
+    final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: AppSectionHeader(
+            title: block.title,
+            titleColorRole: AppColorRole.primary,
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        tracksAsync.when(
+          loading: () => SizedBox(
+            height: 196,
+            child: Center(
+              child: M3ELoadingIndicator(
+                variant: M3ELoadingIndicatorVariant.contained,
+                color: scheme.primary,
+                containerColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+          error: (Object error, StackTrace? stack) => Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: gutter,
+              vertical: AppSpacing.md,
+            ),
+            child: Text(
+              '加载失败：$error',
+              style: theme.typeScale.bodySmall.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          data: (List<rust.UiTrack> tracks) {
+            if (tracks.isEmpty) return const SizedBox.shrink();
+            final columns = <List<(int, rust.UiTrack)>>[];
+            for (var index = 0; index < tracks.length; index++) {
+              if (index % 3 == 0) {
+                columns.add(<(int, rust.UiTrack)>[]);
+              }
+              columns.last.add((index, tracks[index]));
+            }
+            return LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                const peek = 40.0;
+                final columnWidth = math.max(
+                  220.0,
+                  constraints.maxWidth - gutter * 2 - peek,
+                );
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.only(left: gutter, right: gutter),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (var col = 0; col < columns.length; col++) ...<Widget>[
+                        if (col > 0) const SizedBox(width: AppSpacing.md),
+                        SizedBox(
+                          width: columnWidth,
+                          child: AppSurface(
+                            level: AppSurfaceLevel.container,
+                            borderRadius: AppRadii.xlAll,
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                for (var row = 0; row < 3; row++) ...<Widget>[
+                                  if (row > 0)
+                                    const SizedBox(height: AppSpacing.xxs),
+                                  if (row < columns[col].length)
+                                    _QqShelfSongTile(
+                                      track: columns[col][row].$2,
+                                      onTap: () => ref
+                                          .read(playerProvider.notifier)
+                                          .load(
+                                            tracks,
+                                            columns[col][row].$1,
+                                            source: block.title,
+                                          ),
+                                    )
+                                  else
+                                    const SizedBox(height: 56),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _QqShelfSongTile extends StatelessWidget {
+  const _QqShelfSongTile({required this.track, required this.onTap});
+
+  final rust.UiTrack track;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: AppRadii.smAll,
+        onTap: onTap,
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            children: <Widget>[
+              OnlineCover(url: track.coverId, size: 44),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typeScale.bodyMedium.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      track.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typeScale.bodySmall.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
