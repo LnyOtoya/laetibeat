@@ -508,9 +508,6 @@ class _OnlineUserProfileContent extends ConsumerWidget {
     final listenSeconds = localListenSeconds ?? profile.listenSeconds;
     final listenLabel = _formatListenTime(listenSeconds);
     final signature = profile.signature.trim();
-    final gender = profile.gender.trim();
-    final constellation = profile.constellation.trim();
-    final location = profile.location.trim();
     final bodySmall = theme.typeScale.bodySmall;
     final textScaler = MediaQuery.textScalerOf(context);
     final signatureLineHeight =
@@ -559,81 +556,22 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    if (!isQq)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: signatureLineHeight * 3,
-                        ),
-                        child: Text(
-                          signature.isEmpty ? ' ' : signature,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: bodySmall.copyWith(color: scheme.onSurface),
-                        ),
-                      )
-                    else if (signature.isNotEmpty)
-                      Text(
-                        signature,
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: isQq ? 0 : signatureLineHeight * 3,
+                      ),
+                      child: Text(
+                        signature.isEmpty ? (isQq ? '' : ' ') : signature,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: bodySmall.copyWith(color: scheme.onSurface),
                       ),
-                    if (isQq &&
-                        (gender.isNotEmpty ||
-                            constellation.isNotEmpty)) ...<Widget>[
-                      const SizedBox(height: AppSpacing.sm),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          if (gender.isNotEmpty && gender != '未知')
-                            _ProfileMetaBlock(
-                              label: gender,
-                              kind: M3EShapeKind.pill,
-                              width: 72,
-                              height: 36,
-                              background: scheme.secondaryContainer,
-                              foreground: scheme.onSecondaryContainer,
-                            ),
-                          if (constellation.isNotEmpty)
-                            _ProfileMetaBlock(
-                              label: constellation,
-                              kind: M3EShapeKind.cookie4Sided,
-                              width: 52,
-                              height: 52,
-                              background: scheme.tertiaryContainer,
-                              foreground: scheme.onTertiaryContainer,
-                            ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          if (isQq && location.isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              child: M3ECard(
-                variant: M3ECardVariant.filled,
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(AppRadii.xl),
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  'IP属地：$location',
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typeScale.titleMedium.copyWith(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ],
           const SizedBox(height: AppSpacing.md),
           M3EButtonGroup(
             type: M3EButtonGroupType.connected,
@@ -744,56 +682,6 @@ String _formatListenTimeSemantic(int seconds) {
   if (seconds >= 3600) return '${seconds ~/ 3600} 小时';
   if (seconds >= 60) return '${seconds ~/ 60} 分钟';
   return '$seconds 秒';
-}
-
-class _ProfileMetaBlock extends StatelessWidget {
-  const _ProfileMetaBlock({
-    required this.label,
-    required this.kind,
-    required this.width,
-    required this.height,
-    required this.background,
-    required this.foreground,
-  });
-
-  final String label;
-  final M3EShapeKind kind;
-  final double width;
-  final double height;
-  final Color background;
-  final Color foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = M3ETheme.of(context);
-    // Material Shapes 的轮廓按容器宽高非等比缩放；这里按各 shape 的
-    // 自然比例给固定尺寸，避免文字块把 cookie/pill 拉扁。
-    return SizedBox(
-      width: width,
-      height: height,
-      child: M3EShapeContainer(
-        kind: kind,
-        color: background,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: theme.typeScale.bodyMedium.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _LibrarySegment {
