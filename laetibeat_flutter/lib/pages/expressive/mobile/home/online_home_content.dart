@@ -125,6 +125,23 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                       )
                       .toList(growable: false)
                 : const <rust_online.UiOnlineHomeBlock>[];
+            final qqSongShelfBlocks = qqFeedBlocks
+                .where(_isSongShelfBlock)
+                .toList(growable: false);
+            final qqNewSongBlocks = qqFeedBlocks
+                .where(_isNewSongRecommendBlock)
+                .toList(growable: false);
+            final qqExclusiveBlocks = qqFeedBlocks
+                .where(_isExclusiveStreamBlock)
+                .toList(growable: false);
+            final qqOtherBlocks = qqFeedBlocks
+                .where(
+                  (block) =>
+                      !_isSongShelfBlock(block) &&
+                      !_isNewSongRecommendBlock(block) &&
+                      !_isExclusiveStreamBlock(block),
+                )
+                .toList(growable: false);
             final playlistBlocks = sections
                 .where(_isRecommendedPlaylistBlock)
                 .toList(growable: false);
@@ -154,6 +171,18 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                 children: <Widget>[
                   if (isQq) ...<Widget>[
                     const _DailyRecommendationGrid(),
+                    for (final block in qqSongShelfBlocks.take(1)) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _QqSongShelfSection(block: block),
+                    ],
+                    for (final block in qqNewSongBlocks) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _QqNewSongRowSection(
+                        block: block,
+                        onOpenAll: () =>
+                            _openHomeCard(context, block.items.first),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xl),
                     _QqCuratedRecommendationSection(
                       millionPlaylistId:
@@ -161,27 +190,35 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                       roamPlaylistId:
                           roamBlock?.items.firstOrNull?.id ?? '211192',
                     ),
-                    for (final block in qqFeedBlocks) ...<Widget>[
+                    for (final block in qqSongShelfBlocks.skip(1)) ...<Widget>[
                       const SizedBox(height: AppSpacing.xl),
-                      if (_isSongShelfBlock(block))
-                        _QqSongShelfSection(block: block)
-                      else if (_isNewSongRecommendBlock(block))
-                        _QqNewSongRowSection(
+                      _QqSongShelfSection(block: block),
+                    ],
+                    for (final block in qqExclusiveBlocks) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _RecommendedPlaylistSection(
+                        block: block,
+                        subtitle: null,
+                        showAction: block.items.length > 1,
+                        onOpen: () => _openBlock(
+                          context,
+                          title: block.title,
                           block: block,
-                          onOpenAll: () =>
-                              _openHomeCard(context, block.items.first),
-                        )
-                      else
-                        _RecommendedPlaylistSection(
-                          block: block,
-                          subtitle: null,
-                          showAction: block.items.length > 1,
-                          onOpen: () => _openBlock(
-                            context,
-                            title: block.title,
-                            block: block,
-                          ),
                         ),
+                      ),
+                    ],
+                    for (final block in qqOtherBlocks) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _RecommendedPlaylistSection(
+                        block: block,
+                        subtitle: null,
+                        showAction: block.items.length > 1,
+                        onOpen: () => _openBlock(
+                          context,
+                          title: block.title,
+                          block: block,
+                        ),
+                      ),
                     ],
                   ] else ...<Widget>[
                     const _DailyRecommendationGrid(),
@@ -1826,6 +1863,10 @@ class _QqCuratedRecommendationSectionState
       ],
     );
   }
+}
+
+bool _isExclusiveStreamBlock(rust_online.UiOnlineHomeBlock block) {
+  return block.title.contains('专属乐流') || block.code == 'qq_home_315';
 }
 
 bool _isNewSongRecommendBlock(rust_online.UiOnlineHomeBlock block) {
