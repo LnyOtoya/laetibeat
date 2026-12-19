@@ -57,13 +57,19 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           return _LoginRequired(bottomInset: bottomInset, source: source);
         }
 
-        final nickname = ref
-            .watch(
-              onlineUserPlaylistsProvider((source: source, page: 1, limit: 10)),
-            )
-            .value
-            ?.firstOrNull
-            ?.creator;
+        final nickname = source == 'qq'
+            ? null
+            : ref
+                  .watch(
+                    onlineUserPlaylistsProvider((
+                      source: source,
+                      page: 1,
+                      limit: 10,
+                    )),
+                  )
+                  .value
+                  ?.firstOrNull
+                  ?.creator;
         final feed = ref.watch(onlineHomeFeedProvider((source: source)));
 
         return feed.when(
@@ -201,14 +207,14 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                   source == 'netease' && _usePrivateFmRadio
                       ? const _PrivateFmRadioSection()
                       : const _PrivateFmSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
                   if (!isQq) ...<Widget>[
                     const SizedBox(height: AppSpacing.xl),
+                    _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
+                    const SizedBox(height: AppSpacing.xl),
                     const _SeedRecommendationSection(),
+                    const SizedBox(height: AppSpacing.xl),
+                    _PersonalizedRecommendSection(source: source),
                   ],
-                  const SizedBox(height: AppSpacing.xl),
-                  _PersonalizedRecommendSection(source: source),
                   const SizedBox(height: AppSpacing.xl),
                   _TopListsSection(source: source),
                 ],
