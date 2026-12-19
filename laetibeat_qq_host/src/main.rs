@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::io::Write;
@@ -19,6 +19,7 @@ use qqmusic_api::models::base::{photo_new_cover_url, CoverSize, Song};
 use qqmusic_api::models::login::{QrCode, QrCodeLoginEvent, QrLoginType};
 use qqmusic_api::models::private_message::{PrivateMessageInfo, PrivateMessageUser};
 use qqmusic_api::models::search::{AlbumSearch, SingerSearch, SongListSearch};
+use qqmusic_api::models::songlist::GetSonglistDetailResponse;
 use qqmusic_api::models::singer::{AlbumBrief, SimilarSinger};
 use qqmusic_api::models::user::{
     RelationUser, UserFavAlbumItem, UserFavSonglistItem, UserPlaylistSummary,
@@ -976,14 +977,96 @@ fn feed_card_artists(card: &Value) -> String {
 
 async fn daily_songs(State(state): State<SharedState>) -> ApiResult {
     let cred = state.client.credential();
-    let response = state
-        .client
-        .recommend()
-        .get_guess_recommend(cred.is_valid().then_some(cred))
-        .await
-        .map_err(upstream_error)?;
+    let mut songs: Vec<Song> = Vec::new();
+    let mut seen = HashSet::new();
+
+    // 每日30首在 QQ 音乐里对应 dirid=202 的虚拟歌单；登录后优先按
+    // “我喜欢”(dirid=201) 同样的 CgiGetDiss 形式读取。
+    if cred.is_valid() {
+        let euin = user_euin(&cred);
+        let response: Result<GetSonglistDetailResponse, _> = state
+            .client
+            .cgi(
+                "music.srfDissInfo.DissInfo",
+                "CgiGetDiss",
+                json!({
+                    "disstid": 0,
+                    "dirid": 202,
+                    "tag": true,
+                    "song_begin": 0,
+                    "song_num": 30,
+                    "userinfo": true,
+                    "orderlist": true,
+                    "enc_host_uin": euin,
+                }),
+            )
+            .credential(cred.clone())
+            .await;
+        match response {
+            Ok(response) => {
+                for song in response.songs {
+                    if seen.insert(song.mid.clone()) {
+                        songs.push(song);
+                    }
+                    if songs.len() >= 30 {
+                        break;
+                    }
+                }
+                if !songs.is_empty() {
+                    tracing::info!("QQ daily30 via dirid=202: {} songs", songs.len());
+                } else {
+                    tracing::warn!("QQ daily30 dirid=202 returned no songs");
+                }
+            }
+            Err(error) => {
+                tracing::warn!("QQ daily30 dirid=202 unavailable: {error}");
+            }
+        }
+    }
+
+    // 未登录或 dirid=202 不可用时，用雷达推荐翻页补足 30 首。
+    for page in 1..=6 {
+        if songs.len() >= 30 {
+            break;
+        }
+        let response = match state
+            .client
+            .recommend()
+            .get_radar_recommend(page)
+            .await
+        {
+            Ok(response) => response,
+            Err(error) => {
+                tracing::warn!("QQ daily30 radar page {page} failed: {error}");
+                break;
+            }
+        };
+        for song in response.songs {
+            if seen.insert(song.mid.clone()) {
+                songs.push(song);
+            }
+            if songs.len() >= 30 {
+                break;
+            }
+        }
+        if !response.has_more {
+            break;
+        }
+    }
+
+    if songs.is_empty() {
+        let response = state
+            .client
+            .recommend()
+            .get_guess_recommend(cred.is_valid().then_some(cred))
+            .await
+            .map_err(upstream_error)?;
+        songs = response.songs;
+    }
+
+    songs.truncate(30);
     Ok(ok(json!({
-        "songs": response.songs.iter().map(map_song).collect::<Vec<_>>(),
+        "songs": songs.iter().map(map_song).collect::<Vec<_>>(),
     })))
 }
 
