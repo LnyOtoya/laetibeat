@@ -98,9 +98,27 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
             final dailyItem = dailyBlock?.items
                 .where((item) => item.kind == 'daily')
                 .firstOrNull;
+            final millionBlock = isQq
+                ? sections
+                      .where((block) => block.title.contains('百万收藏'))
+                      .firstOrNull
+                : null;
+            final roamBlock = isQq
+                ? sections
+                      .where((block) => block.title.contains('歌手漫游'))
+                      .firstOrNull
+                : null;
+            final curatedBlockCodes = <String?>{
+              millionBlock?.code,
+              roamBlock?.code,
+            };
             final qqFeedBlocks = isQq
                 ? sections
-                      .where((block) => block.code != dailyBlock?.code)
+                      .where(
+                        (block) =>
+                            block.code != dailyBlock?.code &&
+                            !curatedBlockCodes.contains(block.code),
+                      )
                       .toList(growable: false)
                 : const <rust_online.UiOnlineHomeBlock>[];
             final playlistBlocks = sections
@@ -145,6 +163,13 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                       )
                     else
                       const _DailyRecommendationGrid(),
+                    const SizedBox(height: AppSpacing.xl),
+                    _QqCuratedRecommendationSection(
+                      millionPlaylistId:
+                          millionBlock?.items.firstOrNull?.id ?? '211111',
+                      roamPlaylistId:
+                          roamBlock?.items.firstOrNull?.id ?? '211192',
+                    ),
                     for (final block in qqFeedBlocks) ...<Widget>[
                       const SizedBox(height: AppSpacing.xl),
                       _RecommendedPlaylistSection(
@@ -178,8 +203,10 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                       : const _PrivateFmSection(),
                   const SizedBox(height: AppSpacing.xl),
                   _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
-                  const SizedBox(height: AppSpacing.xl),
-                  const _SeedRecommendationSection(),
+                  if (!isQq) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    const _SeedRecommendationSection(),
+                  ],
                   const SizedBox(height: AppSpacing.xl),
                   _PersonalizedRecommendSection(source: source),
                   const SizedBox(height: AppSpacing.xl),
@@ -1553,12 +1580,14 @@ class _RadioSongCard extends StatelessWidget {
     required this.quoteTitle,
     required this.track,
     required this.onPlay,
+    this.wrapQuoteTitle = true,
   });
 
   final String quoteLabel;
   final String quoteTitle;
   final rust.UiTrack track;
   final VoidCallback onPlay;
+  final bool wrapQuoteTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -1603,7 +1632,7 @@ class _RadioSongCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                '《$quoteTitle》',
+                wrapQuoteTitle ? '《$quoteTitle》' : quoteTitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.typeScale.titleMedium.copyWith(
@@ -1653,6 +1682,145 @@ class _RadioSongCard extends StatelessWidget {
               onPressed: onPlay,
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+enum _QqCuratedTab {
+  million('百万收藏', '平台用户常听的人气好歌都在这里'),
+  roam('歌手漫游', '为你推荐的专属歌手歌单');
+
+  const _QqCuratedTab(this.label, this.quote);
+
+  final String label;
+  final String quote;
+}
+
+/// QQ 首页「为你推荐」：复用网易云为你推荐的卡片样式，
+/// 在百万收藏与歌手漫游两个精选歌单之间切换。
+class _QqCuratedRecommendationSection extends ConsumerStatefulWidget {
+  const _QqCuratedRecommendationSection({
+    required this.millionPlaylistId,
+    required this.roamPlaylistId,
+  });
+
+  final String millionPlaylistId;
+  final String roamPlaylistId;
+
+  @override
+  ConsumerState<_QqCuratedRecommendationSection> createState() =>
+      _QqCuratedRecommendationSectionState();
+}
+
+class _QqCuratedRecommendationSectionState
+    extends ConsumerState<_QqCuratedRecommendationSection> {
+  _QqCuratedTab _tab = _QqCuratedTab.million;
+
+  String get _playlistId => switch (_tab) {
+    _QqCuratedTab.million => widget.millionPlaylistId,
+    _QqCuratedTab.roam => widget.roamPlaylistId,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+    final key = (source: 'qq', id: _playlistId, limit: 100, offset: 0);
+    final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: const AppSectionHeader(
+            title: '为你推荐',
+            titleColorRole: AppColorRole.primary,
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: SizedBox(
+            width: double.infinity,
+            child: AppSurface(
+              level: AppSurfaceLevel.container,
+              borderRadius: AppRadii.xlAll,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: m3e_core.M3EToggleButtonGroup(
+                      type: m3e_core.M3EButtonGroupType.connected,
+                      shape: m3e_core.M3EButtonShape.square,
+                      size: m3e_core.M3EButtonSize.sm,
+                      style: m3e_core.M3EButtonStyle.tonal,
+                      selectedIndex: _tab.index,
+                      semanticLabel: '为你推荐歌单',
+                      onSelectedIndexChanged: (int? index) {
+                        if (index == null || index == _tab.index) return;
+                        setState(
+                          () => _tab = _QqCuratedTab.values[index],
+                        );
+                      },
+                      actions: <m3e_core.M3EToggleButtonGroupAction>[
+                        for (final tab in _QqCuratedTab.values)
+                          m3e_core.M3EToggleButtonGroupAction(
+                            label: Text(tab.label),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  tracksAsync.when(
+                    loading: () => SizedBox(
+                      height: 196,
+                      child: Center(
+                        child: M3ELoadingIndicator(
+                          variant: M3ELoadingIndicatorVariant.contained,
+                          color: scheme.primary,
+                          containerColor: scheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
+                    error: (Object error, StackTrace? stack) =>
+                        _SeedRecommendationMessage(
+                          icon: M3EIcons.auto_awesome,
+                          title: '暂时无法获取推荐',
+                          message: '检查网络或登录状态后重试',
+                          onRetry: () =>
+                              ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                        ),
+                    data: (List<rust.UiTrack> tracks) {
+                      if (tracks.isEmpty) {
+                        return _SeedRecommendationMessage(
+                          icon: M3EIcons.auto_awesome,
+                          title: '暂时没有推荐内容',
+                          message: '稍后再试',
+                          onRetry: () =>
+                              ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                        );
+                      }
+                      return _RadioSongCard(
+                        quoteLabel: _tab.label,
+                        quoteTitle: _tab.quote,
+                        wrapQuoteTitle: false,
+                        track: tracks.first,
+                        onPlay: () => ref
+                            .read(playerProvider.notifier)
+                            .load(tracks, 0, source: _tab.label),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );
