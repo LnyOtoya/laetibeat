@@ -2891,6 +2891,229 @@ async fn user_level(State(state): State<SharedState>) -> ApiResult {
     })))
 }
 
+/// QQ 的艺人百科字段是自定义 XML（`<info><id>...`、`<desc>`、`<basic>`、
+/// `<other>` 等），直接显示会把标签原样暴露出来。这里解析成简介与普通章节。
+fn parse_qq_artist_wiki(raw: &str) -> (String, Vec<(String, String)>) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return (String::new(), Vec::new());
+    }
+    if !trimmed.contains('<') {
+        return (normalize_plain_text(trimmed), Vec::new());
+    }
+
+    let mut desc = extract_xml_block(trimmed, "desc")
+        .map(|value| clean_qq_markup_text(&value))
+        .unwrap_or_default();
+    let mut sections = Vec::new();
+    if let Some(basic) = extract_xml_block(trimmed, "basic") {
+        let rows = extract_qq_wiki_items(&basic)
+            .into_iter()
+            .map(|(key, value)| format!("{key}：{value}"))
+            .collect::<Vec<_>>();
+        if !rows.is_empty() {
+            sections.push(("基本信息".to_string(), rows.join("\n")));
+        }
+    }
+    if let Some(other) = extract_xml_block(trimmed, "other") {
+        sections.extend(extract_qq_wiki_items(&other));
+    }
+    if desc.is_empty() && sections.is_empty() {
+        desc = clean_qq_markup_text(trimmed);
+    }
+    (desc, sections)
+}
+
+fn qq_artist_brief_text(brief: &str, wiki: &str) -> String {
+    let brief = clean_qq_markup_text(brief);
+    if !brief.is_empty() {
+        return brief;
+    }
+    parse_qq_artist_wiki(wiki).0
+}
+
+fn extract_xml_block(input: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}");
+    let mut search = 0;
+    let content_start = loop {
+        let start = search + input[search..].find(&open)?;
+        let after = &input[start + open.len()..];
+        let boundary = after
+            .chars()
+            .next()
+            .is_some_and(|ch| ch == '>' || ch.is_whitespace());
+        if boundary {
+            let end = start + open.len() + after.find('>')? + 1;
+            if !input[start..end].trim_end_matches('>').ends_with('/') {
+                break end;
+            }
+        }
+        search = start + open.len();
+    };
+    let close = format!("</{tag}");
+    let rest = &input[content_start..];
+    let close_start = rest.find(&close)?;
+    let after_close = &rest[close_start + close.len()..];
+    after_close.find('>')?;
+    Some(rest[..close_start].to_string())
+}
+
+fn extract_qq_wiki_items(block: &str) -> Vec<(String, String)> {
+    let mut items = Vec::new();
+    let mut rest = block;
+    while let Some(start) = rest.find("<item>") {
+        let after = &rest[start + "<item>".len()..];
+        let Some(end) = after.find("</item>") else {
+            break;
+        };
+        let item = &after[..end];
+        let key = extract_xml_block(item, "key")
+            .map(|value| clean_qq_markup_text(&value))
+            .unwrap_or_default();
+        let value = extract_xml_block(item, "value")
+            .map(|value| clean_qq_markup_text(&value))
+            .unwrap_or_default();
+        if !key.is_empty() && !value.is_empty() {
+            items.push((key, value));
+        }
+        rest = &after[end + "</item>".len()..];
+    }
+    items
+}
+
+fn clean_qq_markup_text(raw: &str) -> String {
+    let unwrapped = unwrap_xml_cdata(raw);
+    let stripped = strip_markup_tags(&unwrapped);
+    normalize_plain_text(&decode_html_entities(&stripped))
+}
+
+fn unwrap_xml_cdata(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(start) = rest.find("<![CDATA[") {
+        output.push_str(&rest[..start]);
+        let after = &rest[start + "<![CDATA[".len()..];
+        if let Some(end) = after.find("]]>") {
+            output.push_str(&after[..end]);
+            rest = &after[end + "]]>".len()..];
+        } else {
+            output.push_str(after);
+            rest = "";
+            break;
+        }
+    }
+    output.push_str(rest);
+    output
+}
+
+fn strip_markup_tags(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(start) = rest.find('<') {
+        output.push_str(&rest[..start]);
+        let after = &rest[start..];
+        let Some(end) = after.find('>') else {
+            output.push_str(after);
+            return output;
+        };
+        let tag = after[1..end].trim();
+        let name = tag
+            .trim_start_matches('/')
+            .split(|ch: char| ch.is_whitespace() || ch == '/')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let block = matches!(
+            name.as_str(),
+            "p" | "div" | "li" | "tr" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+        );
+        if name == "br" || (block && tag.starts_with('/')) {
+            output.push('\n');
+        }
+        rest = &after[end + 1..];
+    }
+    output.push_str(rest);
+    output
+}
+
+fn decode_html_entities(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(start) = rest.find('&') {
+        output.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        let Some(semi) = after.find(';') else {
+            output.push_str(&rest[start..]);
+            return output;
+        };
+        if semi == 0 || semi > 12 {
+            output.push('&');
+            rest = after;
+            continue;
+        }
+        let entity = &after[..semi];
+        let decoded = match entity {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "nbsp" | "ensp" | "emsp" => Some(' '),
+            "ldquo" => Some('“'),
+            "rdquo" => Some('”'),
+            "lsquo" => Some('‘'),
+            "rsquo" => Some('’'),
+            "mdash" => Some('—'),
+            "ndash" => Some('–'),
+            "hellip" => Some('…'),
+            "middot" => Some('·'),
+            _ if entity.starts_with("#x") || entity.starts_with("#X") => {
+                u32::from_str_radix(&entity[2..], 16)
+                    .ok()
+                    .and_then(char::from_u32)
+            }
+            _ if entity.starts_with('#') => {
+                entity[1..].parse::<u32>().ok().and_then(char::from_u32)
+            }
+            _ => None,
+        };
+        if let Some(ch) = decoded {
+            output.push(ch);
+            rest = &after[semi + 1..];
+        } else {
+            output.push('&');
+            rest = after;
+        }
+    }
+    output.push_str(rest);
+    output
+}
+
+fn normalize_plain_text(input: &str) -> String {
+    let normalized = input.replace("\r\n", "\n").replace('\r', "\n");
+    let mut lines: Vec<String> = Vec::new();
+    for raw_line in normalized.lines() {
+        let line = raw_line.replace('\t', " ");
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            if !lines.is_empty() && lines.last().is_some_and(|line| !line.is_empty()) {
+                lines.push(String::new());
+            }
+        } else {
+            let collapsed = trimmed
+                .split(' ')
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+            lines.push(collapsed);
+        }
+    }
+    while lines.last().is_some_and(|line| line.is_empty()) {
+        lines.pop();
+    }
+    lines.join("\n")
+}
+
 async fn artist_detail(
     State(state): State<SharedState>,
     Query(params): Query<BasicParams>,
@@ -2921,11 +3144,7 @@ async fn artist_detail(
             if name.is_empty() {
                 name = singer.basic_info.title.clone();
             }
-            brief_desc = if !singer.ex_info.desc.trim().is_empty() {
-                singer.ex_info.desc.clone()
-            } else {
-                singer.wiki.clone()
-            };
+            brief_desc = qq_artist_brief_text(&singer.ex_info.desc, &singer.wiki);
             if !singer.pic.pic.is_empty() {
                 avatar = singer.pic.pic.clone();
             }
@@ -3163,17 +3382,19 @@ async fn artist_desc(
         Some(singer) => (singer.ex_info.desc.clone(), singer.wiki.clone()),
         None => (String::new(), String::new()),
     };
-    let text = if !brief_desc.trim().is_empty() {
+    let brief_desc = clean_qq_markup_text(&brief_desc);
+    let (wiki_desc, wiki_sections) = parse_qq_artist_wiki(&wiki);
+    let text = if !brief_desc.is_empty() {
         brief_desc.clone()
     } else {
-        wiki.clone()
+        wiki_desc.clone()
     };
     let mut introduction = Vec::new();
-    if !brief_desc.trim().is_empty() {
-        introduction.push(json!({ "title": "简介", "text": brief_desc }));
+    if !wiki_desc.is_empty() && wiki_desc != brief_desc {
+        introduction.push(json!({ "title": "百科简介", "text": wiki_desc }));
     }
-    if !wiki.trim().is_empty() && wiki != brief_desc {
-        introduction.push(json!({ "title": "百科", "text": wiki }));
+    for (title, section_text) in wiki_sections {
+        introduction.push(json!({ "title": title, "text": section_text }));
     }
     Ok(ok(json!({
         "brief_desc": text,
@@ -4212,5 +4433,45 @@ mod tests {
             "/api/v1/playlist/detail",
             Some("id=123&limit=50")
         ));
+    }
+
+    #[test]
+    fn parses_qq_artist_wiki_markup_into_plain_sections() {
+        let wiki = r#"<info><id>4558</id><desc><![CDATA[第一段。<br/>第二段 &amp; 更多]]></desc><basic><item><key><![CDATA[外文名]]></key><value><![CDATA[Jay Chou]]></value></item><item><key><![CDATA[别名]]></key><value><![CDATA[周董]]></value></item></basic><other><item><key><![CDATA[从艺历程]]></key><value><![CDATA[  2000年
+  2001年  ]]></value></item><item><key><![CDATA[荣誉记录]]></key><value><![CDATA[<b>奖项</b>&nbsp;记录]]></value></item></other></info>"#;
+
+        let (desc, sections) = parse_qq_artist_wiki(wiki);
+
+        assert_eq!(desc, "第一段。\n第二段 & 更多");
+        assert_eq!(sections.len(), 3);
+        assert_eq!(sections[0].0, "基本信息");
+        assert_eq!(sections[0].1, "外文名：Jay Chou\n别名：周董");
+        assert_eq!(
+            sections[1],
+            ("从艺历程".to_string(), "2000年\n2001年".to_string())
+        );
+        assert_eq!(
+            sections[2],
+            ("荣誉记录".to_string(), "奖项 记录".to_string())
+        );
+    }
+
+    #[test]
+    fn strips_arbitrary_markup_and_keeps_plain_text() {
+        assert_eq!(
+            clean_qq_markup_text("<div>甲&amp;乙</div><p>丙<br>丁</p>"),
+            "甲&乙\n丙\n丁"
+        );
+        assert_eq!(
+            parse_qq_artist_wiki("普通简介，不含标签。"),
+            ("普通简介，不含标签。".to_string(), Vec::new())
+        );
+        assert_eq!(
+            qq_artist_brief_text(
+                "",
+                r#"<info><id>1</id><desc><![CDATA[百科简介]]></desc></info>"#
+            ),
+            "百科简介"
+        );
     }
 }

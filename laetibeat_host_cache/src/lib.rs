@@ -30,6 +30,9 @@ const DEFAULT_MAX_BYTES: u64 = 128 * 1024 * 1024;
 const EVICT_TARGET_PERCENT: u64 = 90;
 /// Matches the body limit used by the hosts.
 const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+/// Bump when host response normalization changes so cached payloads written by
+/// an older host version are bypassed instead of being served stale.
+const CACHE_FORMAT_VERSION: &str = "v1";
 
 struct Entry {
     size: u64,
@@ -285,7 +288,10 @@ pub async fn cache_response(
         return next.run(request).await;
     }
 
-    let key = format!("{path}?{}", query.as_deref().unwrap_or(""));
+    let key = format!(
+        "{CACHE_FORMAT_VERSION}:{path}?{}",
+        query.as_deref().unwrap_or("")
+    );
     if let Some(bytes) = config.cache.get(&key).await {
         match serde_json::from_slice::<Value>(&bytes) {
             Ok(value) => return (StatusCode::OK, Json(value)).into_response(),
