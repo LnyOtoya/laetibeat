@@ -716,15 +716,52 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
     };
     let mut blocks = Vec::new();
     for shelf in shelves.into_iter().flat_map(|page| page.shelves) {
+        // QQ 的 curated 首屏（shelf 301）里每个卡片都是独立入口：
+        // 每日30首是虚拟歌单入口，百万收藏/歌手漫游/新歌推荐是真实歌单。
+        // 拆成独立 block，让客户端能各自显示成一个首页区域。
+        if shelf.id == 301 {
+            for niche in &shelf.niches {
+                for card in &niche.cards {
+                    if is_daily30_card(card) {
+                        let item = map_daily_card(card);
+                        blocks.push(json!({
+                            "code": "qq_home_daily",
+                            "showType": "1",
+                            "title": "每日30首",
+                            "action": "",
+                            "items": [item],
+                        }));
+                        continue;
+                    }
+                    if let Some(item) = map_feed_card(card, &niche.title_content) {
+                        let title = item
+                            .get("title")
+                            .and_then(Value::as_str)
+                            .filter(|value| !value.trim().is_empty())
+                            .unwrap_or("推荐")
+                            .to_string();
+                        let id = item
+                            .get("id")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_string();
+                        blocks.push(json!({
+                            "code": format!("qq_home_{id}"),
+                            "showType": "1",
+                            "title": title,
+                            "action": "",
+                            "items": [item],
+                        }));
+                    }
+                }
+            }
+            continue;
+        }
         let mut items = Vec::new();
         let mut niche_title = String::new();
-        let mut card_section = String::new();
         for niche in &shelf.niches {
             if niche_title.is_empty() && !niche.title_content.trim().is_empty() {
                 niche_title = niche.title_content.clone();
-            }
-            if card_section.is_empty() && !niche.title_content.trim().is_empty() {
-                card_section = niche.title_content.clone();
             }
             for card in &niche.cards {
                 if let Some(item) = map_feed_card(card, &niche.title_content) {
@@ -754,6 +791,32 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
         }));
     }
     Ok(ok(json!({ "cursor": null, "blocks": blocks })))
+}
+
+fn is_daily30_card(card: &Value) -> bool {
+    first_i64(card, &["type"]) == Some(500)
+        && first_i64(card, &["subtype"]) == Some(510)
+        && feed_string_at(card, &["id"]).is_some_and(|id| id == "0")
+}
+
+fn map_daily_card(card: &Value) -> Value {
+    let title = first_string(card, &["title", "name"]);
+    json!({
+        "kind": "daily",
+        "id": "daily30",
+        "title": if title.trim().is_empty() { "每日30首".to_string() } else { title },
+        "subtitle": "今日推荐",
+        "cover": feed_card_cover(card),
+        "section": "",
+        "artists": "",
+        "album": "",
+        "album_id": "",
+        "duration": 0,
+        "play_count": 0,
+        "track_count": 0,
+        "action": "",
+        "source": "qq",
+    })
 }
 
 fn map_feed_card(card: &Value, section: &str) -> Option<Value> {
@@ -3066,6 +3129,23 @@ mod tests {
         assert_eq!(mapped["cover"], "https://music-file.y.qq.com/songlist/a.jpg");
         assert_eq!(mapped["source"], "qq");
         assert_eq!(mapped["track_count"], 20);
+    }
+
+    #[test]
+    fn maps_daily30_card() {
+        let card = json!({
+            "type": 500,
+            "subtype": 510,
+            "id": "0",
+            "title": "每日30首",
+            "cover": "https://y.gtimg.cn/music/photo_new/T002R300x300M000abc.jpg",
+        });
+        assert!(is_daily30_card(&card));
+        let mapped = map_daily_card(&card);
+        assert_eq!(mapped["kind"], "daily");
+        assert_eq!(mapped["id"], "daily30");
+        assert_eq!(mapped["title"], "每日30首");
+        assert_eq!(mapped["source"], "qq");
     }
 
     #[test]

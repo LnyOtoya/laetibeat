@@ -26,10 +26,12 @@ class _OnlineDailyPageState extends ConsumerState<OnlineDailyPage> {
   Widget build(BuildContext context) {
     final daily = ref.watch(onlineDailySongsProvider);
     final tracks = daily.value ?? const <rust.UiTrack>[];
-    final source = ref.watch(appModeProvider).hostId ?? 'netease';
+    final mode = ref.watch(appModeProvider);
+    final source = mode.hostId ?? 'netease';
+    final isQq = mode == AppMode.qq;
     return OnlineTracksScaffold(
-      title: '今日推荐',
-      subtitle: '您可能会喜欢的歌曲',
+      title: isQq ? '每日30首' : '今日推荐',
+      subtitle: isQq ? '今日推荐' : '您可能会喜欢的歌曲',
       coverUrl: tracks.firstOrNull?.coverId,
       source: source,
       isFavorite: _created,

@@ -86,6 +86,23 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           },
           data: (rust_online.UiOnlineHomeFeed value) {
             final sections = _visibleSections(value.blocks);
+            final isQq = source == 'qq';
+            final dailyBlock = isQq
+                ? sections
+                      .where(
+                        (block) =>
+                            block.items.any((item) => item.kind == 'daily'),
+                      )
+                      .firstOrNull
+                : null;
+            final dailyItem = dailyBlock?.items
+                .where((item) => item.kind == 'daily')
+                .firstOrNull;
+            final qqFeedBlocks = isQq
+                ? sections
+                      .where((block) => block.code != dailyBlock?.code)
+                      .toList(growable: false)
+                : const <rust_online.UiOnlineHomeBlock>[];
             final playlistBlocks = sections
                 .where(_isRecommendedPlaylistBlock)
                 .toList(growable: false);
@@ -113,19 +130,49 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                   bottom: AppSpacing.xxl + bottomInset,
                 ),
                 children: <Widget>[
-                  const _DailyRecommendationGrid(),
-                  const SizedBox(height: AppSpacing.xl),
-                  if (recommendedPlaylistBlock != null) ...<Widget>[
-                    _RecommendedPlaylistSection(
-                      block: recommendedPlaylistBlock,
-                      onOpen: () => _openBlock(
-                        context,
-                        title: recommendedPlaylistBlock.title,
-                        block: recommendedPlaylistBlock,
+                  if (isQq) ...<Widget>[
+                    if (dailyItem != null)
+                      _RecommendedPlaylistSection(
+                        block: rust_online.UiOnlineHomeBlock(
+                          code: 'qq_home_daily',
+                          showType: '1',
+                          title: '今日推荐',
+                          action: '',
+                          items: <rust_online.UiOnlineHomeItem>[dailyItem],
+                        ),
+                        subtitle: dailyItem.title,
+                        showAction: false,
+                      )
+                    else
+                      const _DailyRecommendationGrid(),
+                    for (final block in qqFeedBlocks) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _RecommendedPlaylistSection(
+                        block: block,
+                        subtitle: null,
+                        showAction: block.items.length > 1,
+                        onOpen: () => _openBlock(
+                          context,
+                          title: block.title,
+                          block: block,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
+                    ],
+                  ] else ...<Widget>[
+                    const _DailyRecommendationGrid(),
+                    if (recommendedPlaylistBlock != null) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _RecommendedPlaylistSection(
+                        block: recommendedPlaylistBlock,
+                        onOpen: () => _openBlock(
+                          context,
+                          title: recommendedPlaylistBlock.title,
+                          block: recommendedPlaylistBlock,
+                        ),
+                      ),
+                    ],
                   ],
+                  const SizedBox(height: AppSpacing.xl),
                   source == 'netease' && _usePrivateFmRadio
                       ? const _PrivateFmRadioSection()
                       : const _PrivateFmSection(),
@@ -1059,6 +1106,12 @@ rust.UiTrack _trackFromHomeItem(rust_online.UiOnlineHomeItem item) {
 void _openHomeCard(BuildContext context, rust_online.UiOnlineHomeItem item) {
   if (item.id.isEmpty) return;
   switch (item.kind) {
+    case 'daily':
+      pushMobileRootPage(
+        context,
+        const OnlineDailyPage(),
+        name: MobileRoutes.onlineDaily,
+      );
     case 'list':
       pushMobileRootPage(
         context,
@@ -2336,11 +2389,15 @@ class _TopListTile extends StatelessWidget {
 class _RecommendedPlaylistSection extends StatelessWidget {
   const _RecommendedPlaylistSection({
     required this.block,
-    required this.onOpen,
+    this.onOpen,
+    this.subtitle = '根据你的最近聆听精选',
+    this.showAction = true,
   });
 
   final rust_online.UiOnlineHomeBlock block;
-  final VoidCallback onOpen;
+  final VoidCallback? onOpen;
+  final String? subtitle;
+  final bool showAction;
 
   @override
   Widget build(BuildContext context) {
@@ -2358,9 +2415,11 @@ class _RecommendedPlaylistSection extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: gutter),
           child: AppSectionHeader(
             title: title,
-            subtitle: '根据你的最近聆听精选',
+            subtitle: subtitle,
             titleColorRole: AppColorRole.primary,
-            trailing: _SectionAction(label: '全部', onPressed: onOpen),
+            trailing: showAction && onOpen != null
+                ? _SectionAction(label: '全部', onPressed: onOpen!)
+                : null,
             padding: AppInsets.sectionHeader,
           ),
         ),
@@ -2672,6 +2731,12 @@ class _OnlineHomeBlockPageState extends ConsumerState<OnlineHomeBlockPage> {
   void _openItem(BuildContext context, rust_online.UiOnlineHomeItem item) {
     if (item.id.isEmpty) return;
     switch (item.kind) {
+      case 'daily':
+        pushMobileRootPage(
+          context,
+          const OnlineDailyPage(),
+          name: MobileRoutes.onlineDaily,
+        );
       case 'list':
         pushMobileRootPage(
           context,
@@ -2727,7 +2792,8 @@ class _LoginRequired extends ConsumerWidget {
         padding: EdgeInsets.only(bottom: bottomInset),
         child: AppEmptyState(
           title: '登录后查看首页推荐',
-          message: '网易云首页推荐基于你的账号内容，请先登录网易云账号。',
+          message:
+              '${onlineSourceLabel(source)}首页推荐基于你的账号内容，请先登录${onlineSourceLabel(source)}账号。',
           icon: M3EIcons.lock,
           action: M3EButton(
             style: M3EButtonStyle.filled,
