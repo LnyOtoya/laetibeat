@@ -18,6 +18,8 @@ class _FakeSettingsBackend extends Fake
   double? stereoWidenIntensity;
   bool? surroundEnabled;
   double? surroundIntensity;
+  bool? ambienceEnabled;
+  double? ambienceIntensity;
 
   @override
   Future<void> configureLoudness({
@@ -38,11 +40,15 @@ class _FakeSettingsBackend extends Fake
     double stereoWidenIntensity = 0.5,
     bool surroundEnabled = false,
     double surroundIntensity = 0.5,
+    bool ambienceEnabled = false,
+    double ambienceIntensity = 0.5,
   }) async {
     this.stereoWidenEnabled = stereoWidenEnabled;
     this.stereoWidenIntensity = stereoWidenIntensity;
     this.surroundEnabled = surroundEnabled;
     this.surroundIntensity = surroundIntensity;
+    this.ambienceEnabled = ambienceEnabled;
+    this.ambienceIntensity = ambienceIntensity;
   }
 }
 
@@ -109,11 +115,14 @@ void main() {
     final initial = container.read(spatialSettingsProvider);
     expect(initial.stereoWidenEnabled, isFalse);
     expect(initial.surroundEnabled, isFalse);
+    expect(initial.ambienceEnabled, isFalse);
     expect(initial.stereoWidenIntensity, kDefaultSpatialIntensity);
     expect(initial.surroundIntensity, kDefaultSpatialIntensity);
+    expect(initial.ambienceIntensity, kDefaultSpatialIntensity);
     await pumpEventQueue();
     expect(backend.stereoWidenEnabled, isFalse);
     expect(backend.surroundEnabled, isFalse);
+    expect(backend.ambienceEnabled, isFalse);
 
     final notifier = container.read(spatialSettingsProvider.notifier);
     notifier.setStereoWidenEnabled(true);
@@ -124,11 +133,30 @@ void main() {
     expect(updated.stereoWidenEnabled, isTrue);
     expect(updated.stereoWidenIntensity, 1);
     expect(updated.surroundEnabled, isFalse);
+    expect(updated.ambienceEnabled, isFalse);
     expect(backend.stereoWidenEnabled, isTrue);
     expect(backend.stereoWidenIntensity, 1);
     expect(backend.surroundEnabled, isFalse);
+    expect(backend.ambienceEnabled, isFalse);
     expect(prefs.getBool(kStereoWidenEnabledKey), isTrue);
     expect(prefs.getBool(kSurroundEnabledKey), isFalse);
+    expect(prefs.getBool(kAmbienceEnabledKey), isFalse);
+
+    notifier.setAmbienceEnabled(true);
+    notifier.setAmbienceIntensity(2);
+    await pumpEventQueue();
+
+    updated = container.read(spatialSettingsProvider);
+    expect(updated.stereoWidenEnabled, isFalse);
+    expect(updated.surroundEnabled, isFalse);
+    expect(updated.ambienceEnabled, isTrue);
+    expect(updated.ambienceIntensity, 1);
+    expect(backend.stereoWidenEnabled, isFalse);
+    expect(backend.surroundEnabled, isFalse);
+    expect(backend.ambienceEnabled, isTrue);
+    expect(backend.ambienceIntensity, 1);
+    expect(prefs.getBool(kStereoWidenEnabledKey), isFalse);
+    expect(prefs.getBool(kAmbienceEnabledKey), isTrue);
 
     notifier.setSurroundEnabled(true);
     notifier.setSurroundIntensity(-1);
@@ -136,12 +164,15 @@ void main() {
 
     updated = container.read(spatialSettingsProvider);
     expect(updated.stereoWidenEnabled, isFalse);
+    expect(updated.ambienceEnabled, isFalse);
     expect(updated.surroundEnabled, isTrue);
     expect(updated.surroundIntensity, 0);
     expect(backend.stereoWidenEnabled, isFalse);
+    expect(backend.ambienceEnabled, isFalse);
     expect(backend.surroundEnabled, isTrue);
     expect(backend.surroundIntensity, 0);
     expect(prefs.getBool(kStereoWidenEnabledKey), isFalse);
+    expect(prefs.getBool(kAmbienceEnabledKey), isFalse);
     expect(prefs.getBool(kSurroundEnabledKey), isTrue);
 
     notifier.setStereoWidenEnabled(true);
@@ -149,8 +180,10 @@ void main() {
     updated = container.read(spatialSettingsProvider);
     expect(updated.stereoWidenEnabled, isTrue);
     expect(updated.surroundEnabled, isFalse);
+    expect(updated.ambienceEnabled, isFalse);
     expect(backend.stereoWidenEnabled, isTrue);
     expect(backend.surroundEnabled, isFalse);
+    expect(backend.ambienceEnabled, isFalse);
   });
 
   test(

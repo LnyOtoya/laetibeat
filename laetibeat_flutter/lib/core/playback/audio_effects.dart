@@ -48,13 +48,15 @@ abstract interface class LoudnessController {
   });
 }
 
-/// 声场效果控制：立体声扩展与环绕声。
+/// 声场效果控制：立体声扩展、空间氛围与环绕声（三者互斥）。
 abstract interface class SpatialEffectsController {
   Future<void> configureSpatial({
     bool stereoWidenEnabled = false,
     double stereoWidenIntensity = 0.5,
     bool surroundEnabled = false,
     double surroundIntensity = 0.5,
+    bool ambienceEnabled = false,
+    double ambienceIntensity = 0.5,
   });
 }
 

@@ -123,6 +123,8 @@ class MpvAudioBackend
   double _stereoWidenIntensity = 0.5;
   bool _surroundEnabled = false;
   double _surroundIntensity = 0.5;
+  bool _ambienceEnabled = false;
+  double _ambienceIntensity = 0.5;
   bool _msebEnabled = false;
   List<double> _msebValues = List<double>.filled(MsebBand.values.length, 0);
   Future<void> _loudnessConfigTail = Future<void>.value();
@@ -528,19 +530,30 @@ class MpvAudioBackend
     double stereoWidenIntensity = 0.5,
     bool surroundEnabled = false,
     double surroundIntensity = 0.5,
+    bool ambienceEnabled = false,
+    double ambienceIntensity = 0.5,
   }) async {
+    final nextStereoEnabled = stereoWidenEnabled;
+    final nextSurroundEnabled = !nextStereoEnabled && surroundEnabled;
+    final nextAmbienceEnabled =
+        !nextStereoEnabled && !nextSurroundEnabled && ambienceEnabled;
     final nextStereo = stereoWidenIntensity.clamp(0.0, 1.0).toDouble();
     final nextSurround = surroundIntensity.clamp(0.0, 1.0).toDouble();
-    if (_stereoWidenEnabled == stereoWidenEnabled &&
+    final nextAmbience = ambienceIntensity.clamp(0.0, 1.0).toDouble();
+    if (_stereoWidenEnabled == nextStereoEnabled &&
         _stereoWidenIntensity == nextStereo &&
-        _surroundEnabled == surroundEnabled &&
-        _surroundIntensity == nextSurround) {
+        _surroundEnabled == nextSurroundEnabled &&
+        _surroundIntensity == nextSurround &&
+        _ambienceEnabled == nextAmbienceEnabled &&
+        _ambienceIntensity == nextAmbience) {
       return;
     }
-    _stereoWidenEnabled = stereoWidenEnabled;
+    _stereoWidenEnabled = nextStereoEnabled;
     _stereoWidenIntensity = nextStereo;
-    _surroundEnabled = surroundEnabled;
+    _surroundEnabled = nextSurroundEnabled;
     _surroundIntensity = nextSurround;
+    _ambienceEnabled = nextAmbienceEnabled;
+    _ambienceIntensity = nextAmbience;
     await _applyAudioEffects();
   }
 
@@ -693,7 +706,22 @@ class MpvAudioBackend
           smooth: _surroundIntensity * 0.5,
           focus: _surroundIntensity * 0.6,
         ),
-      if (_msebEnabled)
+      if (_ambienceEnabled && _ambienceIntensity > 0) ...<mpv.AudioEffect>[
+        // 轻量空间氛围：带延迟反馈的立体声扩展 + 极低强度早期反射。
+        mpv.StereowidenEffect(
+          crossfeed: 0.15 + _ambienceIntensity * 0.25,
+          delay: 18.0,
+          drymix: 0.88 - _ambienceIntensity * 0.16,
+          feedback: 0.12 + _ambienceIntensity * 0.22,
+        ),
+        mpv.AechoEffect(
+          inGain: 1.0,
+          outGain: 1.0,
+          delays: '23|47|79',
+          decays: '0.12|0.07|0.04',
+        ),
+      ],
+      if (_msebEnabled || _ambienceEnabled)
         mpv.AlimiterEffect(limit: 0.95, level: false, latency: true),
       if (_fadeOutStart != null && _fadeOutDuration != null)
         mpv.AfadeEffect(

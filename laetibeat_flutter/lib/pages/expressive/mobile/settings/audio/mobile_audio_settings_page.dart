@@ -132,6 +132,8 @@ class MobileAudioSettingsPage extends ConsumerWidget {
             onStereoWidenEnabledChanged: spatialNotifier.setStereoWidenEnabled,
             onStereoWidenIntensityChanged:
                 spatialNotifier.setStereoWidenIntensity,
+            onAmbienceEnabledChanged: spatialNotifier.setAmbienceEnabled,
+            onAmbienceIntensityChanged: spatialNotifier.setAmbienceIntensity,
             onSurroundEnabledChanged: spatialNotifier.setSurroundEnabled,
             onSurroundIntensityChanged: spatialNotifier.setSurroundIntensity,
           ),

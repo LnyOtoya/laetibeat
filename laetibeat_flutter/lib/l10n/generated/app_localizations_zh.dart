@@ -650,7 +650,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spatialAudio => '声场效果';
 
   @override
-  String get spatialExclusiveHint => '立体声扩展与环绕声互斥，开启一个会关闭另一个';
+  String get spatialExclusiveHint => '立体声扩展、空间氛围与环绕声互斥，开启一个会关闭另外两个';
 
   @override
   String get stereoWiden => '立体声扩展';
@@ -660,6 +660,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get stereoWidenIntensity => '扩展强度';
+
+  @override
+  String get spatialAmbience => '空间氛围增强';
+
+  @override
+  String get spatialAmbienceSupporting => '通过早期反射和延迟增加轻微的房间空间感';
+
+  @override
+  String get spatialAmbienceIntensity => '氛围强度';
 
   @override
   String get surroundSound => '环绕声';

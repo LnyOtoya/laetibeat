@@ -1355,7 +1355,7 @@ abstract class AppLocalizations {
   /// No description provided for @spatialExclusiveHint.
   ///
   /// In en, this message translates to:
-  /// **'Stereo widening and surround sound are mutually exclusive'**
+  /// **'Stereo widening, spatial ambience, and surround are mutually exclusive'**
   String get spatialExclusiveHint;
 
   /// No description provided for @stereoWiden.
@@ -1375,6 +1375,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Widening intensity'**
   String get stereoWidenIntensity;
+
+  /// No description provided for @spatialAmbience.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial ambience'**
+  String get spatialAmbience;
+
+  /// No description provided for @spatialAmbienceSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a subtle room-like sense of space with early reflections'**
+  String get spatialAmbienceSupporting;
+
+  /// No description provided for @spatialAmbienceIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambience intensity'**
+  String get spatialAmbienceIntensity;
 
   /// No description provided for @surroundSound.
   ///

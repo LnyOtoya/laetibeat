@@ -11,6 +11,8 @@ const String kStereoWidenEnabledKey = 'audio.spatial.stereo_widen.enabled';
 const String kStereoWidenIntensityKey = 'audio.spatial.stereo_widen.intensity';
 const String kSurroundEnabledKey = 'audio.spatial.surround.enabled';
 const String kSurroundIntensityKey = 'audio.spatial.surround.intensity';
+const String kAmbienceEnabledKey = 'audio.spatial.ambience.enabled';
+const String kAmbienceIntensityKey = 'audio.spatial.ambience.intensity';
 const double kDefaultSpatialIntensity = 0.5;
 
 class SpatialSettings {
@@ -19,24 +21,32 @@ class SpatialSettings {
     required this.stereoWidenIntensity,
     required this.surroundEnabled,
     required this.surroundIntensity,
+    required this.ambienceEnabled,
+    required this.ambienceIntensity,
   });
 
   final bool stereoWidenEnabled;
   final double stereoWidenIntensity;
   final bool surroundEnabled;
   final double surroundIntensity;
+  final bool ambienceEnabled;
+  final double ambienceIntensity;
 
   SpatialSettings copyWith({
     bool? stereoWidenEnabled,
     double? stereoWidenIntensity,
     bool? surroundEnabled,
     double? surroundIntensity,
+    bool? ambienceEnabled,
+    double? ambienceIntensity,
   }) {
     return SpatialSettings(
       stereoWidenEnabled: stereoWidenEnabled ?? this.stereoWidenEnabled,
       stereoWidenIntensity: stereoWidenIntensity ?? this.stereoWidenIntensity,
       surroundEnabled: surroundEnabled ?? this.surroundEnabled,
       surroundIntensity: surroundIntensity ?? this.surroundIntensity,
+      ambienceEnabled: ambienceEnabled ?? this.ambienceEnabled,
+      ambienceIntensity: ambienceIntensity ?? this.ambienceIntensity,
     );
   }
 }
@@ -47,13 +57,18 @@ class SpatialSettingsNotifier extends Notifier<SpatialSettings> {
     final prefs = ref.watch(sharedPreferencesProvider);
     final storedStereo = prefs.getBool(kStereoWidenEnabledKey) ?? false;
     final storedSurround = prefs.getBool(kSurroundEnabledKey) ?? false;
-    // 旧版本可能同时保存为开启：启动时做一次互斥迁移，保留立体声扩展。
+    final storedAmbience = prefs.getBool(kAmbienceEnabledKey) ?? false;
+    // 旧版本可能同时保存为开启：启动时做一次互斥迁移，按
+    // 立体声扩展 > 环绕声 > 空间氛围的优先级保留一个。
     final stereoEnabled = storedStereo;
-    final surroundEnabled = storedStereo && storedSurround
-        ? false
-        : storedSurround;
-    if (storedStereo && storedSurround) {
+    final surroundEnabled = !stereoEnabled && storedSurround;
+    final ambienceEnabled =
+        !stereoEnabled && !surroundEnabled && storedAmbience;
+    if (storedSurround && !surroundEnabled) {
       unawaited(prefs.setBool(kSurroundEnabledKey, false));
+    }
+    if (storedAmbience && !ambienceEnabled) {
+      unawaited(prefs.setBool(kAmbienceEnabledKey, false));
     }
     final settings = SpatialSettings(
       stereoWidenEnabled: stereoEnabled,
@@ -62,6 +77,8 @@ class SpatialSettingsNotifier extends Notifier<SpatialSettings> {
       ),
       surroundEnabled: surroundEnabled,
       surroundIntensity: _readIntensity(prefs.getDouble(kSurroundIntensityKey)),
+      ambienceEnabled: ambienceEnabled,
+      ambienceIntensity: _readIntensity(prefs.getDouble(kAmbienceIntensityKey)),
     );
     unawaited(_apply(settings));
     return settings;
@@ -71,51 +88,85 @@ class SpatialSettingsNotifier extends Notifier<SpatialSettings> {
     final next = state.copyWith(
       stereoWidenEnabled: enabled,
       surroundEnabled: enabled ? false : state.surroundEnabled,
+      ambienceEnabled: enabled ? false : state.ambienceEnabled,
     );
-    state = next;
-    final prefs = ref.read(sharedPreferencesProvider);
-    unawaited(prefs.setBool(kStereoWidenEnabledKey, next.stereoWidenEnabled));
-    if (enabled) {
-      unawaited(prefs.setBool(kSurroundEnabledKey, false));
-    }
-    unawaited(_apply(next));
+    _commit(next, clearSurround: enabled, clearAmbience: enabled);
   }
 
   void setStereoWidenIntensity(double value) {
     final clamped = value.clamp(0.0, 1.0).toDouble();
     final next = state.copyWith(stereoWidenIntensity: clamped);
-    state = next;
-    unawaited(
-      ref
-          .read(sharedPreferencesProvider)
-          .setDouble(kStereoWidenIntensityKey, clamped),
-    );
-    unawaited(_apply(next));
+    _commit(next, persistStereoIntensity: clamped);
   }
 
   void setSurroundEnabled(bool enabled) {
     final next = state.copyWith(
       surroundEnabled: enabled,
       stereoWidenEnabled: enabled ? false : state.stereoWidenEnabled,
+      ambienceEnabled: enabled ? false : state.ambienceEnabled,
     );
-    state = next;
-    final prefs = ref.read(sharedPreferencesProvider);
-    unawaited(prefs.setBool(kSurroundEnabledKey, next.surroundEnabled));
-    if (enabled) {
-      unawaited(prefs.setBool(kStereoWidenEnabledKey, false));
-    }
-    unawaited(_apply(next));
+    _commit(next, clearStereo: enabled, clearAmbience: enabled);
   }
 
   void setSurroundIntensity(double value) {
     final clamped = value.clamp(0.0, 1.0).toDouble();
     final next = state.copyWith(surroundIntensity: clamped);
-    state = next;
-    unawaited(
-      ref
-          .read(sharedPreferencesProvider)
-          .setDouble(kSurroundIntensityKey, clamped),
+    _commit(next, persistSurroundIntensity: clamped);
+  }
+
+  void setAmbienceEnabled(bool enabled) {
+    final next = state.copyWith(
+      ambienceEnabled: enabled,
+      stereoWidenEnabled: enabled ? false : state.stereoWidenEnabled,
+      surroundEnabled: enabled ? false : state.surroundEnabled,
     );
+    _commit(next, clearStereo: enabled, clearSurround: enabled);
+  }
+
+  void setAmbienceIntensity(double value) {
+    final clamped = value.clamp(0.0, 1.0).toDouble();
+    final next = state.copyWith(ambienceIntensity: clamped);
+    _commit(next, persistAmbienceIntensity: clamped);
+  }
+
+  void _commit(
+    SpatialSettings next, {
+    bool clearStereo = false,
+    bool clearSurround = false,
+    bool clearAmbience = false,
+    double? persistStereoIntensity,
+    double? persistSurroundIntensity,
+    double? persistAmbienceIntensity,
+  }) {
+    state = next;
+    final prefs = ref.read(sharedPreferencesProvider);
+    unawaited(prefs.setBool(kStereoWidenEnabledKey, next.stereoWidenEnabled));
+    unawaited(prefs.setBool(kSurroundEnabledKey, next.surroundEnabled));
+    unawaited(prefs.setBool(kAmbienceEnabledKey, next.ambienceEnabled));
+    if (clearStereo) {
+      unawaited(prefs.setBool(kStereoWidenEnabledKey, false));
+    }
+    if (clearSurround) {
+      unawaited(prefs.setBool(kSurroundEnabledKey, false));
+    }
+    if (clearAmbience) {
+      unawaited(prefs.setBool(kAmbienceEnabledKey, false));
+    }
+    if (persistStereoIntensity != null) {
+      unawaited(
+        prefs.setDouble(kStereoWidenIntensityKey, persistStereoIntensity),
+      );
+    }
+    if (persistSurroundIntensity != null) {
+      unawaited(
+        prefs.setDouble(kSurroundIntensityKey, persistSurroundIntensity),
+      );
+    }
+    if (persistAmbienceIntensity != null) {
+      unawaited(
+        prefs.setDouble(kAmbienceIntensityKey, persistAmbienceIntensity),
+      );
+    }
     unawaited(_apply(next));
   }
 
@@ -128,6 +179,8 @@ class SpatialSettingsNotifier extends Notifier<SpatialSettings> {
           stereoWidenIntensity: settings.stereoWidenIntensity,
           surroundEnabled: settings.surroundEnabled,
           surroundIntensity: settings.surroundIntensity,
+          ambienceEnabled: settings.ambienceEnabled,
+          ambienceIntensity: settings.ambienceIntensity,
         );
       }
     } on Object catch (error) {

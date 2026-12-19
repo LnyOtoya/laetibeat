@@ -719,6 +719,8 @@ class SpatialSettingsPanel extends StatelessWidget {
     required this.l10n,
     required this.onStereoWidenEnabledChanged,
     required this.onStereoWidenIntensityChanged,
+    required this.onAmbienceEnabledChanged,
+    required this.onAmbienceIntensityChanged,
     required this.onSurroundEnabledChanged,
     required this.onSurroundIntensityChanged,
   });
@@ -727,6 +729,8 @@ class SpatialSettingsPanel extends StatelessWidget {
   final AppLocalizations l10n;
   final ValueChanged<bool> onStereoWidenEnabledChanged;
   final ValueChanged<double> onStereoWidenIntensityChanged;
+  final ValueChanged<bool> onAmbienceEnabledChanged;
+  final ValueChanged<double> onAmbienceIntensityChanged;
   final ValueChanged<bool> onSurroundEnabledChanged;
   final ValueChanged<double> onSurroundIntensityChanged;
 
@@ -754,7 +758,7 @@ class SpatialSettingsPanel extends StatelessWidget {
             title: l10n.stereoWiden,
             supportingText: l10n.stereoWidenSupporting,
             value: settings.stereoWidenEnabled,
-            onChanged: settings.surroundEnabled
+            onChanged: settings.surroundEnabled || settings.ambienceEnabled
                 ? null
                 : onStereoWidenEnabledChanged,
           ),
@@ -770,11 +774,31 @@ class SpatialSettingsPanel extends StatelessWidget {
           ),
           M3EDivider(),
           _SpatialToggleRow(
+            icon: M3EIcons.waves,
+            title: l10n.spatialAmbience,
+            supportingText: l10n.spatialAmbienceSupporting,
+            value: settings.ambienceEnabled,
+            onChanged: settings.stereoWidenEnabled || settings.surroundEnabled
+                ? null
+                : onAmbienceEnabledChanged,
+          ),
+          AudioSettingsSlider(
+            label: l10n.spatialAmbienceIntensity,
+            valueLabel: '${(settings.ambienceIntensity * 100).round()}%',
+            value: settings.ambienceIntensity,
+            min: 0,
+            max: 1,
+            divisions: 20,
+            enabled: settings.ambienceEnabled,
+            onChanged: onAmbienceIntensityChanged,
+          ),
+          M3EDivider(),
+          _SpatialToggleRow(
             icon: M3EIcons.surround_sound,
             title: l10n.surroundSound,
             supportingText: l10n.surroundSupporting,
             value: settings.surroundEnabled,
-            onChanged: settings.stereoWidenEnabled
+            onChanged: settings.stereoWidenEnabled || settings.ambienceEnabled
                 ? null
                 : onSurroundEnabledChanged,
           ),
