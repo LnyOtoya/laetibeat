@@ -1837,8 +1837,8 @@ class _QqSongShelfSection extends ConsumerWidget {
     final item = block.items.first;
     final key = (source: 'qq', id: item.id, limit: 100, offset: 0);
     final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
-    final theme = M3ETheme.of(context);
-    final scheme = theme.colorScheme;
+    final baseTheme = M3ETheme.of(context);
+    final scheme = baseTheme.colorScheme;
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
 
     return Column(
@@ -1868,11 +1868,25 @@ class _QqSongShelfSection extends ConsumerWidget {
               horizontal: gutter,
               vertical: AppSpacing.md,
             ),
-            child: Text(
-              '加载失败：$error',
-              style: theme.typeScale.bodySmall.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '加载失败：$error',
+                    style: baseTheme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                M3EButton(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.sm,
+                  label: const Text('重试'),
+                  onPressed: () =>
+                      ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                ),
+              ],
             ),
           ),
           data: (List<rust.UiTrack> tracks) {
@@ -1891,46 +1905,39 @@ class _QqSongShelfSection extends ConsumerWidget {
                   220.0,
                   constraints.maxWidth - gutter * 2 - peek,
                 );
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.only(left: gutter, right: gutter),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      for (var col = 0; col < columns.length; col++) ...<Widget>[
-                        if (col > 0) const SizedBox(width: AppSpacing.md),
-                        SizedBox(
-                          width: columnWidth,
-                          child: AppSurface(
-                            level: AppSurfaceLevel.container,
-                            borderRadius: AppRadii.xlAll,
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                for (var row = 0; row < 3; row++) ...<Widget>[
-                                  if (row > 0)
-                                    const SizedBox(height: AppSpacing.xxs),
-                                  if (row < columns[col].length)
-                                    _QqShelfSongTile(
-                                      track: columns[col][row].$2,
-                                      onTap: () => ref
-                                          .read(playerProvider.notifier)
-                                          .load(
-                                            tracks,
-                                            columns[col][row].$1,
-                                            source: block.title,
-                                          ),
-                                    )
-                                  else
-                                    const SizedBox(height: 56),
-                                ],
-                              ],
-                            ),
+                return M3ETheme(
+                  data: baseTheme.copyWith(
+                    cardTheme: baseTheme.cardTheme.copyWith(
+                      carouselCardWidth: columnWidth,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.only(left: gutter),
+                    child: M3ECardGroup(
+                      layout: M3ECardGroupLayout.carousel,
+                      gap: AppSpacing.md,
+                      children: <Widget>[
+                        for (final column in columns)
+                          M3EList(
+                            itemCount: column.length,
+                            itemBuilder: (BuildContext context, int row) {
+                              final (trackIndex, track) = column[row];
+                              return M3EListItem(
+                                headline: track.title,
+                                supportingText: track.artist,
+                                leading: OnlineCover(
+                                  url: track.coverId,
+                                  size: 44,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                onTap: () => ref
+                                    .read(playerProvider.notifier)
+                                    .load(tracks, trackIndex, source: block.title),
+                              );
+                            },
                           ),
-                        ),
                       ],
-                    ],
+                    ),
                   ),
                 );
               },
@@ -1938,61 +1945,6 @@ class _QqSongShelfSection extends ConsumerWidget {
           },
         ),
       ],
-    );
-  }
-}
-
-class _QqShelfSongTile extends StatelessWidget {
-  const _QqShelfSongTile({required this.track, required this.onTap});
-
-  final rust.UiTrack track;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = M3ETheme.of(context);
-    final scheme = theme.colorScheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        borderRadius: AppRadii.smAll,
-        onTap: onTap,
-        child: SizedBox(
-          height: 56,
-          child: Row(
-            children: <Widget>[
-              OnlineCover(url: track.coverId, size: 44),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typeScale.bodyMedium.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      track.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typeScale.bodySmall.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
