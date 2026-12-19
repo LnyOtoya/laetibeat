@@ -1,13 +1,13 @@
 # Laetibeat Architecture
 
 > 最后更新：2026-12-19
-> 当前版本：`main` @ `v1.5.3`；`refactor/pages-features-layout` 已通过 PR #8 合入 `main`。当前工作分支 `feature/equalizer-10-band-presets`（未合入）集中完成播放音效扩展、无缝播放、淡入淡出重写与网络/LX 容错增强。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
+> 当前版本：`main` @ `v1.5.3`；`refactor/pages-features-layout` 已通过 PR #8 合入 `main`，`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`，当前在 `main` 上继续修复播放页视觉与移动端 MiniPlayer 交互。共享核心迁移评估后暂缓：当前只做 Flutter，不引入未使用的 Rust SDK 层；原型保留在 `feature/shared-core` 分支。`native` 已通过 PR #1 合入 `main`；`gomusic` 保留 go-music-api 实现（v1.0.2 时代），仅作回退。
 
 ## 0. 分支状态
 
 ```text
 main                  稳定线；v1.1.0 起在线音源为两个 Rust sidecar
-feature/equalizer-10-band-presets  当前工作分支：10 段 EQ/MSEB/响度/声场/低音/动态音效、无缝播放、afade 淡入淡出与网络/LX 容错（未合入 main）
+feature/equalizer-10-band-presets  10 段 EQ/MSEB/响度/声场/低音/动态音效、无缝播放、afade 淡入淡出与网络/LX 容错（已通过 PR #9 合入 main，保留）
 feature/shared-core   共享核心原型，评估后暂缓，未合入
 native                已合并 PR #1，保留历史
 gomusic               go-music-api 回退线，冻结
@@ -143,7 +143,8 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
   - 应用层：在线直链解析 / 打开 / 断点恢复失败指数退避重试（最多 3 次，间隔 500 / 1000 / 2000ms，重试时重新解析并清除洛雪直链缓存），全部失败后才自动跳过下一首。
   - 网易云 / QQ sidecar 未就绪时 `ModeHostController.waitUntilReady()` 等待启动；洛雪 `warmUp()` 可重试、跳过已 ready 源，`_resolveOnlineLxFallback` 等待 60s；洛雪直连与后备统一 `enforceHttps: true` 走 HTTPS-only 转发代理。
   - 鲁棒性限制：长曲目预取仍依赖打开时的直链有效期；后续可接入 `SourceResolver` 在真正打开 / 打开失败时刷新直链。
-- **USB DAC / 独占输出**：本分支暂不实现。`mpv_audio_kit` 提供 `setAudioExclusive` / `setAudioDriver` / `setAudioSampleRate` / `setAudioFormat` / `setAudioChannels` / `setAudioSpdif` 等能力：Windows WASAPI、macOS CoreAudio 可真正独占；Linux PipeWire 仅排他输出、仍可能重采样；Android `aaudio` 仅在 low-latency + Android 8.1+ 支持设备上请求独占，`audiotrack` 忽略；iOS 无效。后续如实现，建议按平台提示能力边界并补驱动、采样率/格式、缓冲区、直通等设置。
+- **USB DAC / 独占输出**：暂不实现。`mpv_audio_kit` 提供 `setAudioExclusive` / `setAudioDriver` / `setAudioSampleRate` / `setAudioFormat` / `setAudioChannels` / `setAudioSpdif` 等能力：Windows WASAPI、macOS CoreAudio 可真正独占；Linux PipeWire 仅排他输出、仍可能重采样；Android `aaudio` 仅在 low-latency + Android 8.1+ 支持设备上请求独占，`audiotrack` 忽略；iOS 无效。后续如实现，建议按平台提示能力边界并补驱动、采样率/格式、缓冲区、直通等设置。
+- **全屏播放页 Accent Canvas**：移动端全屏播放页通过 `PlaybackCoverScope(accentCanvas: true)` 从封面主色派生背景；亮色模式使用 HCT tone `24..76` 并按亮度选择黑/白前景，暗色模式使用 tone `18..34` 且固定白色前景，黑白封面使用中性灰（亮 `#E5E5E5` / 暗 `#1E1E1E`）。`_accentCanvasScheme` 将容器角色重映射为前景色叠加层：`surfaceContainerLow / Container / High / Highest` 为 8% / 14% / 20% / 26%，`secondaryContainer` 18%，`primaryContainer` 22%，`tertiaryContainer` 26%；暗色 Accent Canvas 的上一曲/下一曲使用 `surfaceContainerHigh`、播放/暂停使用 `surfaceContainerHighest`，前景为 `onSurface`。底部传输控制区不再套外层大圆角容器。
 
 ### 移动端导航
 
@@ -157,10 +158,10 @@ laetibeat_qq_host (GPL-3.0-only)     laetibeat_netease_host (MIT)
 - 键盘打开时底栏和 MiniPlayer 一起隐藏；搜索返回先收键盘，再回到上一个一级 tab。
 - 有正在播放的曲目时，MiniPlayer 在普通内容页面显示，不依赖底部导航栏是否显示。
 - MiniPlayer 当前为 80dp 播放器 shelf：封面、标题/歌手、上一首/播放暂停/下一首、2dp 进度线；点击或上拉打开现有全屏播放页。
-- `/settings` 及其子路由隐藏 MiniPlayer；全屏播放器也不显示 MiniPlayer，避免遮挡全屏播放控件。
+- `/settings` 及其子路由隐藏 MiniPlayer；全屏播放器视觉上不显示 MiniPlayer，但在播放器 route 展开期间通过 `Offstage` 保持其 State 挂载，避免上拉拖动中途卸载组件导致手势回调访问失效 `context` 或透明 route 无法 pop；减少动画设置缓存在 `didChangeDependencies`，折叠完成后正常 pop 路由。
 - 页面通过 `AppBottomInsetScope` 获取当前可见底部 chrome 的高度；没有底部导航时，MiniPlayer 仍保留系统底部安全区。
 - 后续 UI 皮肤可以改变导航栏和页面外观，但必须复用相同的目的地状态、root 路由栈和返回语义，不创建第二套移动端 Navigator。
-- Phase 2 已实现：MiniPlayer 上拉时通过共享 `PlayerSurfaceController` 驱动一张 top-anchored 的整页播放器上移；最外层 sheet 顶边跟手上移、底边在拖动前 30% 内快速下移覆盖导航栏，并通过 `PlaybackCoverScope` 使用封面派生取色作为不透明背景。由于 Shell 的导航栏位于 Navigator 之上，播放器 route 不能直接覆盖它，Shell 会按同一 `bottomProgress` 裁剪导航栏可见高度，使其视觉上被 sheet 覆盖。MiniPlayer shelf 作为页面头部从拖动开始逐渐淡出，进度 0.88 时完全透明；全屏内容从 0.30 开始淡入，0.50 到 30%，1.00 到 100%，后半段持续渐显。导航栏保持固定。展开使用 M3E spatial spring（`expressiveSpatialDefault` / 收起 `expressiveSpatialFast`），sheet 顶部圆角 24dp → 0、底部圆角 8dp → 0，并支持系统减少动画。封面作为全屏页的一部分随页面上移，不再使用独立共享封面层。MiniPlayer 与全屏封面共用 `coverShapeProvider`。全屏播放页内容区（底部控制区除外）可下拉收起；系统返回与播放页退出按钮也可回到 mini。队列第三 detent 从全屏页底部展开，使用 `M3EReorderableDismissibleList`：左滑仅移除队列项，右滑移至下一首播放，长按拖动排序；当前项删除后自动播放下一首。横向滑动切歌确认不做。播放页与歌词页 UI 保持不变。
+- Phase 2 已实现：MiniPlayer 上拉时通过共享 `PlayerSurfaceController` 驱动一张 top-anchored 的整页播放器上移；最外层 sheet 顶边跟手上移、底边在拖动前 30% 内快速下移覆盖导航栏，并通过 `PlaybackCoverScope` 使用封面派生取色作为不透明背景。由于 Shell 的导航栏位于 Navigator 之上，播放器 route 不能直接覆盖它，Shell 会按同一 `bottomProgress` 裁剪导航栏可见高度，使其视觉上被 sheet 覆盖。MiniPlayer shelf 作为页面头部从拖动开始逐渐淡出，进度 0.88 时完全透明；全屏内容从 0.30 开始淡入，0.50 到 30%，1.00 到 100%，后半段持续渐显。导航栏保持固定。展开使用 M3E spatial spring（`expressiveSpatialDefault` / 收起 `expressiveSpatialFast`），sheet 顶部圆角 24dp → 0、底部圆角 8dp → 0，并支持系统减少动画。封面作为全屏页的一部分随页面上移，不再使用独立共享封面层。MiniPlayer 与全屏封面共用 `coverShapeProvider`。全屏播放页内容区（底部控制区除外）可下拉收起；系统返回与播放页退出按钮也可回到 mini。队列第三 detent 从全屏页底部展开，使用 `M3EReorderableDismissibleList`：左滑仅移除队列项，右滑移至下一首播放，长按拖动排序；当前项删除后自动播放下一首。横向滑动切歌确认不做。播放页与歌词页基础布局保持不变，底部传输控制区不套外层大圆角容器。
 
 ### UI
 

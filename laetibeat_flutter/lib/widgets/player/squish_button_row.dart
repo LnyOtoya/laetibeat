@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 
@@ -30,6 +30,7 @@ class SquishButtonRow extends StatefulWidget {
     this.haptic = M3EHapticFeedback.none,
     this.roundBase = 80,
     this.buttonHeight = 80,
+    this.useDarkSurface = false,
   });
 
   /// 播放中(true)时中间按钮显示"暂停"
@@ -55,6 +56,9 @@ class SquishButtonRow extends StatefulWidget {
 
   /// 整行按钮高度。
   final double buttonHeight;
+
+  /// 深色 Accent Canvas 下使用暗色容器底，而不是高对比前景色底。
+  final bool useDarkSurface;
 
   @override
   State<SquishButtonRow> createState() => _SquishButtonRowState();
@@ -249,6 +253,14 @@ class _SquishButtonRowState extends State<SquishButtonRow>
     required M3EColorScheme scheme,
   }) {
     final enabled = _enabled(index);
+    final bool darkSurface =
+        widget.useDarkSurface && scheme.brightness == Brightness.dark;
+    final Color enabledBackground = label == null
+        ? (darkSurface ? scheme.surfaceContainerHigh : scheme.primary)
+        : (darkSurface ? scheme.surfaceContainerHighest : scheme.tertiary);
+    final Color enabledForeground = label == null
+        ? (darkSurface ? scheme.onSurface : scheme.onPrimary)
+        : (darkSurface ? scheme.onSurface : scheme.onTertiary);
     // GestureDetector 持有手势(驱动 squish 动画),按钮只做视觉;
     // IgnorePointer 阻止按钮抢夺手势,behavior opaque 保证外层仍被命中。
     final Widget visual = label == null
@@ -269,13 +281,13 @@ class _SquishButtonRowState extends State<SquishButtonRow>
                 if (states.contains(WidgetState.disabled)) {
                   return scheme.onSurface.withValues(alpha: 0.12);
                 }
-                return scheme.primary;
+                return enabledBackground;
               }),
               foregroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.disabled)) {
                   return scheme.onSurface.withValues(alpha: 0.38);
                 }
-                return scheme.onPrimary;
+                return enabledForeground;
               }),
             ),
           )
@@ -290,13 +302,13 @@ class _SquishButtonRowState extends State<SquishButtonRow>
                 if (states.contains(WidgetState.disabled)) {
                   return scheme.onSurface.withValues(alpha: 0.12);
                 }
-                return scheme.tertiary;
+                return enabledBackground;
               }),
               foregroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.disabled)) {
                   return scheme.onSurface.withValues(alpha: 0.38);
                 }
-                return scheme.onTertiary;
+                return enabledForeground;
               }),
             ),
             onPressed: enabled ? () {} : null,

@@ -29,6 +29,7 @@
 
 ### Changed
 
+- 播放页 Accent Canvas 视觉调整：提高 `surfaceContainer*` / `secondaryContainer` / `primaryContainer` / `tertiaryContainer` 等容器叠加比例，解决鲜艳封面下喜欢/歌词、随机/循环、队列/更多等按钮底色过淡的问题；移除底部控制区外围的大圆角容器；暗色模式改用低明度封面色背景（HCT tone 18–34）与白色前景，上一曲/下一曲/播放暂停按钮改用暗色容器底。
 - 结构调整：`pages` 按 Expressive/Spotify 与 desktop/mobile 收拢；`features` 承载共享业务 Provider；皮肤负责根主题与导航外观；`app_size.dart` 统一窗口断点；Expressive 与 Spotify 主题/设计 token 分离，保留旧桌面实现为历史页面而非默认入口。
 - Spotify 桌面皮肤入口固定为 `MockSpotifyShell`；设置页“Mock 预览”只切换数据来源（真实 Provider / `mock_data`），不再切换两套壳；旧 `SpotifyShell` 保留但不再挂载。
 - 桌面 Transfer 从三步简化 Mock 扩展为选择 → 导入中（进度/停止/继续）→ 结果（统计/未找到/待确认）；桌面设置页扩展播放/显示/导入存储/预览分组；补齐本地、Subsonic 与洛雪后备/解析源配置。
@@ -56,6 +57,8 @@
 
 ### Fixed
 
+- 修复移动端 MiniPlayer 上拉后松手出现 `This widget has been unmounted...` 且播放器透明 route 残留导致整个界面无法操作的问题：播放器 route 展开期间以 `Offstage` 保持 MiniPlayer 挂载，缓存减少动画设置，折叠完成后正常 pop 路由。
+- 修复暗色模式下全屏播放页 Accent Canvas 仍使用亮色明度范围导致背景不跟随暗色主题的问题；暗色 Accent Canvas 的上一曲/下一曲/播放暂停按钮背景同步改为暗色容器。
 - 修复 Spotify Mock 桌面壳窄窗口布局溢出与多尺寸稳定性问题；修复 `materialTapTargetSize` 导致的播放器条溢出。
 - 修复歌单/专辑/艺术家真实数据在 Mock 壳中的映射、封面显示、收藏/关注状态刷新、歌词平台 ID 解析与艺术家 ID 映射问题。
 - 修复 Transfer 页面流程状态与导入进度展示。
@@ -80,7 +83,7 @@
 ### Verified
 
 - Android 真机：划掉 App 后后台继续播放正常，自动切换下一首正常。
-- `flutter test`（2026-12-19）：128 passed，1 skipped；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过。
+- `flutter test`（2026-12-19）：133 passed，1 skipped（含 MiniPlayer 手势、Accent Canvas 亮/暗色与暗色传输按钮回归测试）；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过。
 - 静态检查、单元测试、Linux debug 构建、Android debug 构建通过（历史构建验证）。
 
 ## [1.5.3] - 2026-12-11

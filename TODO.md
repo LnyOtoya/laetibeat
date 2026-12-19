@@ -1,11 +1,11 @@
 # Laetibeat 项目蓝图
 
 > 最后更新：2026-12-19
-> 当前阶段：`main` 稳定线，版本 `1.5.3`；当前工作分支 `feature/equalizer-10-band-presets`（未合入 main），完成播放音效体系、无缝播放、淡入淡出与网络/LX 容错增强。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
+> 当前阶段：`main` 稳定线，版本 `1.5.3`；`feature/equalizer-10-band-presets` 已通过 PR #9 合入 `main`，当前在 `main` 上继续完成播放页视觉、暗色模式与移动端 MiniPlayer 交互修复。在线音源使用 QQMusicApi-rs + ncm-api-rs 的 Rust 原生 sidecar；`gomusic` 分支保留 go-music-api 实现作为历史回退。
 >
 > **重要**：本文件下方涉及「网易云 Node API」「`laetibeat_netease`」「网易云 Provider」「go-music-api host」的条目是历史记录；`main` 已移除旧实现。native 设计见 `docs/native-modes-migration.md`，当前页面矩阵见 `docs/mode-pages.md`。
 
-## 2026-12-19 播放音效与稳定性增强（feature/equalizer-10-band-presets）
+## 2026-12-19 播放音效与稳定性增强（feature/equalizer-10-band-presets，已合并 PR #9）
 
 - [x] 十段图形均衡器（31Hz–16kHz，±12 dB），每页 5 段横向滑动，预设 Flat / Bass Boost / Vocal / Treble Boost，支持重置与持久化
 - [x] MSEB 风格参数调音：10 滑块 + Flat / Vocal / Warm / Bright 预设，与十段均衡器互斥
@@ -18,9 +18,12 @@
 - [x] 网络波动与洛雪后备容错：mpv 网络超时 / 缓存 / Demuxer / 重连配置；解析 / 打开 / 断点恢复指数退避重试；sidecar 启动等待；洛雪预热可重试、等待 60s、直连统一 HTTPS 代理
 - [x] 修复 QQ 曲目统计误记为本地、gapless 统计丢失、淡出与无缝冲突、洛雪后备 12s 提前超时、旧预取 token 竞态等问题
 - [x] 应用启动时自动应用已持久化的音效设置（均衡器/MSEB/响度/低音/声场/动态）
-- [x] 单元测试与静态检查通过（`flutter test` 128 passed, 1 skipped；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过）
+- [x] 修复移动端 MiniPlayer 上拉松手后 `State` 已卸载异常与透明 route 残留导致的界面卡死；播放器 route 期间以 `Offstage` 保持 MiniPlayer 挂载
+- [x] 播放页 Accent Canvas 容器层次增强，修复喜欢/歌词、随机/循环、队列/更多按钮背景过淡；移除底部控制区外层大圆角容器
+- [x] 播放页暗色模式 Accent Canvas 背景（tone 18–34）与上一曲/下一曲/播放暂停按钮暗色容器适配
+- [x] 单元测试与静态检查通过（`flutter test` 133 passed, 1 skipped；改动文件 `flutter analyze` 无问题；`cargo check --workspace` 通过）
 - [ ] 真机听感验证：本地 FLAC / 在线流 / Subsonic 下淡入淡出、空间氛围、环绕声和动态控制的实际听感与 seek 行为
-- [ ] 后续可选：`SourceResolver` 在真正打开时刷新洛雪长曲目过期直链；Crossfeed 耳机交叉馈送；USB DAC 独占输出（本分支暂缓）
+- [ ] 后续可选：`SourceResolver` 在真正打开时刷新洛雪长曲目过期直链；Crossfeed 耳机交叉馈送；USB DAC 独占输出（暂缓）
 
 ## 2026-12-14 全平台播放引擎迁移到 mpv_audio_kit（feature/mpv-audio-kit）
 

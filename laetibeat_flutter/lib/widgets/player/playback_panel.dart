@@ -708,6 +708,10 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
                     onNext: notifier.next,
                     roundBase: _showLyrics ? 80 : 86,
                     buttonHeight: _showLyrics ? 80 : 88,
+                    useDarkSurface:
+                        scheme.brightness == Brightness.dark &&
+                        PlaybackAccentColors.maybeOf(context)?.background !=
+                            null,
                   ),
                 ),
               ),
@@ -838,7 +842,7 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
   /// ClipRect 剪裁溢出,因此既能下滑又真正释放空间
   /// (不是仅用 Transform 把控件绘到屏幕外、仍占着原来的空白)。
   Widget _collapsibleControls(Widget child) {
-    final content = TweenAnimationBuilder<double>(
+    return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 1, end: _lyricsImmersive ? 0 : 1),
       duration: kSectionAnimDuration,
       curve: kSectionAnimCurve,
@@ -853,18 +857,6 @@ class _PlaybackPanelState extends ConsumerState<PlaybackPanel> {
         );
       },
       child: child,
-    );
-    if (_showLyrics) return content;
-    final theme = M3ETheme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      margin: EdgeInsets.only(top: theme.spacing.sm),
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(32),
-      ),
-      child: content,
     );
   }
 
@@ -1033,10 +1025,16 @@ class PlaybackCoverScope extends ConsumerWidget {
               : const Color(0xFF000000);
         } else {
           // Avoid pure black/white accent backgrounds even for colorful art.
+          // Dark mode must stay on a low tone instead of reusing the light
+          // clamp range (dark Material schemes expose a light primary tone).
           final hct = mcu.Hct.fromInt(coverScheme.primary.toARGB32());
-          final double tone = hct.tone.clamp(24.0, 76.0);
+          final double tone = brightness == Brightness.dark
+              ? hct.tone.clamp(18.0, 34.0)
+              : hct.tone.clamp(24.0, 76.0);
           accentBg = Color(mcu.Hct.from(hct.hue, hct.chroma, tone).toInt());
-          accentFg = accentBg.computeLuminance() > 0.5
+          accentFg = brightness == Brightness.dark
+              ? const Color(0xFFFFFFFF)
+              : accentBg.computeLuminance() > 0.5
               ? const Color(0xFF000000)
               : const Color(0xFFFFFFFF);
         }
@@ -1178,9 +1176,10 @@ class PlaybackAccentColors extends InheritedWidget {
 }
 
 /// Remaps the artwork scheme onto an accent canvas: primary becomes the
-/// foreground and surface containers become subtle blends over the artwork
-/// primary background. This keeps existing playback controls readable without
-/// changing their layout.
+/// foreground and surface containers become readable blends over the artwork
+/// primary background. Selection-style M3E buttons use `surfaceContainer` or
+/// `secondaryContainer` as their unselected fill, so those layers need enough
+/// separation from the vivid surface to remain visible.
 M3EColorScheme _accentCanvasScheme(
   M3EColorScheme base, {
   Color? background,
@@ -1193,35 +1192,35 @@ M3EColorScheme _accentCanvasScheme(
   return base.copyWith(
     primary: fg,
     onPrimary: bg,
-    primaryContainer: blend(0.16),
+    primaryContainer: blend(0.22),
     onPrimaryContainer: fg,
     secondary: fg,
     onSecondary: bg,
-    secondaryContainer: blend(0.10),
+    secondaryContainer: blend(0.18),
     onSecondaryContainer: fg,
     tertiary: fg,
     onTertiary: bg,
-    tertiaryContainer: blend(0.20),
+    tertiaryContainer: blend(0.26),
     onTertiaryContainer: fg,
     surface: bg,
     onSurface: fg,
     onSurfaceVariant: blend(0.76),
     surfaceContainerLowest: bg,
-    surfaceContainerLow: bg,
-    surfaceContainer: blend(0.04),
-    surfaceContainerHigh: blend(0.08),
-    surfaceContainerHighest: blend(0.12),
+    surfaceContainerLow: blend(0.08),
+    surfaceContainer: blend(0.14),
+    surfaceContainerHigh: blend(0.20),
+    surfaceContainerHighest: blend(0.26),
     surfaceDim: bg,
-    surfaceBright: blend(0.12),
+    surfaceBright: blend(0.22),
     inverseSurface: fg,
     onInverseSurface: bg,
     inversePrimary: bg,
     outline: blend(0.50),
-    outlineVariant: blend(0.24),
+    outlineVariant: blend(0.30),
     surfaceTint: fg,
     emphasis: fg,
     onEmphasis: bg,
-    surfaceStrong: blend(0.12),
+    surfaceStrong: blend(0.24),
     onSurfaceStrong: fg,
     outlineStrong: blend(0.60),
   );

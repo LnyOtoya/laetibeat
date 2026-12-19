@@ -37,12 +37,16 @@ class MiniPlayer extends ConsumerStatefulWidget {
 
 class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   bool _surfaceOpen = false;
+  bool _reduceMotion = false;
 
-  bool get _reduceMotion =>
-      MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+  }
 
   void _ensureSurface() {
-    if (_surfaceOpen) return;
+    if (_surfaceOpen || !mounted) return;
     _surfaceOpen = true;
     final RenderObject? renderObject = context.findRenderObject();
     if (renderObject is RenderBox && renderObject.hasSize) {
@@ -65,8 +69,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   }
 
   Future<void> _closeSurface() async {
-    await widget.controller.collapse(reduceMotion: _reduceMotion);
-    if (!mounted || !_surfaceOpen) return;
+    final bool reduceMotion = _reduceMotion;
+    await widget.controller.collapse(reduceMotion: reduceMotion);
+    if (!_surfaceOpen) return;
     _surfaceOpen = false;
     final navigator = mobileRootNavigatorKey.currentState;
     if (navigator != null && navigator.canPop()) {

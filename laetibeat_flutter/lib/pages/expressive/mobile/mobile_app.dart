@@ -186,6 +186,13 @@ class _MobileShellState extends ConsumerState<MobileShell>
             _showNavigationBar(routeName) && !keyboardOpen;
         final bool showMiniPlayer =
             hasTrack && _showMiniPlayer(routeName) && !keyboardOpen;
+        // 播放页展开期间保留 MiniPlayer 的 State：拖动上拉时 route 会先入栈，
+        // 若此时卸载 MiniPlayer，正在进行的指针手势会落到已销毁的 State 上，
+        // 并在松手时因无法访问 context 或无法 pop route 卡住整个界面。
+        final bool keepMiniPlayerMounted =
+            hasTrack &&
+            !keyboardOpen &&
+            (showMiniPlayer || routeName == MobileRoutes.playback);
 
         final M3ENavigationBar? navBar = showNavigationBar
             ? M3ENavigationBar(
@@ -216,7 +223,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
         final double chromeHeight = navigationBarHeight + miniPlayerHeight;
 
         Widget? miniPlayer;
-        if (showMiniPlayer) {
+        if (keepMiniPlayerMounted) {
           miniPlayer = MiniPlayer(
             controller: _playerSurfaceController,
             standalone: !showNavigationBar,
@@ -229,7 +236,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
         final body = Stack(
           children: <Widget>[
             Positioned.fill(child: widget.child),
-            if (showNavigationBar || showMiniPlayer)
+            if (showNavigationBar || keepMiniPlayerMounted)
               Positioned(
                 left: 0,
                 right: 0,
@@ -262,9 +269,12 @@ class _MobileShellState extends ConsumerState<MobileShell>
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
                           if (miniPlayer != null)
-                            Opacity(
-                              opacity: progress > 0.001 ? 0 : 1,
-                              child: miniPlayer,
+                            Offstage(
+                              offstage: !showMiniPlayer,
+                              child: Opacity(
+                                opacity: progress > 0.001 ? 0 : 1,
+                                child: miniPlayer,
+                              ),
                             ),
                           if (showNavigationBar)
                             ClipRect(
