@@ -578,58 +578,57 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: bodySmall.copyWith(color: scheme.onSurface),
                       ),
-                    if (isQq) ...<Widget>[
-                      if (gender.isNotEmpty ||
-                          constellation.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: AppSpacing.xs),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: <Widget>[
-                            if (gender.isNotEmpty && gender != '未知')
-                              _ProfileMetaBlock(
-                                label: gender,
-                                kind: M3EShapeKind.pill,
-                                background: scheme.secondaryContainer,
-                                foreground: scheme.onSecondaryContainer,
-                              ),
-                            if (constellation.isNotEmpty)
-                              _ProfileMetaBlock(
-                                label: constellation,
-                                kind: M3EShapeKind.cookie4Sided,
-                                background: scheme.tertiaryContainer,
-                                foreground: scheme.onTertiaryContainer,
-                              ),
-                          ],
-                        ),
-                      ],
-                      if (location.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: AppSpacing.xs),
-                        SizedBox(
-                          width: double.infinity,
-                          child: M3ECard(
-                            variant: M3ECardVariant.filled,
-                            color: scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(AppRadii.xl),
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            child: Text(
-                              'IP属地：$location',
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.typeScale.titleSmall.copyWith(
-                                color: scheme.onPrimaryContainer,
-                                fontWeight: FontWeight.w600,
-                              ),
+                    if (isQq &&
+                        (gender.isNotEmpty ||
+                            constellation.isNotEmpty)) ...<Widget>[
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: <Widget>[
+                          if (gender.isNotEmpty && gender != '未知')
+                            _ProfileMetaBlock(
+                              label: gender,
+                              kind: M3EShapeKind.pill,
+                              background: scheme.secondaryContainer,
+                              foreground: scheme.onSecondaryContainer,
                             ),
-                          ),
-                        ),
-                      ],
+                          if (constellation.isNotEmpty)
+                            _ProfileMetaBlock(
+                              label: constellation,
+                              kind: M3EShapeKind.cookie4Sided,
+                              background: scheme.tertiaryContainer,
+                              foreground: scheme.onTertiaryContainer,
+                            ),
+                        ],
+                      ),
                     ],
                   ],
                 ),
               ),
             ],
           ),
+          if (isQq && location.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              width: double.infinity,
+              child: M3ECard(
+                variant: M3ECardVariant.filled,
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(AppRadii.xl),
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Text(
+                  'IP属地：$location',
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typeScale.titleMedium.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           M3EButtonGroup(
             type: M3EButtonGroupType.connected,
@@ -758,20 +757,28 @@ class _ProfileMetaBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
-    return M3EShapeContainer(
-      kind: kind,
-      color: background,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xs,
-        ),
-        child: Text(
-          label,
-          style: theme.typeScale.labelMedium.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w600,
-            height: 1.25,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 56, minHeight: 40),
+      child: M3EShapeContainer(
+        kind: kind,
+        color: background,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: theme.typeScale.bodyMedium.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+              ),
+            ),
           ),
         ),
       ),
