@@ -1925,60 +1925,72 @@ class _QqSongShelfSection extends ConsumerWidget {
                   220.0,
                   constraints.maxWidth - gutter * 2 - peek,
                 );
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(horizontal: gutter),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      for (final column in columns)
-                        Padding(
-                          padding: const EdgeInsets.only(right: AppSpacing.md),
-                          child: SizedBox(
-                            width: columnWidth,
-                            child: M3EList(
-                              itemCount: column.length,
-                              itemBuilder: (BuildContext context, int row) {
-                                final (trackIndex, track) = column[row];
-                                final trackId = onlinePlatformId(track);
-                                final isLiked = likedIds.contains(trackId);
-                                return M3EListItem(
-                                  headline: track.title,
-                                  supportingText: track.artist,
-                                  leading: OnlineCover(
-                                    url: track.coverId,
-                                    size: 52,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  trailing: M3EIconButton(
-                                    variant: M3EIconButtonVariant.standard,
-                                    size: M3EIconButtonSize.sm,
-                                    icon: const Icon(
-                                      M3EIcons.favorite_border,
-                                      size: 20,
+                final compactListTheme = baseTheme.listTheme.copyWith(
+                  item: baseTheme.listTheme.item.copyWith(
+                    verticalPadding: 6,
+                    twoLineHeight: 64,
+                    minHeight: 64,
+                    horizontalPadding: 10,
+                    gap: 8,
+                  ),
+                );
+                return M3ETheme(
+                  data: baseTheme.copyWith(listTheme: compactListTheme),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: gutter),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (final column in columns)
+                          Padding(
+                            padding: const EdgeInsets.only(right: AppSpacing.md),
+                            child: SizedBox(
+                              width: columnWidth,
+                              child: M3EList(
+                                itemCount: column.length,
+                                itemBuilder: (BuildContext context, int row) {
+                                  final (trackIndex, track) = column[row];
+                                  final trackId = onlinePlatformId(track);
+                                  final isLiked = likedIds.contains(trackId);
+                                  return M3EListItem(
+                                    headline: track.title,
+                                    supportingText: track.artist,
+                                    leading: OnlineCover(
+                                      url: track.coverId,
+                                      size: 52,
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
-                                    selectedIcon: const Icon(
-                                      M3EIcons.favorite,
-                                      size: 20,
-                                    ),
-                                    isSelected: isLiked,
-                                    tooltip: isLiked ? '取消喜欢' : '添加到我喜欢',
-                                    onPressed: () =>
-                                        _toggleFavorite(context, ref, track),
-                                  ),
-                                  onTap: () => ref
-                                      .read(playerProvider.notifier)
-                                      .load(
-                                        tracks,
-                                        trackIndex,
-                                        source: block.title,
+                                    trailing: M3EIconButton(
+                                      variant: M3EIconButtonVariant.standard,
+                                      size: M3EIconButtonSize.sm,
+                                      icon: const Icon(
+                                        M3EIcons.favorite_border,
+                                        size: 20,
                                       ),
-                                );
-                              },
+                                      selectedIcon: const Icon(
+                                        M3EIcons.favorite,
+                                        size: 20,
+                                      ),
+                                      isSelected: isLiked,
+                                      tooltip: isLiked ? '取消喜欢' : '添加到我喜欢',
+                                      onPressed: () =>
+                                          _toggleFavorite(context, ref, track),
+                                    ),
+                                    onTap: () => ref
+                                        .read(playerProvider.notifier)
+                                        .load(
+                                          tracks,
+                                          trackIndex,
+                                          source: block.title,
+                                        ),
+                                  );
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
