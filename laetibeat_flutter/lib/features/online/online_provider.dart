@@ -1994,6 +1994,7 @@ Future<void> onlineSetPlaylistTrack(
     if (decoded is! Map || decoded['code'] != 200) {
       throw StateError(decoded is Map ? '${decoded['msg']}' : '歌单操作失败');
     }
+    await onlineClearCache(ref);
     ref.invalidate(onlinePlaylistTracksPageProvider);
     ref.invalidate(onlinePlaylistMetaProvider);
   } finally {
@@ -2054,6 +2055,7 @@ Future<void> onlineRenameNeteasePlaylist(
     <String, String>{'id': playlistId, 'name': name},
     failureLabel: '修改歌单失败',
   );
+  await onlineClearCache(ref);
   ref.invalidate(onlineCreatedPlaylistsPageProvider);
   ref.invalidate(onlinePlaylistMetaProvider);
 }
@@ -2070,6 +2072,7 @@ Future<void> onlineUpdateNeteasePlaylist(
     <String, String>{'id': playlistId, 'name': name, 'desc': description},
     failureLabel: '修改歌单失败',
   );
+  await onlineClearCache(ref);
   ref.invalidate(onlineCreatedPlaylistsPageProvider);
   ref.invalidate(onlinePlaylistMetaProvider);
 }
@@ -2084,6 +2087,7 @@ Future<void> onlineDeleteNeteasePlaylist(
     <String, String>{'id': playlistId},
     failureLabel: '删除歌单失败',
   );
+  await onlineClearCache(ref);
   ref.invalidate(onlineCreatedPlaylistsPageProvider);
   ref.invalidate(onlineCollectedPlaylistsPageProvider);
   ref.invalidate(onlinePlaylistTracksPageProvider);

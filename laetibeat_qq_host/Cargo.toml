@@ -11,6 +11,7 @@ name = "laetibeat_qq_host"
 path = "src/main.rs"
 
 [dependencies]
+laetibeat_host_cache = { path = "../laetibeat_host_cache" }
 qqmusic-api = { git = "https://github.com/jinzhongjia/QQMusicApi-rs", rev = "9423b686aaf462b69fc8667531798f4d3e1435e3", package = "qqmusic-api" }
 axum = "0.8"
 base64 = "0.22"

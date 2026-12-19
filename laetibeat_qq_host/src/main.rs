@@ -8,20 +8,21 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
-use axum::http::{header::AUTHORIZATION, StatusCode};
+use axum::http::{header::AUTHORIZATION, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
+use laetibeat_host_cache::{cache_response, CacheConfig, DiskCache};
 use qqmusic_api::models::base::{photo_new_cover_url, CoverSize, Song};
 use qqmusic_api::models::login::{QrCode, QrCodeLoginEvent, QrLoginType};
 use qqmusic_api::models::private_message::{PrivateMessageInfo, PrivateMessageUser};
 use qqmusic_api::models::recommend::{RecommendNiche, RecommendShelf};
 use qqmusic_api::models::search::{AlbumSearch, SingerSearch, SongListSearch};
-use qqmusic_api::models::songlist::GetSonglistDetailResponse;
 use qqmusic_api::models::singer::{AlbumBrief, SimilarSinger};
+use qqmusic_api::models::songlist::GetSonglistDetailResponse;
 use qqmusic_api::models::user::{
     RelationUser, UserFavAlbumItem, UserFavSonglistItem, UserPlaylistSummary,
 };
@@ -49,6 +50,7 @@ const SONG_SHELF_PREFIX: &str = "songshelf:";
 struct HostState {
     client: Client,
     image_client: reqwest::Client,
+    cache: Arc<DiskCache>,
     token: String,
     credential_path: PathBuf,
     qr_sessions: Mutex<HashMap<String, QrCode>>,
@@ -82,6 +84,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let credential_path = data_dir.join("credential.json");
     let device_path = data_dir.join("device.json");
+    let cache_dir = data_dir.join("cache");
+    fs::create_dir_all(&cache_dir)?;
 
     let mut builder = Client::builder().device_path(device_path);
     if let Ok(text) = fs::read_to_string(&credential_path) {
@@ -114,9 +118,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(HostState {
         client,
         image_client,
+        cache: Arc::new(DiskCache::new(cache_dir)),
         token,
         credential_path,
         qr_sessions: Mutex::new(HashMap::new()),
+    });
+    let cache_config = Arc::new(CacheConfig {
+        cache: Arc::clone(&state.cache),
+        should_cache: should_cache_request,
     });
 
     let app = Router::new()
@@ -190,6 +199,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/ranking/hot", get(hot_songs))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         .layer(middleware::from_fn(log_request))
+        .layer(middleware::from_fn_with_state(
+            Arc::clone(&cache_config),
+            cache_response,
+        ))
         .layer(middleware::from_fn_with_state(
             Arc::clone(&state),
             authorize,
@@ -288,8 +301,47 @@ async fn image_proxy(
     Ok(response)
 }
 
-async fn clear_cache() -> ApiResult {
+async fn clear_cache(State(state): State<SharedState>) -> ApiResult {
+    state.cache.clear().await;
     Ok(Json(json!({ "code": 200, "msg": "ok", "data": null })))
+}
+
+fn should_cache_request(method: &Method, path: &str, query: Option<&str>) -> bool {
+    if method != Method::GET || !path.starts_with("/api/v1/") {
+        return false;
+    }
+    if path == "/api/v1/image"
+        || path == "/api/v1/music/url"
+        || path.starts_with("/api/v1/user/")
+        || path == "/api/v1/playlist/user"
+        || path == "/api/v1/playlist/status"
+        || path == "/api/v1/playlist/meta"
+        || path == "/api/v1/artist/sublist"
+        || path == "/api/v1/artist/follow/count"
+        || path == "/api/v1/artist/similar"
+        || path.starts_with("/api/v1/msg/")
+        || path == "/api/v1/album/sublist"
+        || path == "/api/v1/album/meta"
+        || path == "/api/v1/album/status"
+        || path.starts_with("/api/v1/login/")
+        || path.starts_with("/api/v1/system/")
+    {
+        return false;
+    }
+    // The liked playlist is virtual and changes on every like/unlike.
+    if path == "/api/v1/playlist/detail" && query_has_id(query, "liked") {
+        return false;
+    }
+    true
+}
+
+fn query_has_id(query: Option<&str>, expected: &str) -> bool {
+    query.is_some_and(|query| {
+        query.split('&').any(|pair| {
+            pair.split_once('=')
+                .is_some_and(|(key, value)| key == "id" && value == expected)
+        })
+    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -493,12 +545,7 @@ async fn qr_create_compat(
     let login_type = match source.as_str() {
         "qq" => QrLoginType::Qq,
         "qq_wx" => QrLoginType::Wx,
-        _ => {
-            return Err(api_error(
-                StatusCode::NOT_FOUND,
-                "unknown QQ login source",
-            ))
-        }
+        _ => return Err(api_error(StatusCode::NOT_FOUND, "unknown QQ login source")),
     };
     let (key, mimetype, image) = create_qr_data(&state, login_type).await?;
     Ok(Json(json!({
@@ -595,6 +642,7 @@ async fn check_qr_data(
             })?;
             save_credential(&state.credential_path, &credential)?;
             state.client.set_credential(credential);
+            state.cache.clear().await;
             state.qr_sessions.lock().await.remove(identifier);
             ("success", "登录成功", true)
         }
@@ -629,6 +677,7 @@ async fn logout(State(state): State<SharedState>, AxumPath(source): AxumPath<Str
         })?;
     }
     state.client.set_credential(Credential::default());
+    state.cache.clear().await;
     Ok(Json(json!({ "code": 200, "msg": "ok", "data": null })))
 }
 
@@ -903,12 +952,7 @@ async fn fetch_home_shelves(
     for page in 1..=4 {
         let response = client
             .recommend()
-            .get_home_feed(
-                page,
-                if page == 1 { 0 } else { 1 },
-                s_num,
-                v_cache.clone(),
-            )
+            .get_home_feed(page, if page == 1 { 0 } else { 1 }, s_num, v_cache.clone())
             .await
             .map_err(upstream_error)?;
         let raw_count = response.shelves.len();
@@ -1020,8 +1064,7 @@ async fn resolve_songs_by_numeric_ids(
 }
 
 fn is_daily30_card(card: &Value) -> bool {
-    first_i64(card, &["type"]) == Some(500)
-        && first_i64(card, &["subtype"]) == Some(510)
+    first_i64(card, &["type"]) == Some(500) && first_i64(card, &["subtype"]) == Some(510)
 }
 
 fn map_daily_card(card: &Value) -> Value {
@@ -1253,12 +1296,7 @@ async fn daily_songs(State(state): State<SharedState>) -> ApiResult {
         if songs.len() >= 30 {
             break;
         }
-        let response = match state
-            .client
-            .recommend()
-            .get_radar_recommend(page)
-            .await
-        {
+        let response = match state.client.recommend().get_radar_recommend(page).await {
             Ok(response) => response,
             Err(error) => {
                 tracing::warn!("QQ daily30 radar page {page} failed: {error}");
@@ -1652,7 +1690,10 @@ async fn set_playlist_favorite(
             .map_err(upstream_error)?
     };
     if !changed {
-        return Err(api_error(StatusCode::BAD_GATEWAY, "QQ 音乐未接受歌单收藏操作"));
+        return Err(api_error(
+            StatusCode::BAD_GATEWAY,
+            "QQ 音乐未接受歌单收藏操作",
+        ));
     }
     Ok(ok(json!({ "collected": collected })))
 }
@@ -1857,11 +1898,7 @@ async fn album_detail(
         .await
         .map_err(upstream_error)?;
     Ok(ok(Value::Array(
-        response
-            .song_list
-            .iter()
-            .map(map_song)
-            .collect::<Vec<_>>(),
+        response.song_list.iter().map(map_song).collect::<Vec<_>>(),
     )))
 }
 
@@ -2006,7 +2043,10 @@ async fn set_album_favorite(
             .map_err(upstream_error)?
     };
     if !response.success() {
-        return Err(api_error(StatusCode::BAD_GATEWAY, "QQ 音乐未接受专辑收藏操作"));
+        return Err(api_error(
+            StatusCode::BAD_GATEWAY,
+            "QQ 音乐未接受专辑收藏操作",
+        ));
     }
     Ok(ok(json!({ "collected": collected })))
 }
@@ -2122,11 +2162,7 @@ fn qq_account_type(base: &Value, info: &Value) -> String {
     }
 }
 
-fn collect_qq_certification(
-    item: &Value,
-    out: &mut Vec<Value>,
-    seen: &mut HashSet<String>,
-) {
+fn collect_qq_certification(item: &Value, out: &mut Vec<Value>, seen: &mut HashSet<String>) {
     let title = first_string(item, &["Title", "title"]).trim().to_string();
     let icon_url = normalize_https(&first_string(item, &["IconURL", "icon_url"]));
     if title.is_empty() && icon_url.is_empty() {
@@ -2199,7 +2235,10 @@ fn qq_decorations(base: &Value) -> Vec<String> {
             out.push("个性名片".to_string());
         }
     }
-    if !first_string(base, &["BackgroundImageVideoURL"]).trim().is_empty() {
+    if !first_string(base, &["BackgroundImageVideoURL"])
+        .trim()
+        .is_empty()
+    {
         out.push("动态背景".to_string());
     }
     out
@@ -2249,9 +2288,7 @@ fn map_qq_genres(raw: &str) -> Vec<String> {
 fn split_qq_identity(raw: &str) -> Vec<String> {
     raw.split([',', '，', '/', '|'])
         .map(str::trim)
-        .filter(|item| {
-            !item.is_empty() && !item.chars().all(|ch| ch.is_ascii_digit() || ch == '-')
-        })
+        .filter(|item| !item.is_empty() && !item.chars().all(|ch| ch.is_ascii_digit() || ch == '-'))
         .map(str::to_string)
         .collect()
 }
@@ -2394,11 +2431,7 @@ async fn user_detail(
     let cred = require_login(&state.client)?;
     let uid = resolve_euin(
         &cred,
-        params
-            .uid
-            .as_deref()
-            .or(params.id.as_deref())
-            .unwrap_or(""),
+        params.uid.as_deref().or(params.id.as_deref()).unwrap_or(""),
     );
     let homepage = fetch_homepage_info(
         &state,
@@ -2447,11 +2480,7 @@ async fn user_detail(
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    let followed = info
-        .get("IsFollowed")
-        .and_then(Value::as_i64)
-        .unwrap_or(0)
-        != 0;
+    let followed = info.get("IsFollowed").and_then(Value::as_i64).unwrap_or(0) != 0;
     Ok(ok(json!({
         "user": {
             "id": uid,
@@ -2534,7 +2563,11 @@ async fn relation_list(
     };
     let response = paged.await.map_err(upstream_error)?;
     if kind == "artists" {
-        let artists = response.users.iter().map(map_relation_singer).collect::<Vec<_>>();
+        let artists = response
+            .users
+            .iter()
+            .map(map_relation_singer)
+            .collect::<Vec<_>>();
         return Ok(ok(json!({
             "artists": artists,
             "total": response.total,
@@ -2590,11 +2623,7 @@ async fn user_artist(
     let cred = state.client.credential();
     let uid = resolve_euin(
         &cred,
-        params
-            .uid
-            .as_deref()
-            .or(params.id.as_deref())
-            .unwrap_or(""),
+        params.uid.as_deref().or(params.id.as_deref()).unwrap_or(""),
     );
     let credential = cred.is_valid().then(|| cred.clone());
     let homepage = fetch_homepage_info(
@@ -2644,29 +2673,16 @@ fn qq_gene_base_fields(base: &Value) -> (String, String, String, String) {
 }
 
 fn qq_gene_first_base(raw: &Value, key: &str) -> Option<Value> {
-    raw.get(key)?
-        .as_array()?
-        .first()?
-        .get("Base")
-        .cloned()
+    raw.get(key)?.as_array()?.first()?.get("Base").cloned()
 }
 
 fn qq_gene_card(raw: &Value, show_type: i64) -> Option<Value> {
     let (kind, base): (&str, Value) = match show_type {
         20 => ("singers", qq_gene_first_base(raw, "Singers")?),
         30 => ("ages", qq_gene_first_base(raw, "Ages")?),
-        51 => (
-            "bpm",
-            raw.pointer("/BPM/Base").cloned()?,
-        ),
-        53 => (
-            "grooving",
-            raw.pointer("/Grooving/Base").cloned()?,
-        ),
-        54 => (
-            "personality",
-            raw.pointer("/Personality/Base").cloned()?,
-        ),
+        51 => ("bpm", raw.pointer("/BPM/Base").cloned()?),
+        53 => ("grooving", raw.pointer("/Grooving/Base").cloned()?),
+        54 => ("personality", raw.pointer("/Personality/Base").cloned()?),
         70 => (
             "time_preference",
             raw.pointer("/TimePreference/Base").cloned()?,
@@ -2763,7 +2779,9 @@ async fn music_gene(State(state): State<SharedState>) -> ApiResult {
         .await
         .map_err(upstream_error)?;
     let card = raw.get("UserInfoCard").cloned().unwrap_or(Value::Null);
-    let report = raw.pointer("/ListeningReport/Report").and_then(Value::as_array);
+    let report = raw
+        .pointer("/ListeningReport/Report")
+        .and_then(Value::as_array);
     let monthly_report = report
         .map(|items| {
             items
@@ -2786,12 +2804,7 @@ async fn music_gene(State(state): State<SharedState>) -> ApiResult {
         .get("SortArray")
         .and_then(Value::as_array)
         .or_else(|| raw.get("sortCard").and_then(Value::as_array))
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(Value::as_i64)
-                .collect::<Vec<_>>()
-        })
+        .map(|items| items.iter().filter_map(Value::as_i64).collect::<Vec<_>>())
         .unwrap_or_default();
     if sort_order.is_empty() {
         sort_order = vec![90, 20, 54, 30, 70, 80, 51, 53];
@@ -3019,12 +3032,7 @@ async fn artist_follow_count(
     let mut fans_count = 0;
     let mut follow_count = 0;
     let mut followed = false;
-    if let Some(homepage) = fetch_homepage_info(
-        &state,
-        json!({"SingerMid": id}),
-        credential,
-    )
-    .await
+    if let Some(homepage) = fetch_homepage_info(&state, json!({"SingerMid": id}), credential).await
     {
         if let Some(info) = homepage.get("Info") {
             fans_count = info
@@ -3093,13 +3101,12 @@ async fn artist_songs(
     let limit = params.limit.unwrap_or(50).clamp(1, 100);
     let offset = params.offset.unwrap_or(0).max(0);
     let page = offset / limit + 1;
-    let order = if params.order.as_deref() == Some("time")
-        || params.order.as_deref() == Some("latest")
-    {
-        OrderType::Latest
-    } else {
-        OrderType::Hot
-    };
+    let order =
+        if params.order.as_deref() == Some("time") || params.order.as_deref() == Some("latest") {
+            OrderType::Latest
+        } else {
+            OrderType::Hot
+        };
     let response = state
         .client
         .singer()
@@ -3749,7 +3756,9 @@ fn map_new_album(item: &qqmusic_api::models::album::NewAlbumItem) -> Value {
 fn map_artist_album(item: &AlbumBrief) -> Value {
     let album_type = {
         let lowered = item.album_type.to_ascii_lowercase();
-        if item.album_type.contains("录音室") || item.album_type.contains("专辑") && !item.album_type.contains("现场") {
+        if item.album_type.contains("录音室")
+            || item.album_type.contains("专辑") && !item.album_type.contains("现场")
+        {
             "专辑".to_string()
         } else if lowered == "single" || item.album_type.contains("单曲") {
             "Single".to_string()
@@ -4033,7 +4042,6 @@ fn env_first(names: &[&str]) -> Option<String> {
     })
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4078,7 +4086,10 @@ mod tests {
         assert_eq!(mapped["kind"], "list");
         assert_eq!(mapped["id"], "8055753904");
         assert_eq!(mapped["title"], "KTV 热歌");
-        assert_eq!(mapped["cover"], "https://music-file.y.qq.com/songlist/a.jpg");
+        assert_eq!(
+            mapped["cover"],
+            "https://music-file.y.qq.com/songlist/a.jpg"
+        );
         assert_eq!(mapped["source"], "qq");
         assert_eq!(mapped["track_count"], 20);
     }
@@ -4140,5 +4151,66 @@ mod tests {
             "title": "在听",
         });
         assert!(map_feed_card(&game_card, "推荐").is_none());
+    }
+
+    #[test]
+    fn only_cache_get_read_endpoints() {
+        assert!(should_cache_request(
+            &Method::GET,
+            "/api/v1/home/feed",
+            None
+        ));
+        assert!(should_cache_request(
+            &Method::GET,
+            "/api/v1/playlist/detail",
+            Some("id=123456")
+        ));
+        assert!(should_cache_request(
+            &Method::GET,
+            "/api/v1/music/lyric",
+            None
+        ));
+        assert!(!should_cache_request(
+            &Method::POST,
+            "/api/v1/playlist/detail",
+            Some("id=123456")
+        ));
+    }
+
+    #[test]
+    fn never_caches_mutable_or_binary_endpoints() {
+        for path in [
+            "/api/v1/image",
+            "/api/v1/music/url",
+            "/api/v1/user/profile",
+            "/api/v1/user/liked/songs",
+            "/api/v1/playlist/user",
+            "/api/v1/playlist/status",
+            "/api/v1/playlist/meta",
+            "/api/v1/artist/sublist",
+            "/api/v1/artist/follow/count",
+            "/api/v1/artist/similar",
+            "/api/v1/album/sublist",
+            "/api/v1/album/meta",
+            "/api/v1/album/status",
+            "/api/v1/msg/private/history",
+            "/api/v1/login/qr",
+            "/api/v1/system/qr_login/netease",
+        ] {
+            assert!(
+                !should_cache_request(&Method::GET, path, None),
+                "{path} should bypass the response cache"
+            );
+        }
+        assert!(!should_cache_request(
+            &Method::GET,
+            "/api/v1/playlist/detail",
+            Some("id=liked&limit=50")
+        ));
+        assert!(should_cache_request(
+            &Method::GET,
+            "/api/v1/playlist/detail",
+            Some("id=123&limit=50")
+        ));
     }
 }
