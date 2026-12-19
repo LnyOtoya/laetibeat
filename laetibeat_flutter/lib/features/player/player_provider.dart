@@ -218,6 +218,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// 防止恢复时连点播放触发多次装载
   bool _loadingMedia = false;
 
+  /// 正在解析/装载某首曲目（准备播放中）。此时点击暂停应取消本次装载，
+  /// 且旧曲暂停产生的 playing=false 不应覆盖正在装载的状态。
+  bool _preparingPlayback = false;
+
   // 每次打开曲目递增;异步解析远端 URL 时用于丢弃过期结果
   int _openGeneration = 0;
 
@@ -377,6 +381,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   void _onPlaying(bool on) {
+    if (!on && _preparingPlayback && _wantsPlayback) {
+      // 切换曲目时旧曲/引擎暂停会产生 false；此时新曲仍在解析或装载，
+      // 保持“准备播放”的暂停按钮状态，不要把用户意图误判为已暂停。
+      return;
+    }
     state = state.copyWith(isPlaying: on);
     _sessionTracker.onPlaying(on);
   }
@@ -577,7 +586,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
     if (track == null) return;
 
     _loadingMedia = true;
+    _preparingPlayback = true;
     final generation = ++_openGeneration;
+    final fadeCommandGeneration = ++_fadeCommandGeneration;
+    _wantsPlayback = true;
+    state = state.copyWith(isPlaying: true, errorMessage: null);
     _cancelGaplessPreparation();
     _currentPlaybackToken = null;
     try {
@@ -589,7 +602,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
           playbackTrack = await _resolveTrack(track);
           break;
         } catch (error) {
-          if (generation != _openGeneration) return;
+          if (generation != _openGeneration ||
+              !_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+            return;
+          }
           if (resolveAttempt >= _maxPlaybackRetries ||
               !_isRetryablePlaybackError(error)) {
             rethrow;
@@ -601,20 +617,33 @@ class PlayerNotifier extends Notifier<PlayerState> {
           );
           if (track.source == 'lx') _invalidateLxUrl(track);
           await Future<void>.delayed(delay);
-          if (generation != _openGeneration) return;
+          if (generation != _openGeneration ||
+              !_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+            return;
+          }
           resolveAttempt++;
         }
       }
-      if (generation != _openGeneration) return;
+      if (generation != _openGeneration ||
+          !_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        return;
+      }
       _currentNeteaseScrobbleEligible = playbackTrack.isNeteaseScrobbleEligible;
       _currentPlaybackOrigin = playbackTrack.playbackOrigin;
       await _prepareFadeForOpen(withFadeIn: false);
+      if (generation != _openGeneration ||
+          !_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        return;
+      }
       final currentToken = 'c${++_gaplessTokenSeq}';
       await _backend.open(
         playbackTrack.copyWith(token: currentToken),
         play: false,
       );
-      if (generation != _openGeneration) return;
+      if (generation != _openGeneration ||
+          !_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        return;
+      }
       _currentPlaybackToken = currentToken;
       _mediaLoaded = true;
 
@@ -628,12 +657,17 @@ class PlayerNotifier extends Notifier<PlayerState> {
       if (resumeAt > Duration.zero) {
         await _backend.seek(resumeAt);
       }
+      if (generation != _openGeneration ||
+          !_isCurrentPlaybackIntent(fadeCommandGeneration)) {
+        return;
+      }
       state = state.copyWith(
         position: resumeAt,
         duration: state.duration > Duration.zero
             ? state.duration
             : _durationOf(track),
         isPreview: playbackTrack.isPreview,
+        isPlaying: true,
         errorMessage: null,
       );
       // 真正开始播放时才开启统计会话(懒加载恢复不算播放)
@@ -643,7 +677,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       );
       _sessionTracker.setPlaybackOrigin(_currentPlaybackOrigin);
       _sessionTracker.onSeek(resumeAt);
-      await _playImmediately();
+      await _playAfterOpen(fadeCommandGeneration);
+      if (generation != _openGeneration) return;
       _reportNowPlaying(track);
       _scheduleGaplessPrepare();
       _pendingPosition = Duration.zero;
@@ -664,7 +699,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
         } catch (_) {}
       }
     } finally {
-      _loadingMedia = false;
+      if (generation == _openGeneration) {
+        _loadingMedia = false;
+        _preparingPlayback = false;
+      }
     }
   }
 
@@ -910,7 +948,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _fadeOutTrackGeneration = null;
     final fadeCommandGeneration = ++_fadeCommandGeneration;
     _wantsPlayback = true;
+    _preparingPlayback = true;
     _mediaLoaded = false;
+    if (!state.isPlaying) {
+      state = state.copyWith(isPlaying: true);
+    }
     try {
       // 远端要先解析 stream URL;期间暂停旧音频,避免旧曲继续出声
       if (track.source == 'opensubsonic' ||
@@ -979,6 +1021,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
         return _openResolved(track, attempt: attempt + 1);
       }
       await _handlePlaybackFailure(track, e);
+    } finally {
+      if (generation == _openGeneration) {
+        _preparingPlayback = false;
+      }
     }
   }
 
@@ -1321,6 +1367,16 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _wantsPlayback = false;
     _fadeOutTrackGeneration = null;
     _backend.onPauseRequested();
+    // 解析/装载尚未完成时引擎不会发出 playing=false，需要立即同步状态并
+    // 取消本次装载；否则按钮会一直停留在暂停态且再次点击无效。
+    if (_preparingPlayback || _loadingMedia) {
+      ++_openGeneration;
+      _preparingPlayback = false;
+      _loadingMedia = false;
+    }
+    if (state.isPlaying) {
+      state = state.copyWith(isPlaying: false);
+    }
     await _backend.pause();
   }
 

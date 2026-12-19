@@ -8,10 +8,7 @@ import '../../../../app/app_mode.dart';
 import '../../../../skins/expressive/design/design.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../features/online/online_provider.dart';
-import '../../../../features/online/online_image.dart';
 import '../../../../features/stats/local_listen_footprint_provider.dart';
-import '../../../../features/settings/appearance_color_settings.dart';
-import '../../../../skins/expressive/design/theme/color_palette_settings.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import '../../../../features/library/library_refresh.dart';
@@ -508,11 +505,9 @@ class _OnlineUserProfileContent extends ConsumerWidget {
     final localListenSeconds = isQq
         ? ref.watch(localListenTotalSecondsProvider('qq')).value
         : null;
-    final listenHours = (localListenSeconds ?? profile.listenSeconds) ~/ 3600;
+    final listenSeconds = localListenSeconds ?? profile.listenSeconds;
+    final listenLabel = _formatListenTime(listenSeconds);
     final signature = profile.signature.trim();
-    final blockScheme = isQq
-        ? _profileAvatarScheme(ref, scheme, profile.avatarUrl)
-        : scheme;
     final gender = profile.gender.trim();
     final constellation = profile.constellation.trim();
     final location = profile.location.trim();
@@ -594,25 +589,39 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                             if (gender.isNotEmpty && gender != '未知')
                               _ProfileMetaBlock(
                                 label: gender,
-                                background: blockScheme.secondaryContainer,
-                                foreground: blockScheme.onSecondaryContainer,
+                                kind: M3EShapeKind.pill,
+                                background: scheme.secondaryContainer,
+                                foreground: scheme.onSecondaryContainer,
                               ),
                             if (constellation.isNotEmpty)
                               _ProfileMetaBlock(
                                 label: constellation,
-                                background: blockScheme.tertiaryContainer,
-                                foreground: blockScheme.onTertiaryContainer,
+                                kind: M3EShapeKind.cookie4Sided,
+                                background: scheme.tertiaryContainer,
+                                foreground: scheme.onTertiaryContainer,
                               ),
                           ],
                         ),
                       ],
                       if (location.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.xs),
-                        _ProfileMetaBlock(
-                          label: 'IP属地：$location',
-                          background: blockScheme.primaryContainer,
-                          foreground: blockScheme.onPrimaryContainer,
-                          large: true,
+                        SizedBox(
+                          width: double.infinity,
+                          child: M3ECard(
+                            variant: M3ECardVariant.filled,
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(AppRadii.xl),
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Text(
+                              'IP属地：$location',
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typeScale.titleSmall.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -656,9 +665,9 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                 ),
               M3EButtonGroupAction(
                 icon: const Icon(M3EIcons.bar_chart),
-                label: Text('$listenHours'),
+                label: Text(listenLabel),
                 tooltip: '听歌时长',
-                semanticLabel: '$listenHours 小时',
+                semanticLabel: _formatListenTimeSemantic(listenSeconds),
               ),
             ],
             onSelectedIndexChanged: (int? index) {
@@ -721,83 +730,50 @@ Widget _membershipChip(OnlineMembership membership) {
   return Tooltip(message: '到期时间 $date', child: chip);
 }
 
-M3EColorScheme _profileAvatarScheme(
-  WidgetRef ref,
-  M3EColorScheme fallback,
-  String avatarUrl,
-) {
-  final url = avatarUrl.trim();
-  if (url.isEmpty) return fallback;
-  final seed = ref.watch(onlineCoverColorProvider(url)).value;
-  if (seed == null) return fallback;
-  final paletteStyle = ref.watch(colorPaletteStyleProvider);
-  final intensity = ref.watch(appThemeIntensityProvider);
-  final themed = MaterialYouColorScheme.fromSeed(
-    seed,
-    brightness: fallback.brightness,
-    variant:
-        paletteStyle.variant ??
-        MaterialYouColorScheme.artworkVariantForSeed(seed),
-    contrastLevel: intensity.contrastLevel,
-    chromaMultiplier: intensity.chromaMultiplier,
-  );
-  final expressive = MaterialYouColorScheme.expressiveSurfaces(themed);
-  return ref.watch(amoledThemeProvider)
-      ? MaterialYouColorScheme.amoledSurfaces(expressive)
-      : expressive;
+String _formatListenTime(int seconds) {
+  if (seconds >= 3600) return '${seconds ~/ 3600}';
+  if (seconds >= 60) return '${seconds ~/ 60}分';
+  return '$seconds秒';
+}
+
+String _formatListenTimeSemantic(int seconds) {
+  if (seconds >= 3600) return '${seconds ~/ 3600} 小时';
+  if (seconds >= 60) return '${seconds ~/ 60} 分钟';
+  return '$seconds 秒';
 }
 
 class _ProfileMetaBlock extends StatelessWidget {
   const _ProfileMetaBlock({
     required this.label,
+    required this.kind,
     required this.background,
     required this.foreground,
-    this.large = false,
   });
 
   final String label;
+  final M3EShapeKind kind;
   final Color background;
   final Color foreground;
-  final bool large;
 
   @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
-    final style =
-        (large ? theme.typeScale.bodyMedium : theme.typeScale.labelMedium)
-            .copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w600,
-              height: 1.25,
-            );
-    if (large) {
-      return M3EShapeContainer(
-        kind: M3EShapeKind.square,
-        color: background,
-        width: double.infinity,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          child: Text(
-            label,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: style,
-          ),
-        ),
-      );
-    }
     return M3EShapeContainer(
-      kind: M3EShapeKind.pill,
+      kind: kind,
       color: background,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.xs,
         ),
-        child: Text(label, style: style),
+        child: Text(
+          label,
+          style: theme.typeScale.labelMedium.copyWith(
+            color: foreground,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+          ),
+        ),
       ),
     );
   }
