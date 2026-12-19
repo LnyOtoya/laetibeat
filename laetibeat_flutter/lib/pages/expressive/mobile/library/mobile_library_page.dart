@@ -513,65 +513,105 @@ class _OnlineUserProfileContent extends ConsumerWidget {
     final signatureLineHeight =
         textScaler.scale(bodySmall.fontSize ?? 12) * (bodySmall.height ?? 1.4);
 
-    return _ProfileSurface(
+    final displayName = profile.nickname.isEmpty
+        ? '${onlineSourceLabel(source)}用户'
+        : profile.nickname;
+    final nicknameStyle = theme.typeScale.titleLarge.copyWith(
+      fontWeight: FontWeight.w700,
+      color: scheme.primary,
+    );
+    final surface = _ProfileSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SizedBox(
-                width: 96,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: chips,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    M3EShapeContainer.cookie12Sided(
-                      width: 80,
-                      height: 80,
-                      child: OnlineCover(url: profile.avatarUrl, size: 80),
-                    ),
-                  ],
+          if (isQq)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const SizedBox(width: 80 + AppSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: nicknameStyle,
+                          ),
+                          ...chips,
+                        ],
+                      ),
+                      if (signature.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          signature,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodySmall.copyWith(color: scheme.onSurface),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      profile.nickname.isEmpty
-                          ? '${onlineSourceLabel(source)}用户'
-                          : profile.nickname,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typeScale.titleLarge.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: scheme.primary,
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  width: 96,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: chips,
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: isQq ? 0 : signatureLineHeight * 3,
+                      const SizedBox(height: AppSpacing.sm),
+                      M3EShapeContainer.cookie12Sided(
+                        width: 80,
+                        height: 80,
+                        child: OnlineCover(url: profile.avatarUrl, size: 80),
                       ),
-                      child: Text(
-                        signature.isEmpty ? (isQq ? '' : ' ') : signature,
-                        maxLines: 3,
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        displayName,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: bodySmall.copyWith(color: scheme.onSurface),
+                        style: nicknameStyle,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.xs),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: signatureLineHeight * 3,
+                        ),
+                        child: Text(
+                          signature.isEmpty ? ' ' : signature,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodySmall.copyWith(color: scheme.onSurface),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: AppSpacing.md),
           M3EButtonGroup(
             type: M3EButtonGroupType.connected,
@@ -649,6 +689,22 @@ class _OnlineUserProfileContent extends ConsumerWidget {
           ),
         ],
       ),
+    );
+    if (!isQq) return surface;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Padding(padding: const EdgeInsets.only(top: 36), child: surface),
+        Positioned(
+          left: AppSpacing.lg,
+          top: 0,
+          child: M3EShapeContainer.cookie12Sided(
+            width: 80,
+            height: 80,
+            child: OnlineCover(url: profile.avatarUrl, size: 80),
+          ),
+        ),
+      ],
     );
   }
 
