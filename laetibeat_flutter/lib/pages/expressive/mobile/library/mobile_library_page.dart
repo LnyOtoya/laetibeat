@@ -8,7 +8,10 @@ import '../../../../app/app_mode.dart';
 import '../../../../skins/expressive/design/design.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../features/online/online_provider.dart';
+import '../../../../features/online/online_image.dart';
 import '../../../../features/stats/local_listen_footprint_provider.dart';
+import '../../../../features/settings/appearance_color_settings.dart';
+import '../../../../skins/expressive/design/theme/color_palette_settings.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import '../../../../features/library/library_refresh.dart';
@@ -507,42 +510,12 @@ class _OnlineUserProfileContent extends ConsumerWidget {
         : null;
     final listenHours = (localListenSeconds ?? profile.listenSeconds) ~/ 3600;
     final signature = profile.signature.trim();
-    final metaChips = <Widget>[
-      if (isQq &&
-          activeMemberships.isNotEmpty &&
-          profile.accountType.trim().isNotEmpty)
-        _profileMetaChip(profile.accountType.trim()),
-      if (isQq &&
-          profile.gender.trim().isNotEmpty &&
-          profile.gender.trim() != '未知')
-        _profileMetaChip(profile.gender.trim()),
-      if (isQq && profile.constellation.trim().isNotEmpty)
-        _profileMetaChip(profile.constellation.trim()),
-      if (isQq && profile.location.trim().isNotEmpty)
-        _profileMetaChip('IP属地 ${profile.location.trim()}'),
-      if (isQq)
-        for (final decoration in profile.decorations)
-          _profileMetaChip(decoration),
-    ];
-    final shownMedals = profile.medals.take(4).toList(growable: false);
-    final badgeChips = <Widget>[
-      if (isQq)
-        for (final badge in profile.certifications)
-          _ProfileBadgeChip(
-            title: badge.title,
-            iconUrl: badge.iconUrl,
-            fallbackIcon: M3EIcons.verified,
-          ),
-      if (isQq)
-        for (final medal in shownMedals)
-          _ProfileBadgeChip(
-            title: medal.title,
-            iconUrl: medal.iconUrl,
-            fallbackIcon: M3EIcons.emoji_events,
-          ),
-      if (isQq && profile.medalTotal > shownMedals.length)
-        _profileMetaChip('共 ${profile.medalTotal} 枚勋章'),
-    ];
+    final blockScheme = isQq
+        ? _profileAvatarScheme(ref, scheme, profile.avatarUrl)
+        : scheme;
+    final gender = profile.gender.trim();
+    final constellation = profile.constellation.trim();
+    final location = profile.location.trim();
     final bodySmall = theme.typeScale.bodySmall;
     final textScaler = MediaQuery.textScalerOf(context);
     final signatureLineHeight =
@@ -610,22 +583,38 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: bodySmall.copyWith(color: scheme.onSurface),
                       ),
-                    if (isQq && metaChips.isNotEmpty) ...<Widget>[
-                      if (signature.isNotEmpty)
+                    if (isQq) ...<Widget>[
+                      if (gender.isNotEmpty ||
+                          constellation.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.xs),
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        children: metaChips,
-                      ),
-                    ],
-                    if (isQq && badgeChips.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: AppSpacing.xs),
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        children: badgeChips,
-                      ),
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: <Widget>[
+                            if (gender.isNotEmpty && gender != '未知')
+                              _ProfileMetaBlock(
+                                label: gender,
+                                background: blockScheme.secondaryContainer,
+                                foreground: blockScheme.onSecondaryContainer,
+                              ),
+                            if (constellation.isNotEmpty)
+                              _ProfileMetaBlock(
+                                label: constellation,
+                                background: blockScheme.tertiaryContainer,
+                                foreground: blockScheme.onTertiaryContainer,
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (location.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xs),
+                        _ProfileMetaBlock(
+                          label: 'IP属地：$location',
+                          background: blockScheme.primaryContainer,
+                          foreground: blockScheme.onPrimaryContainer,
+                          large: true,
+                        ),
+                      ],
                     ],
                   ],
                 ),
@@ -732,35 +721,84 @@ Widget _membershipChip(OnlineMembership membership) {
   return Tooltip(message: '到期时间 $date', child: chip);
 }
 
-Widget _profileMetaChip(String label) {
-  return M3EChip(label: label, type: M3EChipType.suggestion);
+M3EColorScheme _profileAvatarScheme(
+  WidgetRef ref,
+  M3EColorScheme fallback,
+  String avatarUrl,
+) {
+  final url = avatarUrl.trim();
+  if (url.isEmpty) return fallback;
+  final seed = ref.watch(onlineCoverColorProvider(url)).value;
+  if (seed == null) return fallback;
+  final paletteStyle = ref.watch(colorPaletteStyleProvider);
+  final intensity = ref.watch(appThemeIntensityProvider);
+  final themed = MaterialYouColorScheme.fromSeed(
+    seed,
+    brightness: fallback.brightness,
+    variant:
+        paletteStyle.variant ??
+        MaterialYouColorScheme.artworkVariantForSeed(seed),
+    contrastLevel: intensity.contrastLevel,
+    chromaMultiplier: intensity.chromaMultiplier,
+  );
+  final expressive = MaterialYouColorScheme.expressiveSurfaces(themed);
+  return ref.watch(amoledThemeProvider)
+      ? MaterialYouColorScheme.amoledSurfaces(expressive)
+      : expressive;
 }
 
-class _ProfileBadgeChip extends StatelessWidget {
-  const _ProfileBadgeChip({
-    required this.title,
-    required this.iconUrl,
-    required this.fallbackIcon,
+class _ProfileMetaBlock extends StatelessWidget {
+  const _ProfileMetaBlock({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    this.large = false,
   });
 
-  final String title;
-  final String iconUrl;
-  final IconData fallbackIcon;
+  final String label;
+  final Color background;
+  final Color foreground;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
-    final icon = iconUrl.trim();
-    return M3EChip(
-      label: title,
-      type: M3EChipType.assist,
-      avatar: icon.isEmpty
-          ? null
-          : OnlineCover(
-              url: icon,
-              size: 24,
-              borderRadius: BorderRadius.circular(12),
-            ),
-      leading: icon.isEmpty ? Icon(fallbackIcon, size: 18) : null,
+    final theme = M3ETheme.of(context);
+    final style =
+        (large ? theme.typeScale.bodyMedium : theme.typeScale.labelMedium)
+            .copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            );
+    if (large) {
+      return M3EShapeContainer(
+        kind: M3EShapeKind.square,
+        color: background,
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Text(
+            label,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+      );
+    }
+    return M3EShapeContainer(
+      kind: M3EShapeKind.pill,
+      color: background,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
+        child: Text(label, style: style),
+      ),
     );
   }
 }
