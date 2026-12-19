@@ -1949,8 +1949,18 @@ class _QqSongShelfSection extends ConsumerWidget {
                               width: columnWidth,
                               child: M3EList(
                                 itemCount: column.length,
+                                onTap: (int row) {
+                                  final (trackIndex, _) = column[row];
+                                  ref
+                                      .read(playerProvider.notifier)
+                                      .load(
+                                        tracks,
+                                        trackIndex,
+                                        source: block.title,
+                                      );
+                                },
                                 itemBuilder: (BuildContext context, int row) {
-                                  final (trackIndex, track) = column[row];
+                                  final (_, track) = column[row];
                                   final trackId = onlinePlatformId(track);
                                   final isLiked = likedIds.contains(trackId);
                                   return M3EListItem(
@@ -1977,13 +1987,6 @@ class _QqSongShelfSection extends ConsumerWidget {
                                       onPressed: () =>
                                           _toggleFavorite(context, ref, track),
                                     ),
-                                    onTap: () => ref
-                                        .read(playerProvider.notifier)
-                                        .load(
-                                          tracks,
-                                          trackIndex,
-                                          source: block.title,
-                                        ),
                                   );
                                 },
                               ),
