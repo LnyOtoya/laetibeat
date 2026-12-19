@@ -165,6 +165,12 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                       const SizedBox(height: AppSpacing.xl),
                       if (_isSongShelfBlock(block))
                         _QqSongShelfSection(block: block)
+                      else if (_isNewSongRecommendBlock(block))
+                        _QqNewSongRowSection(
+                          block: block,
+                          onOpenAll: () =>
+                              _openHomeCard(context, block.items.first),
+                        )
                       else
                         _RecommendedPlaylistSection(
                           block: block,
@@ -1759,9 +1765,7 @@ class _QqCuratedRecommendationSectionState
                       semanticLabel: '为你推荐歌单',
                       onSelectedIndexChanged: (int? index) {
                         if (index == null || index == _tab.index) return;
-                        setState(
-                          () => _tab = _QqCuratedTab.values[index],
-                        );
+                        setState(() => _tab = _QqCuratedTab.values[index]);
                       },
                       actions: <m3e_core.M3EToggleButtonGroupAction>[
                         for (final tab in _QqCuratedTab.values)
@@ -1788,8 +1792,9 @@ class _QqCuratedRecommendationSectionState
                           icon: M3EIcons.auto_awesome,
                           title: '暂时无法获取推荐',
                           message: '检查网络或登录状态后重试',
-                          onRetry: () =>
-                              ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                          onRetry: () => ref.invalidate(
+                            onlinePlaylistTracksPageProvider(key),
+                          ),
                         ),
                     data: (List<rust.UiTrack> tracks) {
                       if (tracks.isEmpty) {
@@ -1797,8 +1802,9 @@ class _QqCuratedRecommendationSectionState
                           icon: M3EIcons.auto_awesome,
                           title: '暂时没有推荐内容',
                           message: '稍后再试',
-                          onRetry: () =>
-                              ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                          onRetry: () => ref.invalidate(
+                            onlinePlaylistTracksPageProvider(key),
+                          ),
                         );
                       }
                       return _RadioSongCard(
@@ -1818,6 +1824,166 @@ class _QqCuratedRecommendationSectionState
           ),
         ),
       ],
+    );
+  }
+}
+
+bool _isNewSongRecommendBlock(rust_online.UiOnlineHomeBlock block) {
+  return block.items.isNotEmpty &&
+      (block.title.trim() == '新歌推荐' || block.items.first.id == '211207');
+}
+
+/// QQ「新歌推荐」：横向一排歌曲（pixelCircle 封面），右上角「全部」进入歌单详情。
+class _QqNewSongRowSection extends ConsumerWidget {
+  const _QqNewSongRowSection({required this.block, required this.onOpenAll});
+
+  final rust_online.UiOnlineHomeBlock block;
+  final VoidCallback onOpenAll;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = block.items.first;
+    final key = (source: 'qq', id: item.id, limit: 100, offset: 0);
+    final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
+    final baseTheme = M3ETheme.of(context);
+    final scheme = baseTheme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: AppSectionHeader(
+            title: block.title,
+            titleColorRole: AppColorRole.primary,
+            trailing: _SectionAction(label: '全部', onPressed: onOpenAll),
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        tracksAsync.when(
+          loading: () => SizedBox(
+            height: 170,
+            child: Center(
+              child: M3ELoadingIndicator(
+                variant: M3ELoadingIndicatorVariant.contained,
+                color: scheme.primary,
+                containerColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+          error: (Object error, StackTrace? stack) => Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: gutter,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '加载失败：$error',
+                    style: baseTheme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                M3EButton(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.sm,
+                  label: const Text('重试'),
+                  onPressed: () =>
+                      ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                ),
+              ],
+            ),
+          ),
+          data: (List<rust.UiTrack> tracks) {
+            if (tracks.isEmpty) return const SizedBox.shrink();
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (
+                    var index = 0;
+                    index < tracks.length;
+                    index++
+                  ) ...<Widget>[
+                    if (index > 0) const SizedBox(width: AppSpacing.md),
+                    _QqNewSongTile(
+                      track: tracks[index],
+                      onTap: () => ref
+                          .read(playerProvider.notifier)
+                          .load(tracks, index, source: block.title),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _QqNewSongTile extends StatelessWidget {
+  const _QqNewSongTile({required this.track, required this.onTap});
+
+  final rust.UiTrack track;
+  final VoidCallback onTap;
+
+  static const double _coverSize = 104;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      width: _coverSize,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: AppRadii.mdAll,
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              m3e_core.M3EContainer.pixelCircle(
+                width: _coverSize,
+                height: _coverSize,
+                color: scheme.surfaceContainerHighest,
+                child: OnlineCover(
+                  url: track.coverId,
+                  size: _coverSize,
+                  borderRadius: BorderRadius.zero,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.bodyMedium.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                track.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.bodySmall.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1944,7 +2110,9 @@ class _QqSongShelfSection extends ConsumerWidget {
                       children: <Widget>[
                         for (final column in columns)
                           Padding(
-                            padding: const EdgeInsets.only(right: AppSpacing.md),
+                            padding: const EdgeInsets.only(
+                              right: AppSpacing.md,
+                            ),
                             child: SizedBox(
                               width: columnWidth,
                               child: M3EList(
