@@ -222,6 +222,15 @@ class _OnlineUserDetailPageState extends ConsumerState<OnlineUserDetailPage> {
                 label: '粉丝 ${_compactCount(user.followeds)}',
                 scheme: scheme,
               ),
+              if (user.friends > 0)
+                _UserStatChip(
+                  label: '好友 ${_compactCount(user.friends)}',
+                  scheme: scheme,
+                ),
+              if (user.gender.trim().isNotEmpty && user.gender.trim() != '未知')
+                _UserStatChip(label: user.gender.trim(), scheme: scheme),
+              if (user.constellation.trim().isNotEmpty)
+                _UserStatChip(label: user.constellation.trim(), scheme: scheme),
               if (user.playlistCount > 0)
                 _UserStatChip(
                   label: '歌单 ${user.playlistCount}',
@@ -385,9 +394,9 @@ class OnlineUserPlaylistsPage extends ConsumerWidget {
                   context,
                   OnlinePlaylistDetailPage(
                     playlist: _playlistFromEntry(
-            playlist,
-            ref.read(appModeProvider).hostId ?? 'netease',
-          ),
+                      playlist,
+                      ref.read(appModeProvider).hostId ?? 'netease',
+                    ),
                     origin: playlist.isCreatedBy(uid)
                         ? OnlinePlaylistOrigin.created
                         : OnlinePlaylistOrigin.collected,
@@ -742,8 +751,8 @@ class _ShareMessageBubble extends ConsumerWidget {
               <rust.UiTrack>[track],
               0,
               source: onlineSourceLabel(
-              ref.read(appModeProvider).hostId ?? 'netease',
-            ),
+                ref.read(appModeProvider).hostId ?? 'netease',
+              ),
             );
       }
       return;
@@ -983,9 +992,9 @@ class _UserPlaylistRow extends ConsumerWidget {
                 context,
                 OnlinePlaylistDetailPage(
                   playlist: _playlistFromEntry(
-            playlist,
-            ref.read(appModeProvider).hostId ?? 'netease',
-          ),
+                    playlist,
+                    ref.read(appModeProvider).hostId ?? 'netease',
+                  ),
                   origin: playlist.isCreatedBy(uid)
                       ? OnlinePlaylistOrigin.created
                       : OnlinePlaylistOrigin.collected,

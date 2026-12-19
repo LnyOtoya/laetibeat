@@ -98,11 +98,7 @@ class OnlineActions {
   Future<String> createNeteasePlaylist({
     required String name,
     List<String> trackIds = const <String>[],
-  }) => createOnlinePlaylist(
-    source: 'netease',
-    name: name,
-    trackIds: trackIds,
-  );
+  }) => createOnlinePlaylist(source: 'netease', name: name, trackIds: trackIds);
 
   Future<void> renameNeteasePlaylist({
     required String playlistId,
@@ -714,6 +710,26 @@ class OnlineUserLevel {
   }
 }
 
+class OnlineProfileBadge {
+  const OnlineProfileBadge({
+    required this.title,
+    required this.iconUrl,
+    this.level = 0,
+  });
+
+  final String title;
+  final String iconUrl;
+  final int level;
+
+  factory OnlineProfileBadge.fromJson(Map<String, dynamic> json) {
+    return OnlineProfileBadge(
+      title: (json['title'] ?? json['name'] ?? '').toString(),
+      iconUrl: (json['icon_url'] ?? json['iconUrl'] ?? '').toString(),
+      level: _asInt(json['level']),
+    );
+  }
+}
+
 class OnlineUserProfile {
   const OnlineUserProfile({
     required this.uid,
@@ -728,6 +744,14 @@ class OnlineUserProfile {
     required this.createDays,
     required this.vipType,
     required this.memberships,
+    this.accountType = '',
+    this.gender = '',
+    this.constellation = '',
+    this.location = '',
+    this.certifications = const <OnlineProfileBadge>[],
+    this.medals = const <OnlineProfileBadge>[],
+    this.medalTotal = 0,
+    this.decorations = const <String>[],
   });
 
   final int uid;
@@ -742,6 +766,14 @@ class OnlineUserProfile {
   final int createDays;
   final int vipType;
   final List<OnlineMembership> memberships;
+  final String accountType;
+  final String gender;
+  final String constellation;
+  final String location;
+  final List<OnlineProfileBadge> certifications;
+  final List<OnlineProfileBadge> medals;
+  final int medalTotal;
+  final List<String> decorations;
 
   int get listenHours => listenSeconds ~/ 3600;
   List<OnlineMembership> get activeMemberships =>
@@ -749,6 +781,19 @@ class OnlineUserProfile {
 
   factory OnlineUserProfile.fromJson(Map<String, dynamic> json) {
     final memberships = json['memberships'];
+    List<OnlineProfileBadge> badgeList(Object? value) {
+      return value is List
+          ? value
+                .whereType<Map>()
+                .map(
+                  (item) => OnlineProfileBadge.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineProfileBadge>[];
+    }
+
     return OnlineUserProfile(
       uid: _asInt(json['uid']),
       nickname: json['nickname'] as String? ?? '',
@@ -771,6 +816,19 @@ class OnlineUserProfile {
                 )
                 .toList(growable: false)
           : const <OnlineMembership>[],
+      accountType: json['account_type'] as String? ?? '',
+      gender: json['gender'] as String? ?? '',
+      constellation: json['constellation'] as String? ?? '',
+      location: json['location'] as String? ?? '',
+      certifications: badgeList(json['certifications']),
+      medals: badgeList(json['medals']),
+      medalTotal: _asInt(json['medal_total']),
+      decorations: json['decorations'] is List
+          ? (json['decorations'] as List)
+                .map((item) => item.toString())
+                .where((item) => item.isNotEmpty)
+                .toList(growable: false)
+          : const <String>[],
     );
   }
 }
@@ -893,6 +951,9 @@ class OnlineUserDetail {
     required this.listenSongs,
     required this.followed,
     required this.followTime,
+    this.friends = 0,
+    this.gender = '',
+    this.constellation = '',
   });
 
   final String id;
@@ -911,6 +972,9 @@ class OnlineUserDetail {
   final int listenSongs;
   final bool followed;
   final int followTime;
+  final int friends;
+  final String gender;
+  final String constellation;
 
   bool get isArtistAccount => userType != 0 || authStatus != 0;
 
@@ -932,6 +996,9 @@ class OnlineUserDetail {
       listenSongs: _asInt(json['listen_songs']),
       followed: json['followed'] as bool? ?? false,
       followTime: _asInt(json['follow_time']),
+      friends: _asInt(json['friends']),
+      gender: json['gender'] as String? ?? '',
+      constellation: json['constellation'] as String? ?? '',
     );
   }
 }
@@ -1065,6 +1132,13 @@ class OnlineArtistDetail {
     required this.albumCount,
     required this.trackCount,
     required this.mvCount,
+    this.foreignName = '',
+    this.genres = const <String>[],
+    this.area = '',
+    this.birthday = '',
+    this.debut = '',
+    this.instrument = '',
+    this.photos = const <String>[],
   });
 
   final String id;
@@ -1081,6 +1155,13 @@ class OnlineArtistDetail {
   final int albumCount;
   final int trackCount;
   final int mvCount;
+  final String foreignName;
+  final List<String> genres;
+  final String area;
+  final String birthday;
+  final String debut;
+  final String instrument;
+  final List<String> photos;
 
   factory OnlineArtistDetail.fromJson(Map<String, dynamic> json) {
     List<String> stringList(Object? value) {
@@ -1114,6 +1195,13 @@ class OnlineArtistDetail {
       albumCount: _asInt(json['album_count']),
       trackCount: _asInt(json['track_count']),
       mvCount: _asInt(json['mv_count']),
+      foreignName: json['foreign_name'] as String? ?? '',
+      genres: stringList(json['genres']),
+      area: json['area'] as String? ?? '',
+      birthday: json['birthday'] as String? ?? '',
+      debut: json['debut'] as String? ?? '',
+      instrument: json['instrument'] as String? ?? '',
+      photos: stringList(json['photos']),
     );
   }
 }

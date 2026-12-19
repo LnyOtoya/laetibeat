@@ -8,6 +8,7 @@ import '../../../../app/app_mode.dart';
 import '../../../../skins/expressive/design/design.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../features/online/online_provider.dart';
+import '../../../../features/stats/local_listen_footprint_provider.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import '../../../../features/library/library_refresh.dart';
@@ -485,18 +486,66 @@ class _OnlineUserProfileContent extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final mode = ref.watch(appModeProvider);
     final source = mode.hostId ?? 'netease';
+    final isQq = source == 'qq';
     final activeMemberships = profile.activeMemberships;
     final chips = activeMemberships.isEmpty
-        ? <Widget>[const M3EChip(label: '普通用户', type: M3EChipType.assist)]
+        ? <Widget>[
+            M3EChip(
+              label: isQq && profile.accountType.trim().isNotEmpty
+                  ? profile.accountType.trim()
+                  : '普通用户',
+              type: M3EChipType.assist,
+            ),
+          ]
         : <Widget>[
             for (final membership in activeMemberships)
-              M3EChip(label: membership.label, type: M3EChipType.assist),
+              _membershipChip(membership),
           ];
+    final localListenSeconds = isQq
+        ? ref.watch(localListenTotalSecondsProvider('qq')).value
+        : null;
+    final listenHours = (localListenSeconds ?? profile.listenSeconds) ~/ 3600;
+    final signature = profile.signature.trim();
+    final metaChips = <Widget>[
+      if (isQq &&
+          activeMemberships.isNotEmpty &&
+          profile.accountType.trim().isNotEmpty)
+        _profileMetaChip(profile.accountType.trim()),
+      if (isQq &&
+          profile.gender.trim().isNotEmpty &&
+          profile.gender.trim() != '未知')
+        _profileMetaChip(profile.gender.trim()),
+      if (isQq && profile.constellation.trim().isNotEmpty)
+        _profileMetaChip(profile.constellation.trim()),
+      if (isQq && profile.location.trim().isNotEmpty)
+        _profileMetaChip('IP属地 ${profile.location.trim()}'),
+      if (isQq)
+        for (final decoration in profile.decorations)
+          _profileMetaChip(decoration),
+    ];
+    final shownMedals = profile.medals.take(4).toList(growable: false);
+    final badgeChips = <Widget>[
+      if (isQq)
+        for (final badge in profile.certifications)
+          _ProfileBadgeChip(
+            title: badge.title,
+            iconUrl: badge.iconUrl,
+            fallbackIcon: M3EIcons.verified,
+          ),
+      if (isQq)
+        for (final medal in shownMedals)
+          _ProfileBadgeChip(
+            title: medal.title,
+            iconUrl: medal.iconUrl,
+            fallbackIcon: M3EIcons.emoji_events,
+          ),
+      if (isQq && profile.medalTotal > shownMedals.length)
+        _profileMetaChip('共 ${profile.medalTotal} 枚勋章'),
+    ];
     final bodySmall = theme.typeScale.bodySmall;
     final textScaler = MediaQuery.textScalerOf(context);
     final signatureLineHeight =
-        textScaler.scale(bodySmall?.fontSize ?? 12) *
-        (bodySmall?.height ?? 1.4);
+        textScaler.scale(bodySmall.fontSize ?? 12) * (bodySmall.height ?? 1.4);
 
     return _ProfileSurface(
       child: Column(
@@ -541,19 +590,42 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: signatureLineHeight * 3,
-                      ),
-                      child: Text(
-                        profile.signature.trim().isEmpty
-                            ? ' '
-                            : profile.signature,
+                    if (!isQq)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: signatureLineHeight * 3,
+                        ),
+                        child: Text(
+                          signature.isEmpty ? ' ' : signature,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodySmall.copyWith(color: scheme.onSurface),
+                        ),
+                      )
+                    else if (signature.isNotEmpty)
+                      Text(
+                        signature,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: bodySmall?.copyWith(color: scheme.onSurface),
+                        style: bodySmall.copyWith(color: scheme.onSurface),
                       ),
-                    ),
+                    if (isQq && metaChips.isNotEmpty) ...<Widget>[
+                      if (signature.isNotEmpty)
+                        const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: metaChips,
+                      ),
+                    ],
+                    if (isQq && badgeChips.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: badgeChips,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -587,9 +659,9 @@ class _OnlineUserProfileContent extends ConsumerWidget {
               ),
               M3EButtonGroupAction(
                 icon: const Icon(M3EIcons.bar_chart),
-                label: Text('${profile.listenHours}'),
+                label: Text('$listenHours'),
                 tooltip: '听歌时长',
-                semanticLabel: '${profile.listenHours} 小时',
+                semanticLabel: '$listenHours 小时',
               ),
             ],
             onSelectedIndexChanged: (int? index) {
@@ -638,6 +710,48 @@ class _OnlineUserProfileContent extends ConsumerWidget {
       return '${(value / 10000).toStringAsFixed(1)}万';
     }
     return '$value';
+  }
+}
+
+Widget _membershipChip(OnlineMembership membership) {
+  final chip = M3EChip(label: membership.label, type: M3EChipType.assist);
+  if (membership.expiresAt <= 0) return chip;
+  final expires = DateTime.fromMillisecondsSinceEpoch(membership.expiresAt);
+  final date =
+      '${expires.year}-${expires.month.toString().padLeft(2, '0')}-${expires.day.toString().padLeft(2, '0')}';
+  return Tooltip(message: '到期时间 $date', child: chip);
+}
+
+Widget _profileMetaChip(String label) {
+  return M3EChip(label: label, type: M3EChipType.suggestion);
+}
+
+class _ProfileBadgeChip extends StatelessWidget {
+  const _ProfileBadgeChip({
+    required this.title,
+    required this.iconUrl,
+    required this.fallbackIcon,
+  });
+
+  final String title;
+  final String iconUrl;
+  final IconData fallbackIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = iconUrl.trim();
+    return M3EChip(
+      label: title,
+      type: M3EChipType.assist,
+      avatar: icon.isEmpty
+          ? null
+          : OnlineCover(
+              url: icon,
+              size: 24,
+              borderRadius: BorderRadius.circular(12),
+            ),
+      leading: icon.isEmpty ? Icon(fallbackIcon, size: 18) : null,
+    );
   }
 }
 

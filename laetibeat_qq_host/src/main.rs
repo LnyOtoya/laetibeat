@@ -2088,15 +2088,188 @@ async fn set_song_liked(
     Ok(ok(json!({ "liked": liked, "changed": changed })))
 }
 
+async fn fetch_homepage_info(
+    state: &SharedState,
+    param: Value,
+    credential: Option<Credential>,
+) -> Option<Value> {
+    state
+        .client
+        .cgi::<Value>(
+            "music.UnifiedHomepage.UnifiedHomepageSrv",
+            "GetHomepageHeader",
+            param,
+        )
+        .credential_opt(credential)
+        .await
+        .ok()
+}
+
+fn qq_account_type(base: &Value, info: &Value) -> String {
+    let singer_mid = info
+        .pointer("/Singer/SingerMid")
+        .or_else(|| info.pointer("/Singer/SingerMID"))
+        .or_else(|| info.pointer("/Singer/singer_mid"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    let is_singer = first_i64(base, &["IsSinger"]).unwrap_or(0) != 0 || !singer_mid.is_empty();
+    if is_singer {
+        "歌手".to_string()
+    } else {
+        "普通用户".to_string()
+    }
+}
+
+fn collect_qq_certification(
+    item: &Value,
+    out: &mut Vec<Value>,
+    seen: &mut HashSet<String>,
+) {
+    let title = first_string(item, &["Title", "title"]).trim().to_string();
+    let icon_url = normalize_https(&first_string(item, &["IconURL", "icon_url"]));
+    if title.is_empty() && icon_url.is_empty() {
+        return;
+    }
+    let key = format!("{title}|{icon_url}");
+    if !seen.insert(key) {
+        return;
+    }
+    out.push(json!({
+        "title": title,
+        "icon_url": icon_url,
+    }));
+}
+
+fn qq_certifications(info: &Value) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    if let Some(info_card) = info.get("Certificate").and_then(|item| item.get("Info")) {
+        collect_qq_certification(info_card, &mut out, &mut seen);
+    }
+    if let Some(items) = info.get("CertificateList").and_then(Value::as_array) {
+        for entry in items {
+            if let Some(button) = entry.get("ButtonInfo") {
+                collect_qq_certification(button, &mut out, &mut seen);
+            }
+        }
+    }
+    out
+}
+
+fn qq_medals(info: &Value) -> Vec<Value> {
+    let mut out = Vec::new();
+    if let Some(items) = info.get("MedalList").and_then(Value::as_array) {
+        for item in items {
+            let name = first_string(item, &["Name", "name"]).trim().to_string();
+            if name.is_empty() {
+                continue;
+            }
+            out.push(json!({
+                "name": name,
+                "icon_url": normalize_https(&first_string(item, &["Icon", "icon_url"])),
+                "level": first_i64(item, &["Level", "level"]).unwrap_or(0),
+            }));
+        }
+    }
+    out
+}
+
+fn qq_decorations(base: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(pendant) = base.get("Pendant") {
+        let has_entry = first_i64(pendant, &["HasEntry"]).unwrap_or(0) != 0;
+        let id = first_i64(pendant, &["ID"]).unwrap_or(0) != 0;
+        let is_default = first_i64(pendant, &["IsDefaultImg"]).unwrap_or(0) != 0;
+        if (has_entry || id) && !is_default {
+            out.push("头像挂件".to_string());
+        }
+    }
+    if let Some(cosmetic) = base.get("PersonalCardCosmetic") {
+        let configured = [
+            "TopImageResourceURL",
+            "BottomImageResourceURL",
+            "LeftImageResourceURL",
+            "RightImageResourceURL",
+        ]
+        .iter()
+        .any(|key| !first_string(cosmetic, &[key]).trim().is_empty());
+        if configured {
+            out.push("个性名片".to_string());
+        }
+    }
+    if !first_string(base, &["BackgroundImageVideoURL"]).trim().is_empty() {
+        out.push("动态背景".to_string());
+    }
+    out
+}
+
+fn map_qq_area(raw: &str) -> String {
+    match raw.trim() {
+        "" => String::new(),
+        "1" => "内地".to_string(),
+        "2" => "日韩".to_string(),
+        "3" => "欧美".to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn map_qq_genres(raw: &str) -> Vec<String> {
+    let mut genres = Vec::new();
+    for part in raw.split([',', '，', '/', '|']) {
+        let code = part.trim();
+        if code.is_empty() {
+            continue;
+        }
+        let name = match code {
+            "1" | "7" => "流行",
+            "2" => "摇滚",
+            "3" => "民谣",
+            "4" => "电子",
+            "5" => "爵士",
+            "6" => "说唱",
+            "8" | "11" => "R&B",
+            "10" => "蓝调",
+            "13" | "25" => "乡村",
+            "14" | "33" => "古典",
+            "19" => "中国风",
+            "27" => "原声",
+            "37" => "民族",
+            "93" => "轻音乐",
+            _ => continue,
+        };
+        if !genres.iter().any(|item| item == name) {
+            genres.push(name.to_string());
+        }
+    }
+    genres
+}
+
+fn split_qq_identity(raw: &str) -> Vec<String> {
+    raw.split([',', '，', '/', '|'])
+        .map(str::trim)
+        .filter(|item| {
+            !item.is_empty() && !item.chars().all(|ch| ch.is_ascii_digit() || ch == '-')
+        })
+        .map(str::to_string)
+        .collect()
+}
+
 async fn user_profile(State(state): State<SharedState>) -> ApiResult {
     let cred = require_login(&state.client)?;
     let euin = user_euin(&cred);
-    let homepage = state
-        .client
-        .user()
-        .get_homepage(&euin, Some(cred.clone()))
-        .await
-        .ok();
+    let homepage = fetch_homepage_info(
+        &state,
+        json!({"uin": &euin, "IsQueryTabDetail": 1}),
+        Some(cred.clone()),
+    )
+    .await;
+    let info = homepage
+        .as_ref()
+        .and_then(|value| value.get("Info"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let base = info.get("BaseInfo").cloned().unwrap_or(Value::Null);
     let vip = state
         .client
         .user()
@@ -2109,7 +2282,14 @@ async fn user_profile(State(state): State<SharedState>) -> ApiResult {
         .get_detail(Some(cred.clone()))
         .await
         .ok();
-    let base = homepage.as_ref().map(|item| &item.base_info);
+    let signature = state
+        .client
+        .user()
+        .get_music_gene(&euin, Some(cred.clone()))
+        .await
+        .ok()
+        .map(|gene| gene.user_info_card.signature)
+        .unwrap_or_default();
     let level = power
         .as_ref()
         .map(|item| item.power_info.level)
@@ -2120,39 +2300,89 @@ async fn user_profile(State(state): State<SharedState>) -> ApiResult {
         .unwrap_or(0);
     let mut memberships = Vec::new();
     if let Some(vip) = &vip {
-        if vip.identity.vip > 0 || vip.identity.level > 0 {
+        let gold_active = vip.identity.vip > 0;
+        if gold_active || vip.identity.level > 0 {
+            let label = if vip.identity.level > 0 {
+                format!("绿钻 Lv.{}", vip.identity.level)
+            } else {
+                "绿钻".to_string()
+            };
             memberships.push(json!({
                 "key": "vip",
-                "label": "绿钻",
+                "label": label,
                 "level": vip.identity.level,
-                "active": vip.identity.vip > 0,
+                "active": gold_active,
                 "expires_at": 0,
             }));
         }
-        if vip.identity.huge_vip > 0 || vip.svip > 0 {
+        let huge_active = vip.identity.huge_vip > 0 || vip.svip > 0;
+        if huge_active {
+            let label = if vip.identity.level > 0 {
+                format!("超级会员 Lv.{}", vip.identity.level)
+            } else {
+                "超级会员".to_string()
+            };
             memberships.push(json!({
                 "key": "hugevip",
-                "label": "超级会员",
+                "label": label,
                 "level": vip.identity.level,
-                "active": vip.identity.huge_vip > 0 || vip.svip > 0,
-                "expires_at": 0,
+                "active": huge_active,
+                "expires_at": parse_date_ms(&vip.identity.huge_vip_end),
             }));
         }
     }
+    let follows = info
+        .pointer("/FollowNum/Num")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let followeds = info
+        .pointer("/FansNum/Num")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let gender = info
+        .pointer("/Gender/Gender")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let constellation = info
+        .pointer("/Constellation/Constellation")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let location = info
+        .pointer("/IP/Location")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let account_type = qq_account_type(&base, &info);
+    let certifications = qq_certifications(&info);
+    let medals = qq_medals(&info);
+    let medal_total = first_i64(&info, &["MedalTotalNum"])
+        .unwrap_or(0)
+        .max(medals.len() as i64);
+    let decorations = qq_decorations(&base);
     Ok(ok(json!({
         "uid": cred.musicid,
-        "nickname": base.map(|item| item.name.clone()).unwrap_or_default(),
-        "avatar_url": normalize_https(base.map(|item| item.avatar.as_str()).unwrap_or("")),
-        "signature": "",
+        "nickname": first_string(&base, &["Name"]),
+        "avatar_url": normalize_https(&first_string(&base, &["Avatar"])),
+        "signature": signature,
         "vip_type": if vip.as_ref().is_some_and(|item| item.svip > 0 || item.identity.huge_vip > 0) { 1 } else { 0 },
-        "user_type": base.map(|item| item.user_type).unwrap_or(0),
+        "user_type": first_i64(&base, &["UserType"]).unwrap_or(0),
         "level": level,
-        "follows": 0,
-        "followeds": 0,
+        "follows": follows,
+        "followeds": followeds,
         "listen_songs": 0,
         "listen_seconds": listen_seconds,
         "create_days": 0,
         "memberships": memberships,
+        "account_type": account_type,
+        "gender": gender,
+        "constellation": constellation,
+        "location": location,
+        "certifications": certifications,
+        "medals": medals,
+        "medal_total": medal_total,
+        "decorations": decorations,
     })))
 }
 
@@ -2169,34 +2399,78 @@ async fn user_detail(
             .or(params.id.as_deref())
             .unwrap_or(""),
     );
-    let homepage = state
+    let homepage = fetch_homepage_info(
+        &state,
+        json!({"uin": &uid, "IsQueryTabDetail": 1}),
+        Some(cred.clone()),
+    )
+    .await
+    .ok_or_else(|| api_error(StatusCode::BAD_GATEWAY, "读取用户主页失败"))?;
+    let info = homepage.get("Info").cloned().unwrap_or(Value::Null);
+    let base = info.get("BaseInfo").cloned().unwrap_or(Value::Null);
+    let singer_mid = info
+        .pointer("/Singer/SingerMid")
+        .or_else(|| info.pointer("/Singer/SingerMID"))
+        .or_else(|| info.pointer("/Singer/singer_mid"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    let is_singer = first_i64(&base, &["IsSinger"]).unwrap_or(0) != 0 || !singer_mid.is_empty();
+    let signature = state
         .client
         .user()
-        .get_homepage(&uid, Some(cred.clone()))
+        .get_music_gene(&uid, Some(cred.clone()))
         .await
-        .map_err(upstream_error)?;
-    let base = &homepage.base_info;
-    let is_singer = homepage.singer.get("SingerMID").is_some()
-        || homepage.singer.get("SingerMid").is_some()
-        || homepage.singer.get("SingerName").is_some()
-        || base.user_type != 0;
+        .ok()
+        .map(|gene| gene.user_info_card.signature)
+        .unwrap_or_default();
+    let follows = info
+        .pointer("/FollowNum/Num")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let followeds = info
+        .pointer("/FansNum/Num")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let friends = info
+        .pointer("/FriendsNum/Num")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let gender = info
+        .pointer("/Gender/Gender")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let constellation = info
+        .pointer("/Constellation/Constellation")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let followed = info
+        .get("IsFollowed")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        != 0;
     Ok(ok(json!({
         "user": {
             "id": uid,
-            "nickname": base.name,
-            "avatar_url": normalize_https(&base.avatar),
-            "signature": "",
+            "nickname": first_string(&base, &["Name"]),
+            "avatar_url": normalize_https(&first_string(&base, &["Avatar"])),
+            "signature": signature,
             "description": "",
             "identify_desc": "",
-            "user_type": base.user_type,
+            "user_type": if is_singer { 1 } else { 0 },
             "auth_status": if is_singer { 1 } else { 0 },
-            "follows": 0,
-            "followeds": 0,
+            "follows": follows,
+            "followeds": followeds,
+            "friends": friends,
+            "gender": gender,
+            "constellation": constellation,
             "playlist_count": 0,
             "all_subscribed_count": 0,
             "level": 0,
             "listen_songs": 0,
-            "followed": homepage.is_followed != 0,
+            "followed": followed,
             "follow_time": 0,
         }
     })))
@@ -2307,7 +2581,54 @@ async fn set_artist_follow() -> ApiResult {
     ))
 }
 
-async fn user_artist() -> ApiResult {
+async fn user_artist(
+    State(state): State<SharedState>,
+    Query(params): Query<BasicParams>,
+) -> ApiResult {
+    let cred = state.client.credential();
+    let uid = resolve_euin(
+        &cred,
+        params
+            .uid
+            .as_deref()
+            .or(params.id.as_deref())
+            .unwrap_or(""),
+    );
+    let credential = cred.is_valid().then(|| cred.clone());
+    let homepage = fetch_homepage_info(
+        &state,
+        json!({"uin": uid, "IsQueryTabDetail": 1}),
+        credential,
+    )
+    .await;
+    let singer = homepage
+        .as_ref()
+        .and_then(|value| value.pointer("/Info/Singer"))
+        .cloned();
+    if let Some(singer) = singer {
+        let mid = first_string(&singer, &["SingerMid", "SingerMID", "singer_mid"]);
+        if !mid.trim().is_empty() {
+            let name = first_string(&singer, &["Name", "SingerName"]);
+            let pic = first_string(&singer, &["SingerPic"]);
+            let cover = if pic.trim().is_empty() {
+                photo_new_cover_url("T001", &mid, CoverSize::S300)
+            } else {
+                normalize_https(&pic)
+            };
+            return Ok(ok(json!({
+                "artist": {
+                    "id": mid,
+                    "name": name,
+                    "cover": cover,
+                    "avatar": cover,
+                    "alias": [],
+                    "album_count": 0,
+                    "track_count": 0,
+                    "source": "qq",
+                }
+            })));
+        }
+    }
     Ok(ok(json!({ "artist": null })))
 }
 
@@ -2352,6 +2673,14 @@ async fn artist_detail(
     let mut brief_desc = String::new();
     let mut album_count = 0;
     let mut track_count = 0;
+    let mut foreign_name = String::new();
+    let mut area = String::new();
+    let mut birthday = String::new();
+    let mut debut = String::new();
+    let mut identity = String::new();
+    let mut instrument = String::new();
+    let mut genre = String::new();
+    let mut photos = Vec::new();
     if let Ok(desc) = state.client.singer().get_desc(&[id]).await {
         if let Some(singer) = desc.singer_list.first() {
             name = singer.basic_info.name.clone();
@@ -2365,6 +2694,23 @@ async fn artist_detail(
             };
             if !singer.pic.pic.is_empty() {
                 avatar = singer.pic.pic.clone();
+            }
+            foreign_name = singer.ex_info.foreign_name.trim().to_string();
+            area = map_qq_area(&singer.ex_info.area);
+            birthday = singer.ex_info.birthday.trim().to_string();
+            debut = singer.ex_info.enter.trim().to_string();
+            identity = singer.ex_info.identity.trim().to_string();
+            instrument = singer.ex_info.instrument.trim().to_string();
+            genre = singer.ex_info.genre.clone();
+            for photo in &singer.photos {
+                let url = if !photo.big.trim().is_empty() {
+                    normalize_https(&photo.big)
+                } else {
+                    normalize_https(&photo.small)
+                };
+                if !url.is_empty() && !photos.contains(&url) {
+                    photos.push(url);
+                }
             }
         }
     }
@@ -2401,6 +2747,14 @@ async fn artist_detail(
     } else {
         normalize_https(&avatar)
     };
+    let instrument = if instrument
+        .chars()
+        .all(|ch| ch.is_ascii_digit() || ch == '-')
+    {
+        String::new()
+    } else {
+        instrument
+    };
     Ok(ok(json!({
         "artist": {
             "id": id,
@@ -2409,7 +2763,14 @@ async fn artist_detail(
             "avatar": cover,
             "alias": [],
             "trans_names": [],
-            "identities": [],
+            "foreign_name": foreign_name,
+            "identities": split_qq_identity(&identity),
+            "genres": map_qq_genres(&genre),
+            "area": area,
+            "birthday": birthday,
+            "debut": debut,
+            "instrument": instrument,
+            "photos": photos,
             "identify_tag": [],
             "brief_desc": brief_desc,
             "album_count": album_count,
@@ -2418,7 +2779,7 @@ async fn artist_detail(
             "source": "qq",
         },
         "identify": null,
-        "identify_desc": brief_desc,
+        "identify_desc": "",
         "secondary_identities": [],
         "video_count": mv_count,
     })))
@@ -2433,9 +2794,30 @@ async fn artist_follow_count(
         return Err(api_error(StatusCode::BAD_REQUEST, "missing artist id"));
     }
     let cred = state.client.credential();
+    let credential = cred.is_valid().then(|| cred.clone());
     let mut fans_count = 0;
+    let mut follow_count = 0;
     let mut followed = false;
-    if cred.is_valid() {
+    if let Some(homepage) = fetch_homepage_info(
+        &state,
+        json!({"SingerMid": id}),
+        credential,
+    )
+    .await
+    {
+        if let Some(info) = homepage.get("Info") {
+            fans_count = info
+                .pointer("/FansNum/Num")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            follow_count = info
+                .pointer("/FollowNum/Num")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            followed = info.get("IsFollowed").and_then(Value::as_i64).unwrap_or(0) != 0;
+        }
+    }
+    if fans_count == 0 && cred.is_valid() {
         if let Ok(list) = state
             .client
             .user()
@@ -2452,7 +2834,7 @@ async fn artist_follow_count(
     Ok(ok(json!({
         "followed": followed,
         "fans_count": fans_count,
-        "follow_count": 0,
+        "follow_count": follow_count,
         "follow_days": 0,
         "follow_day": "",
     })))

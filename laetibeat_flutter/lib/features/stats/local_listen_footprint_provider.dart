@@ -174,3 +174,19 @@ final localRecentTracksProvider =
       }
       return tracks;
     });
+
+/// 本机指定音源累计收听秒数（用于 QQ 账号卡片显示总听歌时长）。
+final localListenTotalSecondsProvider = FutureProvider.family<int, String>((
+  ref,
+  source,
+) async {
+  ref.watch(statsRevisionProvider);
+  final data = await rust_stats.queryListenFootprint(
+    source: source,
+    sourceId: '',
+    startMs: 0,
+    endMs: DateTime.now().millisecondsSinceEpoch + 60000,
+    includePreview: false,
+  );
+  return data.listenedMs.toInt() ~/ 1000;
+});
