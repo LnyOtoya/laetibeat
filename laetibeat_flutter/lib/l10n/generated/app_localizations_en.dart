@@ -602,6 +602,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get spatialAudio => 'Spatial audio';
 
   @override
+  String get spatialExclusiveHint =>
+      'Stereo widening and surround sound are mutually exclusive';
+
+  @override
   String get stereoWiden => 'Stereo widening';
 
   @override

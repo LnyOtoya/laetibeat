@@ -118,20 +118,65 @@ void main() {
     final notifier = container.read(spatialSettingsProvider.notifier);
     notifier.setStereoWidenEnabled(true);
     notifier.setStereoWidenIntensity(2);
+    await pumpEventQueue();
+
+    var updated = container.read(spatialSettingsProvider);
+    expect(updated.stereoWidenEnabled, isTrue);
+    expect(updated.stereoWidenIntensity, 1);
+    expect(updated.surroundEnabled, isFalse);
+    expect(backend.stereoWidenEnabled, isTrue);
+    expect(backend.stereoWidenIntensity, 1);
+    expect(backend.surroundEnabled, isFalse);
+    expect(prefs.getBool(kStereoWidenEnabledKey), isTrue);
+    expect(prefs.getBool(kSurroundEnabledKey), isFalse);
+
     notifier.setSurroundEnabled(true);
     notifier.setSurroundIntensity(-1);
     await pumpEventQueue();
 
-    final updated = container.read(spatialSettingsProvider);
-    expect(updated.stereoWidenEnabled, isTrue);
-    expect(updated.stereoWidenIntensity, 1);
+    updated = container.read(spatialSettingsProvider);
+    expect(updated.stereoWidenEnabled, isFalse);
     expect(updated.surroundEnabled, isTrue);
     expect(updated.surroundIntensity, 0);
-    expect(backend.stereoWidenEnabled, isTrue);
-    expect(backend.stereoWidenIntensity, 1);
+    expect(backend.stereoWidenEnabled, isFalse);
     expect(backend.surroundEnabled, isTrue);
     expect(backend.surroundIntensity, 0);
-    expect(prefs.getBool(kStereoWidenEnabledKey), isTrue);
+    expect(prefs.getBool(kStereoWidenEnabledKey), isFalse);
     expect(prefs.getBool(kSurroundEnabledKey), isTrue);
+
+    notifier.setStereoWidenEnabled(true);
+    await pumpEventQueue();
+    updated = container.read(spatialSettingsProvider);
+    expect(updated.stereoWidenEnabled, isTrue);
+    expect(updated.surroundEnabled, isFalse);
+    expect(backend.stereoWidenEnabled, isTrue);
+    expect(backend.surroundEnabled, isFalse);
   });
+
+  test(
+    'migrates persisted dual-enabled spatial settings to exclusive mode',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        kStereoWidenEnabledKey: true,
+        kSurroundEnabledKey: true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final backend = _FakeSettingsBackend();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          playbackBackendProvider.overrideWithValue(backend),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final settings = container.read(spatialSettingsProvider);
+      expect(settings.stereoWidenEnabled, isTrue);
+      expect(settings.surroundEnabled, isFalse);
+      await pumpEventQueue();
+      expect(backend.stereoWidenEnabled, isTrue);
+      expect(backend.surroundEnabled, isFalse);
+      expect(prefs.getBool(kSurroundEnabledKey), isFalse);
+    },
+  );
 }

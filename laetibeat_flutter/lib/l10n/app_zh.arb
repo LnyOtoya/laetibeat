@@ -234,6 +234,7 @@
   "loudnessFallback": "无标签回退增益",
   "loudnessTarget": "目标响度",
   "spatialAudio": "声场效果",
+  "spatialExclusiveHint": "立体声扩展与环绕声互斥，开启一个会关闭另一个",
   "stereoWiden": "立体声扩展",
   "stereoWidenSupporting": "增强左右声道差异，扩展立体声宽度",
   "stereoWidenIntensity": "扩展强度",

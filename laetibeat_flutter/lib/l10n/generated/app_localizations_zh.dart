@@ -590,6 +590,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get spatialAudio => '声场效果';
 
   @override
+  String get spatialExclusiveHint => '立体声扩展与环绕声互斥，开启一个会关闭另一个';
+
+  @override
   String get stereoWiden => '立体声扩展';
 
   @override

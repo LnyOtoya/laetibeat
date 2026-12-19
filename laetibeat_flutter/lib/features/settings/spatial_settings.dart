@@ -45,12 +45,22 @@ class SpatialSettingsNotifier extends Notifier<SpatialSettings> {
   @override
   SpatialSettings build() {
     final prefs = ref.watch(sharedPreferencesProvider);
+    final storedStereo = prefs.getBool(kStereoWidenEnabledKey) ?? false;
+    final storedSurround = prefs.getBool(kSurroundEnabledKey) ?? false;
+    // 旧版本可能同时保存为开启：启动时做一次互斥迁移，保留立体声扩展。
+    final stereoEnabled = storedStereo;
+    final surroundEnabled = storedStereo && storedSurround
+        ? false
+        : storedSurround;
+    if (storedStereo && storedSurround) {
+      unawaited(prefs.setBool(kSurroundEnabledKey, false));
+    }
     final settings = SpatialSettings(
-      stereoWidenEnabled: prefs.getBool(kStereoWidenEnabledKey) ?? false,
+      stereoWidenEnabled: stereoEnabled,
       stereoWidenIntensity: _readIntensity(
         prefs.getDouble(kStereoWidenIntensityKey),
       ),
-      surroundEnabled: prefs.getBool(kSurroundEnabledKey) ?? false,
+      surroundEnabled: surroundEnabled,
       surroundIntensity: _readIntensity(prefs.getDouble(kSurroundIntensityKey)),
     );
     unawaited(_apply(settings));
@@ -58,13 +68,16 @@ class SpatialSettingsNotifier extends Notifier<SpatialSettings> {
   }
 
   void setStereoWidenEnabled(bool enabled) {
-    final next = state.copyWith(stereoWidenEnabled: enabled);
-    state = next;
-    unawaited(
-      ref
-          .read(sharedPreferencesProvider)
-          .setBool(kStereoWidenEnabledKey, enabled),
+    final next = state.copyWith(
+      stereoWidenEnabled: enabled,
+      surroundEnabled: enabled ? false : state.surroundEnabled,
     );
+    state = next;
+    final prefs = ref.read(sharedPreferencesProvider);
+    unawaited(prefs.setBool(kStereoWidenEnabledKey, next.stereoWidenEnabled));
+    if (enabled) {
+      unawaited(prefs.setBool(kSurroundEnabledKey, false));
+    }
     unawaited(_apply(next));
   }
 
@@ -81,11 +94,16 @@ class SpatialSettingsNotifier extends Notifier<SpatialSettings> {
   }
 
   void setSurroundEnabled(bool enabled) {
-    final next = state.copyWith(surroundEnabled: enabled);
-    state = next;
-    unawaited(
-      ref.read(sharedPreferencesProvider).setBool(kSurroundEnabledKey, enabled),
+    final next = state.copyWith(
+      surroundEnabled: enabled,
+      stereoWidenEnabled: enabled ? false : state.stereoWidenEnabled,
     );
+    state = next;
+    final prefs = ref.read(sharedPreferencesProvider);
+    unawaited(prefs.setBool(kSurroundEnabledKey, next.surroundEnabled));
+    if (enabled) {
+      unawaited(prefs.setBool(kStereoWidenEnabledKey, false));
+    }
     unawaited(_apply(next));
   }
 

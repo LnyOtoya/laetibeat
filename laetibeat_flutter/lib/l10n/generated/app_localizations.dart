@@ -1232,6 +1232,12 @@ abstract class AppLocalizations {
   /// **'Spatial audio'**
   String get spatialAudio;
 
+  /// No description provided for @spatialExclusiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo widening and surround sound are mutually exclusive'**
+  String get spatialExclusiveHint;
+
   /// No description provided for @stereoWiden.
   ///
   /// In en, this message translates to:

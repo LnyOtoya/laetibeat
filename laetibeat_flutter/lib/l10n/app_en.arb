@@ -241,6 +241,7 @@
   "loudnessFallback": "Fallback gain",
   "loudnessTarget": "Target loudness",
   "spatialAudio": "Spatial audio",
+  "spatialExclusiveHint": "Stereo widening and surround sound are mutually exclusive",
   "stereoWiden": "Stereo widening",
   "stereoWidenSupporting": "Increase the difference between left and right channels",
   "stereoWidenIntensity": "Widening intensity",

@@ -439,12 +439,21 @@ class SpatialSettingsPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          Text(
+            l10n.spatialExclusiveHint,
+            style: theme.typeScale.bodySmall.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
           _SpatialToggleRow(
             icon: M3EIcons.spatial_audio,
             title: l10n.stereoWiden,
             supportingText: l10n.stereoWidenSupporting,
             value: settings.stereoWidenEnabled,
-            onChanged: onStereoWidenEnabledChanged,
+            onChanged: settings.surroundEnabled
+                ? null
+                : onStereoWidenEnabledChanged,
           ),
           AudioSettingsSlider(
             label: l10n.stereoWidenIntensity,
@@ -462,7 +471,9 @@ class SpatialSettingsPanel extends StatelessWidget {
             title: l10n.surroundSound,
             supportingText: l10n.surroundSupporting,
             value: settings.surroundEnabled,
-            onChanged: onSurroundEnabledChanged,
+            onChanged: settings.stereoWidenEnabled
+                ? null
+                : onSurroundEnabledChanged,
           ),
           AudioSettingsSlider(
             label: l10n.surroundIntensity,
@@ -493,7 +504,7 @@ class _SpatialToggleRow extends StatelessWidget {
   final String title;
   final String supportingText;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
