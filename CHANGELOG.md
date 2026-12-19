@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-19
+
 ### Added
 
 - 播放音效体系扩展（Expressive 移动端/桌面端“播放与音效”设置页，Material 3 Expressive 组件，均持久化并在启动时自动应用）：
