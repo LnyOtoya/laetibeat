@@ -1927,8 +1927,8 @@ class _QqSongShelfSection extends ConsumerWidget {
                                 supportingText: track.artist,
                                 leading: OnlineCover(
                                   url: track.coverId,
-                                  size: 44,
-                                  borderRadius: BorderRadius.circular(12),
+                                  size: 52,
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                                 onTap: () => ref
                                     .read(playerProvider.notifier)
