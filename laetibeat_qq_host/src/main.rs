@@ -18,6 +18,7 @@ use base64::Engine;
 use qqmusic_api::models::base::{photo_new_cover_url, CoverSize, Song};
 use qqmusic_api::models::login::{QrCode, QrCodeLoginEvent, QrLoginType};
 use qqmusic_api::models::private_message::{PrivateMessageInfo, PrivateMessageUser};
+use qqmusic_api::models::recommend::RecommendShelf;
 use qqmusic_api::models::search::{AlbumSearch, SingerSearch, SongListSearch};
 use qqmusic_api::models::songlist::GetSonglistDetailResponse;
 use qqmusic_api::models::singer::{AlbumBrief, SimilarSinger};
@@ -43,6 +44,7 @@ const DEFAULT_ADDR: &str = "127.0.0.1:0";
 const DEFAULT_DATA_DIR: &str = ".laetibeat-qq";
 const LIKE_DIRID: i64 = 201;
 const LIKED_PLAYLIST_ID: &str = "liked";
+const SHELF207_PREFIX: &str = "shelf207:";
 
 struct HostState {
     client: Client,
@@ -716,7 +718,44 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
         }
     };
     let mut blocks = Vec::new();
+    let mut shelf207_index = 0usize;
     for shelf in shelves.into_iter().flat_map(|page| page.shelves) {
+        // shelf 207 是场景化歌曲推荐楼层（12 个 niche × 3 首 = 36 首）。
+        // 先按歌单形式暴露为虚拟歌单，详情接口再解析数字歌曲 ID。
+        if shelf.id == 207 {
+            let index = shelf207_index;
+            shelf207_index += 1;
+            let ids = shelf_song_ids(&shelf);
+            if ids.is_empty() {
+                continue;
+            }
+            let title = shelf_title(&shelf);
+            let cover = shelf_cover(&shelf);
+            let item = json!({
+                "kind": "list",
+                "id": format!("{SHELF207_PREFIX}{index}"),
+                "title": title,
+                "subtitle": "",
+                "cover": cover,
+                "section": "",
+                "artists": "",
+                "album": "",
+                "album_id": "",
+                "duration": 0,
+                "play_count": 0,
+                "track_count": ids.len(),
+                "action": "",
+                "source": "qq",
+            });
+            blocks.push(json!({
+                "code": format!("qq_home_shelf207_{index}"),
+                "showType": "1",
+                "title": title,
+                "action": "",
+                "items": [item],
+            }));
+            continue;
+        }
         // QQ 的 curated 首屏（shelf 301）里每个卡片都是独立入口：
         // 每日30首是虚拟歌单入口，百万收藏/歌手漫游/新歌推荐是真实歌单。
         // 拆成独立 block，让客户端能各自显示成一个首页区域。
@@ -792,6 +831,87 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
         }));
     }
     Ok(ok(json!({ "cursor": null, "blocks": blocks })))
+}
+
+fn shelf_title(shelf: &RecommendShelf) -> String {
+    [shelf.title_content.trim(), shelf.title_template.trim()]
+        .into_iter()
+        .find(|value| !value.is_empty() && *value != "{String}")
+        .unwrap_or("推荐歌曲")
+        .to_string()
+}
+
+fn shelf_song_ids(shelf: &RecommendShelf) -> Vec<i64> {
+    let mut ids = Vec::new();
+    let mut seen = HashSet::new();
+    for niche in &shelf.niches {
+        for card in &niche.cards {
+            if first_i64(card, &["type"]) != Some(200) {
+                continue;
+            }
+            if let Some(id) = first_i64(card, &["id"]) {
+                if id > 0 && seen.insert(id) {
+                    ids.push(id);
+                }
+            }
+        }
+    }
+    ids
+}
+
+fn shelf_cover(shelf: &RecommendShelf) -> String {
+    shelf
+        .niches
+        .iter()
+        .flat_map(|niche| niche.cards.iter())
+        .filter(|card| first_i64(card, &["type"]) == Some(200))
+        .map(feed_card_cover)
+        .find(|cover| !cover.trim().is_empty())
+        .unwrap_or_default()
+}
+
+async fn fetch_shelf_207(
+    client: &Client,
+    index: usize,
+) -> Result<Option<RecommendShelf>, (StatusCode, Json<Value>)> {
+    let pages = client
+        .recommend()
+        .get_home_feed(1, 0, 0, Vec::new())
+        .collect(Some(1))
+        .await
+        .map_err(upstream_error)?;
+    Ok(pages
+        .into_iter()
+        .flat_map(|page| page.shelves)
+        .filter(|shelf| shelf.id == 207)
+        .nth(index))
+}
+
+async fn resolve_songs_by_numeric_ids(
+    client: &Client,
+    ids: &[i64],
+) -> Result<Vec<Song>, (StatusCode, Json<Value>)> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let response = client
+        .song()
+        .query_song(ids.to_vec())
+        .map_err(upstream_error)?
+        .await
+        .map_err(upstream_error)?;
+    let mut by_id: HashMap<i64, Song> = response
+        .tracks
+        .into_iter()
+        .map(|song| (song.id, song))
+        .collect();
+    let mut songs = Vec::new();
+    for id in ids {
+        if let Some(song) = by_id.remove(id) {
+            songs.push(song);
+        }
+    }
+    Ok(songs)
 }
 
 fn is_daily30_card(card: &Value) -> bool {
@@ -1184,6 +1304,26 @@ async fn playlist_detail(
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
     let limit = params.limit.unwrap_or(50).clamp(1, 200);
     let offset = params.offset.unwrap_or(0).max(0);
+    if let Some(index) = id.strip_prefix(SHELF207_PREFIX) {
+        let index = index
+            .parse::<usize>()
+            .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid shelf playlist id"))?;
+        let shelf = fetch_shelf_207(&state.client, index)
+            .await?
+            .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "shelf playlist not found"))?;
+        let ids = shelf_song_ids(&shelf);
+        let songs = resolve_songs_by_numeric_ids(&state.client, &ids).await?;
+        let limit = limit as usize;
+        let offset = offset as usize;
+        return Ok(ok(Value::Array(
+            songs
+                .iter()
+                .skip(offset)
+                .take(limit)
+                .map(map_song)
+                .collect::<Vec<_>>(),
+        )));
+    }
     let page = offset / limit + 1;
     let songs = if id == LIKED_PLAYLIST_ID {
         let cred = require_login(&state.client)?;
@@ -1226,6 +1366,26 @@ async fn playlist_meta(
         .id
         .as_deref()
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    if let Some(index) = id.strip_prefix(SHELF207_PREFIX) {
+        let index = index
+            .parse::<usize>()
+            .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid shelf playlist id"))?;
+        let shelf = fetch_shelf_207(&state.client, index)
+            .await?
+            .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "shelf playlist not found"))?;
+        let ids = shelf_song_ids(&shelf);
+        return Ok(ok(json!({
+            "id": id,
+            "name": shelf_title(&shelf),
+            "cover": shelf_cover(&shelf),
+            "track_count": ids.len(),
+            "play_count": 0,
+            "creator": "QQ音乐",
+            "creator_id": "",
+            "creator_avatar": "",
+            "description": "QQ 音乐首页推荐歌曲",
+        })));
+    }
     if id == LIKED_PLAYLIST_ID {
         return Ok(ok(json!({
             "id": LIKED_PLAYLIST_ID,
@@ -1341,6 +1501,9 @@ async fn playlist_favorite_status(
         .id
         .as_deref()
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
+    if id.starts_with(SHELF207_PREFIX) {
+        return Ok(ok(json!({ "is_favorite": false })));
+    }
     let numeric = id
         .parse::<i64>()
         .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid playlist id"))?;

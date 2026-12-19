@@ -62,7 +62,8 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
     final creatorAvatar = meta?.creatorAvatarUrl;
     final isOnlineSource =
         playlist.source == 'netease' || playlist.source == 'qq';
-    final isFavorite = isOnlineSource
+    final isVirtualShelfPlaylist = playlist.id.startsWith('shelf207:');
+    final isFavorite = isOnlineSource && !isVirtualShelfPlaylist
         ? ref
                   .watch(
                     onlinePlaylistFavoriteProvider((
@@ -90,7 +91,7 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
       loadPage: loadPage,
       playlistId: playlist.id,
       shareResourceType: 'playlist',
-      shareResourceId: playlist.id,
+      shareResourceId: isVirtualShelfPlaylist ? null : playlist.id,
       origin: origin,
       playlistStyle: true,
       showCreatorHeader: true,
@@ -113,7 +114,7 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
       trackCount: playlist.trackCount,
       playCount: playlist.playCount.toInt(),
       isFavorite: isFavorite,
-      onFavorite: isOnlineSource && !isCreated
+      onFavorite: isOnlineSource && !isCreated && !isVirtualShelfPlaylist
           ? () => unawaited(
               _runFavoriteAction(
                 context,
