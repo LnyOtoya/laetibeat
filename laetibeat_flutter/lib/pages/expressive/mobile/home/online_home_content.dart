@@ -12,6 +12,7 @@ import '../../../../shared/layout/app_bottom_inset.dart';
 import '../../../../src/rust/api/online.dart' as rust_online;
 import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/favorites_provider.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/online/online_settings.dart';
 import '../library/online/online_detail_pages.dart';
@@ -1832,11 +1833,30 @@ class _QqSongShelfSection extends ConsumerWidget {
 
   final rust_online.UiOnlineHomeBlock block;
 
+  Future<void> _toggleFavorite(
+    BuildContext context,
+    WidgetRef ref,
+    rust.UiTrack track,
+  ) async {
+    try {
+      await ref
+          .read(libraryFavoriteActionsProvider)
+          .toggleOnlineSong(onlinePlatformId(track), source: 'qq');
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('更新喜欢失败：$error')));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = block.items.first;
     final key = (source: 'qq', id: item.id, limit: 100, offset: 0);
     final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
+    final likedIds =
+        ref.watch(onlineLikedSongIdsProvider).value ?? const <String>{};
     final baseTheme = M3ETheme.of(context);
     final scheme = baseTheme.colorScheme;
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
@@ -1905,39 +1925,60 @@ class _QqSongShelfSection extends ConsumerWidget {
                   220.0,
                   constraints.maxWidth - gutter * 2 - peek,
                 );
-                return M3ETheme(
-                  data: baseTheme.copyWith(
-                    cardTheme: baseTheme.cardTheme.copyWith(
-                      carouselCardWidth: columnWidth,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.only(left: gutter),
-                    child: M3ECardGroup(
-                      layout: M3ECardGroupLayout.carousel,
-                      gap: AppSpacing.md,
-                      children: <Widget>[
-                        for (final column in columns)
-                          M3EList(
-                            itemCount: column.length,
-                            itemBuilder: (BuildContext context, int row) {
-                              final (trackIndex, track) = column[row];
-                              return M3EListItem(
-                                headline: track.title,
-                                supportingText: track.artist,
-                                leading: OnlineCover(
-                                  url: track.coverId,
-                                  size: 52,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                onTap: () => ref
-                                    .read(playerProvider.notifier)
-                                    .load(tracks, trackIndex, source: block.title),
-                              );
-                            },
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (final column in columns)
+                        Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.md),
+                          child: SizedBox(
+                            width: columnWidth,
+                            child: M3EList(
+                              itemCount: column.length,
+                              itemBuilder: (BuildContext context, int row) {
+                                final (trackIndex, track) = column[row];
+                                final trackId = onlinePlatformId(track);
+                                final isLiked = likedIds.contains(trackId);
+                                return M3EListItem(
+                                  headline: track.title,
+                                  supportingText: track.artist,
+                                  leading: OnlineCover(
+                                    url: track.coverId,
+                                    size: 52,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  trailing: M3EIconButton(
+                                    variant: M3EIconButtonVariant.standard,
+                                    size: M3EIconButtonSize.sm,
+                                    icon: const Icon(
+                                      M3EIcons.favorite_border,
+                                      size: 20,
+                                    ),
+                                    selectedIcon: const Icon(
+                                      M3EIcons.favorite,
+                                      size: 20,
+                                    ),
+                                    isSelected: isLiked,
+                                    tooltip: isLiked ? '取消喜欢' : '添加到我喜欢',
+                                    onPressed: () =>
+                                        _toggleFavorite(context, ref, track),
+                                  ),
+                                  onTap: () => ref
+                                      .read(playerProvider.notifier)
+                                      .load(
+                                        tracks,
+                                        trackIndex,
+                                        source: block.title,
+                                      ),
+                                );
+                              },
+                            ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 );
               },
