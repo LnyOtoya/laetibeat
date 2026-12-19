@@ -647,6 +647,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loudnessTarget => '目标响度';
 
   @override
+  String get bassEnhancement => '低音增强';
+
+  @override
+  String get bassEnhancementEnabled => '启用低音增强';
+
+  @override
+  String get bassEnhancementSupporting => '通过虚拟低音增强低频下潜感';
+
+  @override
+  String get bassEnhancementIntensity => '低音强度';
+
+  @override
+  String get dynamicsControl => '动态与失真控制';
+
+  @override
+  String get compressor => '压缩器';
+
+  @override
+  String get compressorSupporting => '压缩动态范围，让小音量细节更清晰';
+
+  @override
+  String get compressorThreshold => '阈值';
+
+  @override
+  String get compressorRatio => '压缩比';
+
+  @override
+  String get limiter => '限幅器';
+
+  @override
+  String get limiterSupporting => '防止输出削波和失真';
+
+  @override
+  String get limiterCeiling => '输出上限';
+
+  @override
   String get spatialAudio => '声场效果';
 
   @override

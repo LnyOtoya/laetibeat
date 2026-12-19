@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
@@ -20,6 +21,8 @@ class MpvAudioBackend
         LoudnessController,
         SpatialEffectsController,
         MsebController,
+        BassEnhancementController,
+        DynamicsController,
         UserPauseSource,
         AudioDuckController,
         GaplessPlaybackController {
@@ -127,6 +130,13 @@ class MpvAudioBackend
   double _ambienceIntensity = 0.5;
   bool _msebEnabled = false;
   List<double> _msebValues = List<double>.filled(MsebBand.values.length, 0);
+  bool _bassEnhancementEnabled = false;
+  double _bassEnhancementIntensity = 0.5;
+  bool _compressorEnabled = false;
+  double _compressorThresholdDb = -24;
+  double _compressorRatio = 2;
+  bool _limiterEnabled = false;
+  double _limiterCeilingDb = -1.5;
   Future<void> _loudnessConfigTail = Future<void>.value();
   Future<void> _effectWriteTail = Future<void>.value();
 
@@ -558,6 +568,56 @@ class MpvAudioBackend
   }
 
   @override
+  Future<void> configureBassEnhancement({
+    required bool enabled,
+    double intensity = 0.5,
+  }) async {
+    final nextIntensity = intensity.clamp(0.0, 1.0).toDouble();
+    if (_bassEnhancementEnabled == enabled &&
+        _bassEnhancementIntensity == nextIntensity) {
+      return;
+    }
+    _bassEnhancementEnabled = enabled;
+    _bassEnhancementIntensity = nextIntensity;
+    await _applyAudioEffects();
+  }
+
+  @override
+  Future<void> configureDynamics({
+    bool compressorEnabled = false,
+    double compressorThresholdDb = -24,
+    double compressorRatio = 2,
+    bool limiterEnabled = false,
+    double limiterCeilingDb = -1.5,
+  }) async {
+    final nextThreshold = compressorThresholdDb.clamp(-48.0, 0.0).toDouble();
+    final nextRatio = compressorRatio.clamp(1.0, 8.0).toDouble();
+    final nextCeiling = limiterCeilingDb.clamp(-12.0, 0.0).toDouble();
+    if (_compressorEnabled == compressorEnabled &&
+        _compressorThresholdDb == nextThreshold &&
+        _compressorRatio == nextRatio &&
+        _limiterEnabled == limiterEnabled &&
+        _limiterCeilingDb == nextCeiling) {
+      return;
+    }
+    _compressorEnabled = compressorEnabled;
+    _compressorThresholdDb = nextThreshold;
+    _compressorRatio = nextRatio;
+    _limiterEnabled = limiterEnabled;
+    _limiterCeilingDb = nextCeiling;
+    await _applyAudioEffects();
+  }
+
+  static double _dbToLinear(
+    double db, {
+    required double min,
+    required double max,
+  }) {
+    final linear = math.pow(10.0, db / 20.0).toDouble();
+    return linear.clamp(min, max).toDouble();
+  }
+
+  @override
   Future<void> configureMseb({
     required bool enabled,
     required List<double> values,
@@ -695,6 +755,11 @@ class MpvAudioBackend
             width: 1.4,
             widthType: mpv.EqualizerWidthType.q,
           ),
+      if (_bassEnhancementEnabled && _bassEnhancementIntensity > 0)
+        mpv.VirtualbassEffect(
+          cutoff: 250.0,
+          strength: 0.5 + _bassEnhancementIntensity * 2.5,
+        ),
       if (_stereoWidenEnabled && _stereoWidenIntensity > 0)
         mpv.ExtrastereoEffect(m: 1.0 + _stereoWidenIntensity, c: true),
       if (_surroundEnabled && _surroundIntensity > 0)
@@ -721,8 +786,26 @@ class MpvAudioBackend
           decays: '0.12|0.07|0.04',
         ),
       ],
-      if (_msebEnabled || _ambienceEnabled)
-        mpv.AlimiterEffect(limit: 0.95, level: false, latency: true),
+      if (_compressorEnabled)
+        mpv.AcompressorEffect(
+          threshold: _dbToLinear(
+            _compressorThresholdDb,
+            min: 0.000976563,
+            max: 1.0,
+          ),
+          ratio: _compressorRatio,
+          attack: 20.0,
+          release: 250.0,
+          knee: 2.82843,
+        ),
+      if (_limiterEnabled)
+        mpv.AlimiterEffect(
+          limit: _dbToLinear(_limiterCeilingDb, min: 0.0625, max: 1.0),
+          level: false,
+          latency: true,
+        )
+      else if (_msebEnabled || _ambienceEnabled || _bassEnhancementEnabled)
+        const mpv.AlimiterEffect(limit: 0.95, level: false, latency: true),
       if (_fadeOutStart != null && _fadeOutDuration != null)
         mpv.AfadeEffect(
           type: mpv.AfadeType.out,

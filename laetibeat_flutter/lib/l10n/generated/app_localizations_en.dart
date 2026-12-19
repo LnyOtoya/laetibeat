@@ -661,6 +661,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loudnessTarget => 'Target loudness';
 
   @override
+  String get bassEnhancement => 'Bass enhancement';
+
+  @override
+  String get bassEnhancementEnabled => 'Enable bass enhancement';
+
+  @override
+  String get bassEnhancementSupporting =>
+      'Create perceived low-end extension with virtual bass';
+
+  @override
+  String get bassEnhancementIntensity => 'Bass intensity';
+
+  @override
+  String get dynamicsControl => 'Dynamics & distortion control';
+
+  @override
+  String get compressor => 'Compressor';
+
+  @override
+  String get compressorSupporting =>
+      'Reduce dynamic range and keep quiet details audible';
+
+  @override
+  String get compressorThreshold => 'Threshold';
+
+  @override
+  String get compressorRatio => 'Ratio';
+
+  @override
+  String get limiter => 'Limiter';
+
+  @override
+  String get limiterSupporting =>
+      'Prevent clipping and distortion at the output';
+
+  @override
+  String get limiterCeiling => 'Output ceiling';
+
+  @override
   String get spatialAudio => 'Spatial audio';
 
   @override

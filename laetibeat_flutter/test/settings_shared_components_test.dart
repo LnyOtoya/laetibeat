@@ -53,4 +53,10 @@ void main() {
     expect(formatMsebValue(0.5), '+50');
     expect(formatMsebValue(-0.35), '-35');
   });
+
+  test('precise dB labels include one decimal and sign', () {
+    expect(formatSignedDbPrecise(0), '0.0 dB');
+    expect(formatSignedDbPrecise(-1.5), '-1.5 dB');
+    expect(formatSignedDbPrecise(2), '+2.0 dB');
+  });
 }

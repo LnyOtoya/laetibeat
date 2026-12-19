@@ -3,6 +3,8 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../features/settings/bass_settings.dart';
+import '../../features/settings/dynamics_settings.dart';
 import '../../features/settings/equalizer_settings.dart';
 import '../../features/settings/fade_settings.dart';
 import '../../features/settings/loudness_settings.dart';
@@ -711,7 +713,147 @@ class LoudnessSettingsPanel extends StatelessWidget {
   }
 }
 
-/// 声场效果面板：立体声扩展与环绕声。
+String formatSignedDbPrecise(double value) {
+  final fixed = value.toStringAsFixed(1);
+  if (value.abs() < 0.05) return '0.0 dB';
+  return value > 0 ? '+$fixed dB' : '$fixed dB';
+}
+
+/// 低音增强面板。
+class BassSettingsPanel extends StatelessWidget {
+  const BassSettingsPanel({
+    super.key,
+    required this.settings,
+    required this.l10n,
+    required this.onEnabledChanged,
+    required this.onIntensityChanged,
+  });
+
+  final BassEnhancementSettings settings;
+  final AppLocalizations l10n;
+  final ValueChanged<bool> onEnabledChanged;
+  final ValueChanged<double> onIntensityChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _SpatialToggleRow(
+            icon: M3EIcons.volume_up,
+            title: l10n.bassEnhancement,
+            supportingText: l10n.bassEnhancementSupporting,
+            value: settings.enabled,
+            onChanged: onEnabledChanged,
+          ),
+          AudioSettingsSlider(
+            label: l10n.bassEnhancementIntensity,
+            valueLabel: '${(settings.intensity * 100).round()}%',
+            value: settings.intensity,
+            min: 0,
+            max: 1,
+            divisions: 20,
+            enabled: settings.enabled,
+            onChanged: onIntensityChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 动态与失真控制面板：压缩器 + 限幅器。
+class DynamicsSettingsPanel extends StatelessWidget {
+  const DynamicsSettingsPanel({
+    super.key,
+    required this.settings,
+    required this.l10n,
+    required this.onCompressorEnabledChanged,
+    required this.onCompressorThresholdChanged,
+    required this.onCompressorRatioChanged,
+    required this.onLimiterEnabledChanged,
+    required this.onLimiterCeilingChanged,
+  });
+
+  final DynamicsSettings settings;
+  final AppLocalizations l10n;
+  final ValueChanged<bool> onCompressorEnabledChanged;
+  final ValueChanged<double> onCompressorThresholdChanged;
+  final ValueChanged<double> onCompressorRatioChanged;
+  final ValueChanged<bool> onLimiterEnabledChanged;
+  final ValueChanged<double> onLimiterCeilingChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _SpatialToggleRow(
+            icon: M3EIcons.compress,
+            title: l10n.compressor,
+            supportingText: l10n.compressorSupporting,
+            value: settings.compressorEnabled,
+            onChanged: onCompressorEnabledChanged,
+          ),
+          AudioSettingsSlider(
+            label: l10n.compressorThreshold,
+            valueLabel: formatSignedDb(settings.compressorThresholdDb),
+            value: settings.compressorThresholdDb,
+            min: kCompressorMinThresholdDb,
+            max: kCompressorMaxThresholdDb,
+            divisions: 48,
+            enabled: settings.compressorEnabled,
+            onChanged: onCompressorThresholdChanged,
+          ),
+          AudioSettingsSlider(
+            label: l10n.compressorRatio,
+            valueLabel: '${settings.compressorRatio.toStringAsFixed(1)}:1',
+            value: settings.compressorRatio,
+            min: kCompressorMinRatio,
+            max: kCompressorMaxRatio,
+            divisions: 28,
+            enabled: settings.compressorEnabled,
+            onChanged: onCompressorRatioChanged,
+          ),
+          M3EDivider(),
+          _SpatialToggleRow(
+            icon: M3EIcons.shield,
+            title: l10n.limiter,
+            supportingText: l10n.limiterSupporting,
+            value: settings.limiterEnabled,
+            onChanged: onLimiterEnabledChanged,
+          ),
+          AudioSettingsSlider(
+            label: l10n.limiterCeiling,
+            valueLabel: formatSignedDbPrecise(settings.limiterCeilingDb),
+            value: settings.limiterCeilingDb,
+            min: kLimiterMinCeilingDb,
+            max: kLimiterMaxCeilingDb,
+            divisions: 24,
+            enabled: settings.limiterEnabled,
+            onChanged: onLimiterCeilingChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 声场效果面板：立体声扩展、空间氛围与环绕声。
 class SpatialSettingsPanel extends StatelessWidget {
   const SpatialSettingsPanel({
     super.key,

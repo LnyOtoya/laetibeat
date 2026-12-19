@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../../../../features/settings/bass_settings.dart';
+import '../../../../../features/settings/dynamics_settings.dart';
 import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
 import '../../../../../features/settings/gapless_settings.dart';
@@ -31,8 +33,12 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
     final msebNotifier = ref.read(msebSettingsProvider.notifier);
     final loudness = ref.watch(loudnessSettingsProvider);
     final loudnessNotifier = ref.read(loudnessSettingsProvider.notifier);
+    final bass = ref.watch(bassEnhancementSettingsProvider);
+    final bassNotifier = ref.read(bassEnhancementSettingsProvider.notifier);
     final spatial = ref.watch(spatialSettingsProvider);
     final spatialNotifier = ref.read(spatialSettingsProvider.notifier);
+    final dynamics = ref.watch(dynamicsSettingsProvider);
+    final dynamicsNotifier = ref.read(dynamicsSettingsProvider.notifier);
 
     Widget group(String title, List<Widget> children) {
       return Column(
@@ -143,6 +149,15 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
           ),
         ]),
         SizedBox(height: theme.spacing.lg),
+        group(l10n.bassEnhancement, <Widget>[
+          BassSettingsPanel(
+            settings: bass,
+            l10n: l10n,
+            onEnabledChanged: bassNotifier.setEnabled,
+            onIntensityChanged: bassNotifier.setIntensity,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
         group(l10n.spatialAudio, <Widget>[
           SpatialSettingsPanel(
             settings: spatial,
@@ -154,6 +169,19 @@ class DesktopAudioSettingsPage extends ConsumerWidget {
             onAmbienceIntensityChanged: spatialNotifier.setAmbienceIntensity,
             onSurroundEnabledChanged: spatialNotifier.setSurroundEnabled,
             onSurroundIntensityChanged: spatialNotifier.setSurroundIntensity,
+          ),
+        ]),
+        SizedBox(height: theme.spacing.lg),
+        group(l10n.dynamicsControl, <Widget>[
+          DynamicsSettingsPanel(
+            settings: dynamics,
+            l10n: l10n,
+            onCompressorEnabledChanged: dynamicsNotifier.setCompressorEnabled,
+            onCompressorThresholdChanged:
+                dynamicsNotifier.setCompressorThresholdDb,
+            onCompressorRatioChanged: dynamicsNotifier.setCompressorRatio,
+            onLimiterEnabledChanged: dynamicsNotifier.setLimiterEnabled,
+            onLimiterCeilingChanged: dynamicsNotifier.setLimiterCeilingDb,
           ),
         ]),
         SizedBox(height: theme.spacing.lg),

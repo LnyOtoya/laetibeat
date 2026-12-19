@@ -4,6 +4,8 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 
 import '../../../../../skins/expressive/design/components/navigation/app_page_bar.dart';
 import '../../../../../l10n/generated/app_localizations.dart';
+import '../../../../../features/settings/bass_settings.dart';
+import '../../../../../features/settings/dynamics_settings.dart';
 import '../../../../../features/settings/equalizer_settings.dart';
 import '../../../../../features/settings/fade_settings.dart';
 import '../../../../../features/settings/gapless_settings.dart';
@@ -30,8 +32,12 @@ class MobileAudioSettingsPage extends ConsumerWidget {
     final msebNotifier = ref.read(msebSettingsProvider.notifier);
     final loudness = ref.watch(loudnessSettingsProvider);
     final loudnessNotifier = ref.read(loudnessSettingsProvider.notifier);
+    final bass = ref.watch(bassEnhancementSettingsProvider);
+    final bassNotifier = ref.read(bassEnhancementSettingsProvider.notifier);
     final spatial = ref.watch(spatialSettingsProvider);
     final spatialNotifier = ref.read(spatialSettingsProvider.notifier);
+    final dynamics = ref.watch(dynamicsSettingsProvider);
+    final dynamicsNotifier = ref.read(dynamicsSettingsProvider.notifier);
 
     Widget panelHeading(String text) {
       return Padding(
@@ -124,6 +130,15 @@ class MobileAudioSettingsPage extends ConsumerWidget {
             onTargetChanged: loudnessNotifier.setTargetLufs,
           ),
           const SizedBox(height: 24),
+          panelHeading(l10n.bassEnhancement),
+          const SizedBox(height: 8),
+          BassSettingsPanel(
+            settings: bass,
+            l10n: l10n,
+            onEnabledChanged: bassNotifier.setEnabled,
+            onIntensityChanged: bassNotifier.setIntensity,
+          ),
+          const SizedBox(height: 24),
           panelHeading(l10n.spatialAudio),
           const SizedBox(height: 8),
           SpatialSettingsPanel(
@@ -136,6 +151,19 @@ class MobileAudioSettingsPage extends ConsumerWidget {
             onAmbienceIntensityChanged: spatialNotifier.setAmbienceIntensity,
             onSurroundEnabledChanged: spatialNotifier.setSurroundEnabled,
             onSurroundIntensityChanged: spatialNotifier.setSurroundIntensity,
+          ),
+          const SizedBox(height: 24),
+          panelHeading(l10n.dynamicsControl),
+          const SizedBox(height: 8),
+          DynamicsSettingsPanel(
+            settings: dynamics,
+            l10n: l10n,
+            onCompressorEnabledChanged: dynamicsNotifier.setCompressorEnabled,
+            onCompressorThresholdChanged:
+                dynamicsNotifier.setCompressorThresholdDb,
+            onCompressorRatioChanged: dynamicsNotifier.setCompressorRatio,
+            onLimiterEnabledChanged: dynamicsNotifier.setLimiterEnabled,
+            onLimiterCeilingChanged: dynamicsNotifier.setLimiterCeilingDb,
           ),
           const SizedBox(height: 24),
           MobileSettingsSection(

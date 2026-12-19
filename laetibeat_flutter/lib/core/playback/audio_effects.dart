@@ -81,3 +81,22 @@ abstract interface class MsebController {
     required List<double> values,
   });
 }
+
+/// 虚拟低音增强控制。
+abstract interface class BassEnhancementController {
+  Future<void> configureBassEnhancement({
+    required bool enabled,
+    double intensity = 0.5,
+  });
+}
+
+/// 动态范围与失真控制：压缩器 + 限幅器。
+abstract interface class DynamicsController {
+  Future<void> configureDynamics({
+    bool compressorEnabled = false,
+    double compressorThresholdDb = -24,
+    double compressorRatio = 2,
+    bool limiterEnabled = false,
+    double limiterCeilingDb = -1.5,
+  });
+}

@@ -12,6 +12,8 @@ import '../../core/providers/playback_backend_provider.dart';
 import '../settings/persistence.dart';
 import '../library/subsonic_provider.dart';
 import '../home/recommendation_provider.dart';
+import '../settings/bass_settings.dart';
+import '../settings/dynamics_settings.dart';
 import '../settings/equalizer_settings.dart';
 import '../settings/fade_settings.dart';
 import '../settings/gapless_settings.dart';
@@ -249,7 +251,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
     ref.read(equalizerSettingsProvider);
     ref.read(msebSettingsProvider);
     ref.read(loudnessSettingsProvider);
+    ref.read(bassEnhancementSettingsProvider);
     ref.read(spatialSettingsProvider);
+    ref.read(dynamicsSettingsProvider);
     if (ref.read(equalizerSettingsProvider).enabled &&
         ref.read(msebSettingsProvider).enabled) {
       ref.read(msebSettingsProvider.notifier).setEnabled(false);

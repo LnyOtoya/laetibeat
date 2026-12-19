@@ -1346,6 +1346,78 @@ abstract class AppLocalizations {
   /// **'Target loudness'**
   String get loudnessTarget;
 
+  /// No description provided for @bassEnhancement.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass enhancement'**
+  String get bassEnhancement;
+
+  /// No description provided for @bassEnhancementEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable bass enhancement'**
+  String get bassEnhancementEnabled;
+
+  /// No description provided for @bassEnhancementSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Create perceived low-end extension with virtual bass'**
+  String get bassEnhancementSupporting;
+
+  /// No description provided for @bassEnhancementIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass intensity'**
+  String get bassEnhancementIntensity;
+
+  /// No description provided for @dynamicsControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamics & distortion control'**
+  String get dynamicsControl;
+
+  /// No description provided for @compressor.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressor'**
+  String get compressor;
+
+  /// No description provided for @compressorSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce dynamic range and keep quiet details audible'**
+  String get compressorSupporting;
+
+  /// No description provided for @compressorThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Threshold'**
+  String get compressorThreshold;
+
+  /// No description provided for @compressorRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratio'**
+  String get compressorRatio;
+
+  /// No description provided for @limiter.
+  ///
+  /// In en, this message translates to:
+  /// **'Limiter'**
+  String get limiter;
+
+  /// No description provided for @limiterSupporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent clipping and distortion at the output'**
+  String get limiterSupporting;
+
+  /// No description provided for @limiterCeiling.
+  ///
+  /// In en, this message translates to:
+  /// **'Output ceiling'**
+  String get limiterCeiling;
+
   /// No description provided for @spatialAudio.
   ///
   /// In en, this message translates to:
