@@ -203,11 +203,11 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                       ),
                     ],
                   ],
-                  const SizedBox(height: AppSpacing.xl),
-                  source == 'netease' && _usePrivateFmRadio
-                      ? const _PrivateFmRadioSection()
-                      : const _PrivateFmSection(),
                   if (!isQq) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    source == 'netease' && _usePrivateFmRadio
+                        ? const _PrivateFmRadioSection()
+                        : const _PrivateFmSection(),
                     const SizedBox(height: AppSpacing.xl),
                     _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
                     const SizedBox(height: AppSpacing.xl),

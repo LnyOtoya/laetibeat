@@ -62,7 +62,7 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
     final creatorAvatar = meta?.creatorAvatarUrl;
     final isOnlineSource =
         playlist.source == 'netease' || playlist.source == 'qq';
-    final isVirtualShelfPlaylist = playlist.id.startsWith('shelf207:');
+    final isVirtualShelfPlaylist = playlist.id.startsWith('songshelf:');
     final isFavorite = isOnlineSource && !isVirtualShelfPlaylist
         ? ref
                   .watch(

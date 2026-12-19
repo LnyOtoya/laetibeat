@@ -44,7 +44,7 @@ const DEFAULT_ADDR: &str = "127.0.0.1:0";
 const DEFAULT_DATA_DIR: &str = ".laetibeat-qq";
 const LIKE_DIRID: i64 = 201;
 const LIKED_PLAYLIST_ID: &str = "liked";
-const SHELF207_PREFIX: &str = "shelf207:";
+const SONG_SHELF_PREFIX: &str = "songshelf:";
 
 struct HostState {
     client: Client,
@@ -718,13 +718,14 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
         }
     };
     let mut blocks = Vec::new();
-    let mut shelf207_index = 0usize;
+    let mut song_shelf_index = 0usize;
     for shelf in shelves.into_iter().flat_map(|page| page.shelves) {
-        // shelf 207 是场景化歌曲推荐楼层（12 个 niche × 3 首 = 36 首）。
-        // 先按歌单形式暴露为虚拟歌单，详情接口再解析数字歌曲 ID。
-        if shelf.id == 207 {
-            let index = shelf207_index;
-            shelf207_index += 1;
+        // 场景化歌曲推荐楼层（例如「打破舒适圈惊喜不断」「心动的歌曲推荐」，
+        // 每个楼层 12 个 niche × 3 首 = 36 首）。先按歌单形式暴露为虚拟歌单，
+        // 详情接口再解析数字歌曲 ID。
+        if shelf_is_song_shelf(&shelf) {
+            let index = song_shelf_index;
+            song_shelf_index += 1;
             let ids = shelf_song_ids(&shelf);
             if ids.is_empty() {
                 continue;
@@ -733,7 +734,7 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
             let cover = shelf_cover(&shelf);
             let item = json!({
                 "kind": "list",
-                "id": format!("{SHELF207_PREFIX}{index}"),
+                "id": format!("{SONG_SHELF_PREFIX}{index}"),
                 "title": title,
                 "subtitle": "",
                 "cover": cover,
@@ -748,7 +749,7 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
                 "source": "qq",
             });
             blocks.push(json!({
-                "code": format!("qq_home_shelf207_{index}"),
+                "code": format!("qq_home_songshelf_{index}"),
                 "showType": "1",
                 "title": title,
                 "action": "",
@@ -833,12 +834,37 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
     Ok(ok(json!({ "cursor": null, "blocks": blocks })))
 }
 
+fn shelf_is_song_shelf(shelf: &RecommendShelf) -> bool {
+    let mut total = 0usize;
+    let mut song_cards = 0usize;
+    for niche in &shelf.niches {
+        for card in &niche.cards {
+            total += 1;
+            if first_i64(card, &["type"]) == Some(200) {
+                song_cards += 1;
+            }
+        }
+    }
+    total > 0 && song_cards * 2 >= total
+}
+
 fn shelf_title(shelf: &RecommendShelf) -> String {
-    [shelf.title_content.trim(), shelf.title_template.trim()]
-        .into_iter()
-        .find(|value| !value.is_empty() && *value != "{String}")
-        .unwrap_or("推荐歌曲")
-        .to_string()
+    let template = shelf.title_template.trim();
+    let content = shelf.title_content.trim();
+    if !template.is_empty() {
+        if template.contains("{String}") {
+            let rendered = template.replace("{String}", content);
+            if !rendered.trim().is_empty() {
+                return rendered.trim().to_string();
+            }
+        } else {
+            return template.to_string();
+        }
+    }
+    if !content.is_empty() {
+        return content.to_string();
+    }
+    "推荐歌曲".to_string()
 }
 
 fn shelf_song_ids(shelf: &RecommendShelf) -> Vec<i64> {
@@ -870,7 +896,7 @@ fn shelf_cover(shelf: &RecommendShelf) -> String {
         .unwrap_or_default()
 }
 
-async fn fetch_shelf_207(
+async fn fetch_song_shelf(
     client: &Client,
     index: usize,
 ) -> Result<Option<RecommendShelf>, (StatusCode, Json<Value>)> {
@@ -883,7 +909,7 @@ async fn fetch_shelf_207(
     Ok(pages
         .into_iter()
         .flat_map(|page| page.shelves)
-        .filter(|shelf| shelf.id == 207)
+        .filter(shelf_is_song_shelf)
         .nth(index))
 }
 
@@ -1304,11 +1330,11 @@ async fn playlist_detail(
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
     let limit = params.limit.unwrap_or(50).clamp(1, 200);
     let offset = params.offset.unwrap_or(0).max(0);
-    if let Some(index) = id.strip_prefix(SHELF207_PREFIX) {
+    if let Some(index) = id.strip_prefix(SONG_SHELF_PREFIX) {
         let index = index
             .parse::<usize>()
             .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid shelf playlist id"))?;
-        let shelf = fetch_shelf_207(&state.client, index)
+        let shelf = fetch_song_shelf(&state.client, index)
             .await?
             .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "shelf playlist not found"))?;
         let ids = shelf_song_ids(&shelf);
@@ -1366,11 +1392,11 @@ async fn playlist_meta(
         .id
         .as_deref()
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
-    if let Some(index) = id.strip_prefix(SHELF207_PREFIX) {
+    if let Some(index) = id.strip_prefix(SONG_SHELF_PREFIX) {
         let index = index
             .parse::<usize>()
             .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid shelf playlist id"))?;
-        let shelf = fetch_shelf_207(&state.client, index)
+        let shelf = fetch_song_shelf(&state.client, index)
             .await?
             .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "shelf playlist not found"))?;
         let ids = shelf_song_ids(&shelf);
@@ -1501,7 +1527,7 @@ async fn playlist_favorite_status(
         .id
         .as_deref()
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "missing playlist id"))?;
-    if id.starts_with(SHELF207_PREFIX) {
+    if id.starts_with(SONG_SHELF_PREFIX) {
         return Ok(ok(json!({ "is_favorite": false })));
     }
     let numeric = id
@@ -3392,6 +3418,24 @@ mod tests {
         assert_eq!(mapped["id"], "daily30");
         assert_eq!(mapped["title"], "每日30首");
         assert_eq!(mapped["source"], "qq");
+    }
+
+    #[test]
+    fn renders_shelf_title_from_template() {
+        let shelf = RecommendShelf {
+            id: 207,
+            title_template: "打破舒适圈惊喜不断".to_string(),
+            title_content: "某首歌".to_string(),
+            ..RecommendShelf::default()
+        };
+        assert_eq!(shelf_title(&shelf), "打破舒适圈惊喜不断");
+        let greeting = RecommendShelf {
+            id: 207,
+            title_template: "{String}".to_string(),
+            title_content: "大家都在听".to_string(),
+            ..RecommendShelf::default()
+        };
+        assert_eq!(shelf_title(&greeting), "大家都在听");
     }
 
     #[test]
