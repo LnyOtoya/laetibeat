@@ -5,6 +5,7 @@ import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/app_mode.dart';
 import '../../../../features/online/online_provider.dart';
 import '../library/online/online_detail_pages.dart';
 import '../library/playlists/playlist_dialogs.dart';
@@ -25,11 +26,14 @@ class _OnlineDailyPageState extends ConsumerState<OnlineDailyPage> {
   Widget build(BuildContext context) {
     final daily = ref.watch(onlineDailySongsProvider);
     final tracks = daily.value ?? const <rust.UiTrack>[];
+    final mode = ref.watch(appModeProvider);
+    final source = mode.hostId ?? 'netease';
+    final isQq = mode == AppMode.qq;
     return OnlineTracksScaffold(
-      title: '今日推荐',
-      subtitle: '您可能会喜欢的歌曲',
+      title: isQq ? '每日30首' : '今日推荐',
+      subtitle: isQq ? '今日推荐' : '您可能会喜欢的歌曲',
       coverUrl: tracks.firstOrNull?.coverId,
-      source: 'netease',
+      source: source,
       isFavorite: _created,
       onFavorite: tracks.isEmpty
           ? null
@@ -60,7 +64,8 @@ class _OnlineDailyPageState extends ConsumerState<OnlineDailyPage> {
     try {
       await ref
           .read(onlineActionsProvider)
-          .createNeteasePlaylist(
+          .createOnlinePlaylist(
+            source: ref.read(appModeProvider).hostId ?? 'netease',
             name: playlistName,
             trackIds: tracks.map(onlinePlatformId).toList(growable: false),
           );

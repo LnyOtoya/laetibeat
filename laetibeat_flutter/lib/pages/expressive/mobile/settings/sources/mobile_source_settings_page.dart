@@ -78,14 +78,21 @@ class _MobileSourceSettingsPageState
   }
 
   Future<void> _pickQuality() async {
-    const labels = <String, String>{
-      '自动': 'auto',
-      '标准 128k': 'standard',
-      '高品质 320k': 'high',
-      '无损': 'lossless',
-      'Hi-Res': 'hires',
-      '母带': 'master',
-    };
+    final labels = ref.read(appModeProvider) == AppMode.qq
+        ? const <String, String>{
+            '自动': 'auto',
+            '标准 128k': 'standard',
+            '高品质 320k': 'high',
+            '无损': 'lossless',
+          }
+        : const <String, String>{
+            '自动': 'auto',
+            '标准 128k': 'standard',
+            '高品质 320k': 'high',
+            '无损': 'lossless',
+            'Hi-Res': 'hires',
+            '母带': 'master',
+          };
     final current = ref.read(onlineSettingsProvider).defaultQuality;
     String? selected;
     for (final entry in labels.entries) {
@@ -183,8 +190,7 @@ class _MobileSourceSettingsPageState
               selectionMode: m3e_core.M3ESelectionMode.single,
               selectedIndices: <int>{AppMode.values.indexOf(mode)},
               showSelectionCheckmark: true,
-              isEnabled: (int index) =>
-                  !_busy && AppMode.values[index] != AppMode.qq,
+              isEnabled: (int index) => !_busy,
               onSelectionChanged: (indices) {
                 if (indices.isNotEmpty) {
                   unawaited(_switchMode(AppMode.values[indices.first]));
@@ -197,7 +203,7 @@ class _MobileSourceSettingsPageState
                     supportingText: switch (option) {
                       AppMode.local => '播放设备上的本地音乐',
                       AppMode.subsonic => '连接 Subsonic 或 Navidrome 服务',
-                      AppMode.qq => '敬请期待',
+                      AppMode.qq => '使用 QQ 音乐账号与在线曲库',
                       AppMode.netease => '使用网易云音乐账号与在线曲库',
                     },
                     leading: Icon(switch (option) {
@@ -206,7 +212,7 @@ class _MobileSourceSettingsPageState
                       AppMode.qq => M3EIcons.audiotrack,
                       AppMode.netease => M3EIcons.album,
                     }),
-                    enabled: !_busy && option != AppMode.qq,
+                    enabled: !_busy,
                   ),
               ],
             ),

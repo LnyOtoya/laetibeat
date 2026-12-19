@@ -199,6 +199,24 @@
   "cacheLocal": "Local",
   "cacheSubsonic": "Subsonic",
   "cacheLx": "LX",
+  "cacheOnline": "Online API cache",
+  "cacheOnlineLimit": "Up to {mb} MB per source",
+  "@cacheOnlineLimit": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "cacheOnlineFiles": "{count} cached responses",
+  "@cacheOnlineFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clearOnlineCache": "Clear online cache",
   "cacheNetease": "NetEase",
   "cacheLimit": "Cache limit",
   "clearGroupCache": "Clear group cache",

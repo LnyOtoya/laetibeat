@@ -19,7 +19,8 @@ class MobileStatsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(appModeProvider) == AppMode.netease) {
+    final mode = ref.watch(appModeProvider);
+    if (mode == AppMode.netease || mode == AppMode.qq) {
       return const OnlineListenFootprintPage();
     }
     final theme = M3ETheme.of(context);

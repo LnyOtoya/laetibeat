@@ -902,7 +902,7 @@ class _MockSpotifyShellState extends ConsumerState<MockSpotifyShell> {
     final player = _realMode ? ref.watch(playerProvider) : null;
     if (_realMode) {
       _realLikedIds =
-          ref.watch(onlineNeteaseLikedSongIdsProvider).value ??
+          ref.watch(onlineLikedSongIdsProvider).value ??
           const <String>{};
       // 保持首页最近播放数据在页面切换期间存活，避免每次打开首页自动刷新。
       ref.watch(onlineNeteaseRecentSongsProvider);

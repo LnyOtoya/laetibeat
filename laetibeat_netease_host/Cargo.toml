@@ -11,6 +11,7 @@ name = "laetibeat_netease_host"
 path = "src/main.rs"
 
 [dependencies]
+laetibeat_host_cache = { path = "../laetibeat_host_cache" }
 ncm-api-rs = { git = "https://github.com/SPlayer-Dev/ncm-api-rs", rev = "133b65bfe482e41ebccf018870d3fce07bf58eb3", package = "ncm-api-rs" }
 axum = "0.8"
 base64 = "0.22"

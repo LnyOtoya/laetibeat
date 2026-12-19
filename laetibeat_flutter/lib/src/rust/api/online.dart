@@ -65,78 +65,92 @@ Future<void> onlineScrobble({
   playedSeconds: playedSeconds,
 );
 
-Future<List<String>> onlineNeteaseLikedSongIds({
+Future<List<String>> onlineLikedSongIds({
   required String baseUrl,
   String? token,
-}) => RustLib.instance.api.crateApiOnlineOnlineNeteaseLikedSongIds(
+  required String source,
+}) => RustLib.instance.api.crateApiOnlineOnlineLikedSongIds(
   baseUrl: baseUrl,
   token: token,
+  source: source,
 );
 
-Future<void> onlineSetNeteaseSongLiked({
+Future<void> onlineSetSongLiked({
   required String baseUrl,
   String? token,
+  required String source,
   required String trackId,
   required bool liked,
-}) => RustLib.instance.api.crateApiOnlineOnlineSetNeteaseSongLiked(
+}) => RustLib.instance.api.crateApiOnlineOnlineSetSongLiked(
   baseUrl: baseUrl,
   token: token,
+  source: source,
   trackId: trackId,
   liked: liked,
 );
 
-Future<bool> onlineNeteasePlaylistFavoriteStatus({
+Future<bool> onlinePlaylistFavoriteStatus({
   required String baseUrl,
   String? token,
+  required String source,
   required String playlistId,
-}) => RustLib.instance.api.crateApiOnlineOnlineNeteasePlaylistFavoriteStatus(
+}) => RustLib.instance.api.crateApiOnlineOnlinePlaylistFavoriteStatus(
   baseUrl: baseUrl,
   token: token,
+  source: source,
   playlistId: playlistId,
 );
 
-Future<void> onlineSetNeteasePlaylistFavorite({
+Future<void> onlineSetPlaylistFavorite({
   required String baseUrl,
   String? token,
+  required String source,
   required String playlistId,
   required bool collected,
-}) => RustLib.instance.api.crateApiOnlineOnlineSetNeteasePlaylistFavorite(
+}) => RustLib.instance.api.crateApiOnlineOnlineSetPlaylistFavorite(
   baseUrl: baseUrl,
   token: token,
+  source: source,
   playlistId: playlistId,
   collected: collected,
 );
 
-Future<String> onlineCreateNeteasePlaylist({
+Future<String> onlineCreatePlaylist({
   required String baseUrl,
   String? token,
+  required String source,
   required String name,
   required List<String> trackIds,
-}) => RustLib.instance.api.crateApiOnlineOnlineCreateNeteasePlaylist(
+}) => RustLib.instance.api.crateApiOnlineOnlineCreatePlaylist(
   baseUrl: baseUrl,
   token: token,
+  source: source,
   name: name,
   trackIds: trackIds,
 );
 
-Future<bool> onlineNeteaseAlbumFavoriteStatus({
+Future<bool> onlineAlbumFavoriteStatus({
   required String baseUrl,
   String? token,
+  required String source,
   required String albumId,
-}) => RustLib.instance.api.crateApiOnlineOnlineNeteaseAlbumFavoriteStatus(
+}) => RustLib.instance.api.crateApiOnlineOnlineAlbumFavoriteStatus(
   baseUrl: baseUrl,
   token: token,
+  source: source,
   albumId: albumId,
 );
 
-Future<void> onlineSetNeteaseAlbumFavorite({
+Future<void> onlineSetAlbumFavorite({
   required String baseUrl,
   String? token,
+  required String source,
   required String albumId,
   required bool collected,
-}) => RustLib.instance.api.crateApiOnlineOnlineSetNeteaseAlbumFavorite(
+}) => RustLib.instance.api.crateApiOnlineOnlineSetAlbumFavorite(
   baseUrl: baseUrl,
   token: token,
+  source: source,
   albumId: albumId,
   collected: collected,
 );

@@ -615,30 +615,14 @@ class _SearchResults extends ConsumerWidget {
           query: query,
           source: onlineSource,
         ),
-        MobileSearchCategory.artists =>
-          onlineSource == 'netease'
-              ? _OnlineArtistResults(query: query, source: onlineSource)
-              : Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      '${onlineSourceLabel(onlineSource)}暂不支持艺人搜索',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-        MobileSearchCategory.users =>
-          onlineSource == 'netease'
-              ? _OnlineUserResults(query: query, source: onlineSource)
-              : Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      '${onlineSourceLabel(onlineSource)}暂不支持用户搜索',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
+        MobileSearchCategory.artists => _OnlineArtistResults(
+          query: query,
+          source: onlineSource,
+        ),
+        MobileSearchCategory.users => _OnlineUserResults(
+          query: query,
+          source: onlineSource,
+        ),
       };
     }
     if (category == MobileSearchCategory.songs &&

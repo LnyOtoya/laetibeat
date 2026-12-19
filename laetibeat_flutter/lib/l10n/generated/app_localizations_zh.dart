@@ -464,6 +464,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cacheLx => '洛雪';
 
   @override
+  String get cacheOnline => '在线接口缓存';
+
+  @override
+  String cacheOnlineLimit(int mb) {
+    return '每个音源上限 ${mb}MB';
+  }
+
+  @override
+  String cacheOnlineFiles(int count) {
+    return '$count 个缓存文件';
+  }
+
+  @override
+  String get clearOnlineCache => '清除在线缓存';
+
+  @override
   String get cacheNetease => '网易云';
 
   @override

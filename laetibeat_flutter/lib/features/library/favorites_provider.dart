@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/subsonic.dart' as rust_subsonic;
 
+import '../../app/app_mode.dart';
 import '../online/online_provider.dart';
 import '../online/online_settings.dart';
 import '../settings/persistence.dart';
@@ -72,26 +73,36 @@ final favoritePlaylistsProvider =
       FavoritePlaylistsNotifier.new,
     );
 
-class NeteaseLikedSongIdsNotifier extends AsyncNotifier<Set<String>> {
+class OnlineLikedSongIdsNotifier extends AsyncNotifier<Set<String>> {
   @override
   Future<Set<String>> build() async {
+    final source = ref.watch(appModeProvider).hostId;
+    if (source == null) return const <String>{};
     final baseUrl = ref.watch(onlineBaseUrlProvider);
-    if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+    if (baseUrl.isEmpty) throw StateError('在线音源 sidecar 未启动');
     final token = await ref.watch(onlineTokenProvider.future);
-    final ids = await rust_online.onlineNeteaseLikedSongIds(
+    final ids = await rust_online.onlineLikedSongIds(
       baseUrl: baseUrl,
       token: token,
+      source: source,
     );
     return ids.toSet();
   }
 
-  Future<void> setLiked(String trackId, {required bool liked}) async {
+  Future<void> setLiked(
+    String trackId, {
+    required bool liked,
+    String? source,
+  }) async {
+    final currentSource =
+        source ?? ref.read(appModeProvider).hostId ?? 'netease';
     final baseUrl = ref.read(onlineBaseUrlProvider);
-    if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+    if (baseUrl.isEmpty) throw StateError('在线音源 sidecar 未启动');
     final token = await ref.read(onlineTokenProvider.future);
-    await rust_online.onlineSetNeteaseSongLiked(
+    await rust_online.onlineSetSongLiked(
       baseUrl: baseUrl,
       token: token,
+      source: currentSource,
       trackId: trackId,
       liked: liked,
     );
@@ -107,36 +118,36 @@ class NeteaseLikedSongIdsNotifier extends AsyncNotifier<Set<String>> {
   }
 }
 
-final onlineNeteaseLikedSongIdsProvider =
-    AsyncNotifierProvider<NeteaseLikedSongIdsNotifier, Set<String>>(
-      NeteaseLikedSongIdsNotifier.new,
+final onlineLikedSongIdsProvider =
+    AsyncNotifierProvider<OnlineLikedSongIdsNotifier, Set<String>>(
+      OnlineLikedSongIdsNotifier.new,
     );
 
-final onlineNeteasePlaylistFavoriteProvider =
-    FutureProvider.family<bool, String>((ref, playlistId) async {
+final onlinePlaylistFavoriteProvider =
+    FutureProvider.family<bool, ({String source, String id})>((ref, key) async {
       final baseUrl = ref.watch(onlineBaseUrlProvider);
-      if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
+      if (baseUrl.isEmpty) throw StateError('在线音源 sidecar 未启动');
       final token = await ref.watch(onlineTokenProvider.future);
-      return rust_online.onlineNeteasePlaylistFavoriteStatus(
+      return rust_online.onlinePlaylistFavoriteStatus(
         baseUrl: baseUrl,
         token: token,
-        playlistId: playlistId,
+        source: key.source,
+        playlistId: key.id,
       );
     });
 
-final onlineNeteaseAlbumFavoriteProvider = FutureProvider.family<bool, String>((
-  ref,
-  albumId,
-) async {
-  final baseUrl = ref.watch(onlineBaseUrlProvider);
-  if (baseUrl.isEmpty) throw StateError('网易云 sidecar 未启动');
-  final token = await ref.watch(onlineTokenProvider.future);
-  return rust_online.onlineNeteaseAlbumFavoriteStatus(
-    baseUrl: baseUrl,
-    token: token,
-    albumId: albumId,
-  );
-});
+final onlineAlbumFavoriteProvider =
+    FutureProvider.family<bool, ({String source, String id})>((ref, key) async {
+      final baseUrl = ref.watch(onlineBaseUrlProvider);
+      if (baseUrl.isEmpty) throw StateError('在线音源 sidecar 未启动');
+      final token = await ref.watch(onlineTokenProvider.future);
+      return rust_online.onlineAlbumFavoriteStatus(
+        baseUrl: baseUrl,
+        token: token,
+        source: key.source,
+        albumId: key.id,
+      );
+    });
 
 final subsonicStarredSongIdsProvider =
     FutureProvider.family<Set<String>, String>((ref, sourceId) async {
@@ -152,16 +163,33 @@ class LibraryFavoriteActions {
 
   final Ref _ref;
 
-  Future<void> setNeteaseSong(String trackId, {required bool liked}) {
+  Future<void> setOnlineSong({
+    required String source,
+    required String trackId,
+    required bool liked,
+  }) {
     return _ref
-        .read(onlineNeteaseLikedSongIdsProvider.notifier)
-        .setLiked(trackId, liked: liked);
+        .read(onlineLikedSongIdsProvider.notifier)
+        .setLiked(trackId, liked: liked, source: source);
   }
 
-  Future<void> toggleNeteaseSong(String trackId) async {
-    final ids = await _ref.read(onlineNeteaseLikedSongIdsProvider.future);
-    await setNeteaseSong(trackId, liked: !ids.contains(trackId));
+  Future<void> toggleOnlineSong(
+    String trackId, {
+    required String source,
+  }) async {
+    final ids = await _ref.read(onlineLikedSongIdsProvider.future);
+    await setOnlineSong(
+      source: source,
+      trackId: trackId,
+      liked: !ids.contains(trackId),
+    );
   }
+
+  Future<void> setNeteaseSong(String trackId, {required bool liked}) =>
+      setOnlineSong(source: 'netease', trackId: trackId, liked: liked);
+
+  Future<void> toggleNeteaseSong(String trackId, {String source = 'netease'}) =>
+      toggleOnlineSong(trackId, source: source);
 
   Future<void> toggleSubsonicSong(String sourceId, String trackId) async {
     final ids = await _ref.read(
@@ -175,16 +203,20 @@ class LibraryFavoriteActions {
     _ref.invalidate(subsonicStarredSongIdsProvider(sourceId));
   }
 
-  Future<void> toggleNeteasePlaylist(String playlistId) async {
-    final provider = onlineNeteasePlaylistFavoriteProvider(playlistId);
+  Future<void> toggleOnlinePlaylist(String source, String playlistId) async {
+    final provider = onlinePlaylistFavoriteProvider((
+      source: source,
+      id: playlistId,
+    ));
     final favoriteFuture = _ref.read(provider.future);
     final baseUrl = _ref.read(onlineBaseUrlProvider);
     final tokenFuture = _ref.read(onlineTokenProvider.future);
     final isFavorite = await favoriteFuture;
     final token = await tokenFuture;
-    await rust_online.onlineSetNeteasePlaylistFavorite(
+    await rust_online.onlineSetPlaylistFavorite(
       baseUrl: baseUrl,
       token: token,
+      source: source,
       playlistId: playlistId,
       collected: !isFavorite,
     );
@@ -192,22 +224,32 @@ class LibraryFavoriteActions {
     _ref.invalidate(onlineCollectedPlaylistsPageProvider);
   }
 
-  Future<void> toggleNeteaseAlbum(String albumId) async {
-    final provider = onlineNeteaseAlbumFavoriteProvider(albumId);
+  Future<void> toggleNeteasePlaylist(String playlistId) =>
+      toggleOnlinePlaylist('netease', playlistId);
+
+  Future<void> toggleOnlineAlbum(String source, String albumId) async {
+    final provider = onlineAlbumFavoriteProvider((
+      source: source,
+      id: albumId,
+    ));
     final favoriteFuture = _ref.read(provider.future);
     final baseUrl = _ref.read(onlineBaseUrlProvider);
     final tokenFuture = _ref.read(onlineTokenProvider.future);
     final isFavorite = await favoriteFuture;
     final token = await tokenFuture;
-    await rust_online.onlineSetNeteaseAlbumFavorite(
+    await rust_online.onlineSetAlbumFavorite(
       baseUrl: baseUrl,
       token: token,
+      source: source,
       albumId: albumId,
       collected: !isFavorite,
     );
     _ref.invalidate(provider);
     _ref.invalidate(onlineCollectedAlbumsPageProvider);
   }
+
+  Future<void> toggleNeteaseAlbum(String albumId) =>
+      toggleOnlineAlbum('netease', albumId);
 }
 
 final libraryFavoriteActionsProvider = Provider<LibraryFavoriteActions>(

@@ -13,6 +13,10 @@ enum CacheGroup { local, subsonic, lx }
 /// Default total quota for local, Subsonic and LX caches.
 const int kDefaultCacheTotalMb = 1024 + 2048 + 512;
 
+/// Per-host API response cache budget. Mirrors the default in
+/// `laetibeat_host_cache` (overridable on the host process side).
+const int kOnlineCacheLimitMb = 128;
+
 /// Slider stops shown under the global cache-size setting.
 const List<int> kCacheLimitMbLevels = <int>[
   512,
@@ -33,8 +37,7 @@ class CacheLimits {
   static const int _localWeight = 1024;
   static const int _subsonicWeight = 2048;
   static const int _lxWeight = 512;
-  static const int _weightSum =
-      _localWeight + _subsonicWeight + _lxWeight;
+  static const int _weightSum = _localWeight + _subsonicWeight + _lxWeight;
 
   bool get isUnlimited => totalMb == 0;
 
@@ -86,9 +89,7 @@ class CacheLimitsNotifier extends Notifier<CacheLimits> {
   Future<void> setTotalMb(int mb) async {
     if (state.totalMb == mb) return;
     state = CacheLimits(totalMb: mb);
-    await ref
-        .read(sharedPreferencesProvider)
-        .setInt(_totalKey, mb);
+    await ref.read(sharedPreferencesProvider).setInt(_totalKey, mb);
   }
 }
 
@@ -105,9 +106,7 @@ Future<void> applyCacheLimitsToCovers({
 }) async {
   localCovers.setMaxBytes(limits.bytesFor(CacheGroup.local));
   remoteCovers.setMaxBytes(limits.bytesFor(CacheGroup.subsonic));
-  await remoteCoverDiskCache.setMaxBytes(
-    limits.bytesFor(CacheGroup.subsonic),
-  );
+  await remoteCoverDiskCache.setMaxBytes(limits.bytesFor(CacheGroup.subsonic));
   lxCovers.setMaxBytes(limits.bytesFor(CacheGroup.lx));
   await lxCoverDiskCache.setMaxBytes(limits.bytesFor(CacheGroup.lx));
 }
@@ -131,18 +130,23 @@ class CacheUsageSnapshot {
     required this.local,
     required this.subsonic,
     required this.lx,
+    required this.onlineBytes,
+    required this.onlineEntries,
   });
 
   final CacheGroupUsage local;
   final CacheGroupUsage subsonic;
   final CacheGroupUsage lx;
 
+  /// 在线 host 的接口响应缓存；独立于上面三组总缓存上限。
+  final int onlineBytes;
+  final int onlineEntries;
+
   int get lyricsBytes =>
       local.lyricsBytes + subsonic.lyricsBytes + lx.lyricsBytes;
   int get coversBytes =>
       local.coversBytes + subsonic.coversBytes + lx.coversBytes;
-  int get otherBytes =>
-      local.otherBytes + subsonic.otherBytes + lx.otherBytes;
+  int get otherBytes => local.otherBytes + subsonic.otherBytes + lx.otherBytes;
   int get totalBytes => lyricsBytes + coversBytes + otherBytes;
 
   CacheGroupUsage forGroup(CacheGroup group) => switch (group) {
@@ -168,6 +172,7 @@ class CacheUsageService {
     );
     final covers = await _dirSize(Directory('${support.path}/remote_covers'));
     final lxCovers = await _dirSize(Directory('${support.path}/lx_covers'));
+    final online = await _scanModeCaches(support.path);
 
     // 只统计“清除所有缓存”会真正释放的内容。LX 源脚本、播放统计库和
     // 播放队列属于用户数据，不应被算进缓存占用。
@@ -188,7 +193,37 @@ class CacheUsageService {
         coversBytes: lxCovers,
         otherBytes: 0,
       ),
+      onlineBytes: online.bytes,
+      onlineEntries: online.entries,
     );
+  }
+
+  /// 统计 `modes/<mode>/cache` 下的在线接口响应缓存。
+  Future<({int bytes, int entries})> _scanModeCaches(String supportPath) async {
+    var bytes = 0;
+    var entries = 0;
+    try {
+      final modesDir = Directory('$supportPath/modes');
+      if (!await modesDir.exists()) {
+        return (bytes: 0, entries: 0);
+      }
+      await for (final mode in modesDir.list(followLinks: false)) {
+        if (mode is! Directory) continue;
+        final cacheDir = Directory('${mode.path}/cache');
+        if (!await cacheDir.exists()) continue;
+        await for (final entity in cacheDir.list(
+          recursive: true,
+          followLinks: false,
+        )) {
+          if (entity is! File) continue;
+          try {
+            bytes += await entity.length();
+            entries++;
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return (bytes: bytes, entries: entries);
   }
 
   Future<int> _lyricsStats(String? prefix) async {
@@ -212,7 +247,10 @@ class CacheUsageService {
     var total = 0;
     try {
       if (!await dir.exists()) return 0;
-      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+      await for (final entity in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (entity is File) {
           try {
             total += await entity.length();

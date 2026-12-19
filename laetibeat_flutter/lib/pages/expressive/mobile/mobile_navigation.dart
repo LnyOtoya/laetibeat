@@ -8,6 +8,7 @@ import '../../../app/app_mode.dart';
 import '../../../skins/expressive/design/design.dart';
 import '../../../features/player/player_provider.dart';
 import '../../../features/online/online_provider.dart';
+import '../../../features/stats/local_listen_footprint_provider.dart';
 import 'library/online/online_detail_pages.dart';
 import 'library/online/online_widgets.dart';
 import 'routes.dart';
@@ -128,16 +129,20 @@ class MobileRecentPage extends ConsumerWidget {
         showLayout: false,
         backgroundColor: scheme.surface,
         actions: <Widget>[
-          if (mode == AppMode.netease)
+          if (mode == AppMode.netease || mode == AppMode.qq)
             M3EIconButton(
               variant: M3EIconButtonVariant.standard,
               size: M3EIconButtonSize.sm,
               icon: const Icon(M3EIcons.refresh),
               tooltip: '刷新',
               onPressed: () {
-                ref.invalidate(onlineNeteaseRecentSongsProvider);
-                ref.invalidate(onlineNeteaseRecentPlaylistsProvider);
-                ref.invalidate(onlineNeteaseRecentAlbumsProvider);
+                if (mode == AppMode.netease) {
+                  ref.invalidate(onlineNeteaseRecentSongsProvider);
+                  ref.invalidate(onlineNeteaseRecentPlaylistsProvider);
+                  ref.invalidate(onlineNeteaseRecentAlbumsProvider);
+                } else {
+                  ref.invalidate(localRecentTracksProvider);
+                }
               },
             ),
           M3EIconButton(
@@ -151,6 +156,7 @@ class MobileRecentPage extends ConsumerWidget {
       ),
       body: switch (mode) {
         AppMode.netease => const _NeteaseRecentBody(),
+        AppMode.qq => const _QqRecentBody(),
         _ => Center(child: Text('${mode.label}最近播放暂未接入')),
       },
     );
@@ -204,6 +210,51 @@ class _NeteaseRecentBodyState extends ConsumerState<_NeteaseRecentBody> {
   }
 }
 
+class _QqRecentBody extends ConsumerWidget {
+  const _QqRecentBody();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final songs = ref.watch(
+      localRecentTracksProvider((source: 'qq', limit: 100)),
+    );
+    return songs.when(
+      loading: () => const Center(
+        child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
+        ),
+      ),
+      error: (error, _) => _RecentError(
+        message: 'QQ 音乐最近播放加载失败',
+        detail: error.toString(),
+        onRetry: () => ref.invalidate(localRecentTracksProvider),
+      ),
+      data: (tracks) {
+        if (tracks.isEmpty) {
+          return const _RecentEmpty(message: 'QQ 音乐暂无最近播放歌曲');
+        }
+        return m3e_core.M3ESegmentedList.builder(
+          itemCount: tracks.length,
+          listPadding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(),
+          onTap: (int index) => ref
+              .read(playerProvider.notifier)
+              .load(tracks, index, source: 'QQ 最近播放'),
+          decoration: _recentListDecoration,
+          itemBuilder: (BuildContext context, int index) {
+            final track = tracks[index];
+            return m3e_core.M3EListItem(
+              headline: Text(track.title),
+              supportingText: Text(track.artist),
+              leading: OnlineCover(url: track.coverId, size: 48),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class _RecentSongsList extends ConsumerWidget {
   const _RecentSongsList();
 
@@ -211,7 +262,11 @@ class _RecentSongsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final songs = ref.watch(onlineNeteaseRecentSongsProvider);
     return songs.when(
-      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
+      loading: () => const Center(
+        child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
+        ),
+      ),
       error: (error, _) => _RecentError(
         message: '网易云最近播放加载失败',
         detail: error.toString(),
@@ -250,7 +305,11 @@ class _RecentPlaylistsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final playlists = ref.watch(onlineNeteaseRecentPlaylistsProvider);
     return playlists.when(
-      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
+      loading: () => const Center(
+        child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
+        ),
+      ),
       error: (error, _) => _RecentError(
         message: '网易云最近歌单加载失败',
         detail: error.toString(),
@@ -295,7 +354,11 @@ class _RecentAlbumsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(onlineNeteaseRecentAlbumsProvider);
     return albums.when(
-      loading: () => const Center(child: M3ELoadingIndicator(variant: M3ELoadingIndicatorVariant.contained)),
+      loading: () => const Center(
+        child: M3ELoadingIndicator(
+          variant: M3ELoadingIndicatorVariant.contained,
+        ),
+      ),
       error: (error, _) => _RecentError(
         message: '网易云最近专辑加载失败',
         detail: error.toString(),

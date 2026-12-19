@@ -7,6 +7,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../skins/expressive/design/design.dart';
+import '../../../../../app/app_mode.dart';
 import '../../../../../features/online/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
@@ -200,7 +201,9 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
     final profile = await ref.read(onlineUserProfileProvider.future);
     final uid = profile.uid.toString();
     _uid = uid;
-    _userTotal ??= profile.follows;
+    if (ref.read(appModeProvider) != AppMode.qq) {
+      _userTotal ??= profile.follows;
+    }
     return uid;
   }
 
@@ -228,6 +231,7 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
         state.hasMore = page.hasMore;
         state.loading = false;
         state.initialized = true;
+        _userTotal = page.total ?? _userTotal;
       });
     } catch (error) {
       if (!mounted) return;
@@ -846,12 +850,17 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
       scheme.secondaryContainer.withValues(alpha: 0.55),
       scheme.surface,
     );
+    final canUnfollow = ref.watch(appModeProvider) != AppMode.qq;
     return m3e_core.M3EDismissibleCardColumn(
       itemCount: itemCount,
       onTap: onTap,
-      onDismiss: (int index, DismissDirection direction) => onDismiss(index),
+      onDismiss: canUnfollow
+          ? (int index, DismissDirection direction) => onDismiss(index)
+          : null,
       style: m3e_core.M3EDismissibleCardStyle(
-        direction: DismissDirection.endToStart,
+        direction: canUnfollow
+            ? DismissDirection.endToStart
+            : DismissDirection.none,
         color: containerColor,
         gap: 2,
         outerRadius: 24,
@@ -862,16 +871,18 @@ class _OnlineFollowsPageState extends ConsumerState<OnlineFollowsPage> {
         autoExecutePrimaryOnFullSwipe: true,
         splashColor: scheme.onSurface.withValues(alpha: 0.12),
         highlightColor: scheme.onSurface.withValues(alpha: 0.08),
-        secondaryActions: <m3e_core.M3ESwipeAction>[
-          m3e_core.M3ESwipeAction(
-            icon: const Icon(M3EIcons.person_remove),
-            label: const Text('取消关注'),
-            isPrimary: true,
-            dismissOnTap: true,
-            backgroundColor: scheme.errorContainer,
-            foregroundColor: scheme.onErrorContainer,
-          ),
-        ],
+        secondaryActions: canUnfollow
+            ? <m3e_core.M3ESwipeAction>[
+                m3e_core.M3ESwipeAction(
+                  icon: const Icon(M3EIcons.person_remove),
+                  label: const Text('取消关注'),
+                  isPrimary: true,
+                  dismissOnTap: true,
+                  backgroundColor: scheme.errorContainer,
+                  foregroundColor: scheme.onErrorContainer,
+                ),
+              ]
+            : null,
       ),
       itemBuilder: itemBuilder,
     );

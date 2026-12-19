@@ -2003,6 +2003,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "laetibeat_host_cache"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "md-5 0.10.6",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "laetibeat_lx"
 version = "0.1.0"
 dependencies = [
@@ -2029,6 +2040,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
+ "laetibeat_host_cache",
  "md-5 0.10.6",
  "ncm-api-rs",
  "reqwest 0.12.28",
@@ -2056,7 +2068,9 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
+ "laetibeat_host_cache",
  "qqmusic-api",
+ "reqwest 0.12.28",
  "serde",
  "serde_json",
  "subtle",

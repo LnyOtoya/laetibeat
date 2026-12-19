@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../skins/expressive/design/design.dart';
 import '../../../../../features/player/player_provider.dart';
+import '../../../../../app/app_mode.dart';
 import '../../../../../features/online/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
@@ -221,6 +222,15 @@ class _OnlineUserDetailPageState extends ConsumerState<OnlineUserDetailPage> {
                 label: '粉丝 ${_compactCount(user.followeds)}',
                 scheme: scheme,
               ),
+              if (user.friends > 0)
+                _UserStatChip(
+                  label: '好友 ${_compactCount(user.friends)}',
+                  scheme: scheme,
+                ),
+              if (user.gender.trim().isNotEmpty && user.gender.trim() != '未知')
+                _UserStatChip(label: user.gender.trim(), scheme: scheme),
+              if (user.constellation.trim().isNotEmpty)
+                _UserStatChip(label: user.constellation.trim(), scheme: scheme),
               if (user.playlistCount > 0)
                 _UserStatChip(
                   label: '歌单 ${user.playlistCount}',
@@ -231,16 +241,17 @@ class _OnlineUserDetailPageState extends ConsumerState<OnlineUserDetailPage> {
           const SizedBox(height: AppSpacing.md),
           Row(
             children: <Widget>[
-              M3EButton(
-                style: user.followed
-                    ? M3EButtonStyle.tonal
-                    : M3EButtonStyle.filled,
-                shape: M3EButtonShape.round,
-                onPressed: _followBusy ? null : () => _toggleFollow(user),
-                child: Text(
-                  _followBusy ? '处理中' : (user.followed ? '已关注' : '关注'),
+              if (ref.watch(appModeProvider) != AppMode.qq)
+                M3EButton(
+                  style: user.followed
+                      ? M3EButtonStyle.tonal
+                      : M3EButtonStyle.filled,
+                  shape: M3EButtonShape.round,
+                  onPressed: _followBusy ? null : () => _toggleFollow(user),
+                  child: Text(
+                    _followBusy ? '处理中' : (user.followed ? '已关注' : '关注'),
+                  ),
                 ),
-              ),
               if (!user.isArtistAccount) ...<Widget>[
                 const SizedBox(width: AppSpacing.sm),
                 M3EButton.icon(
@@ -382,7 +393,10 @@ class OnlineUserPlaylistsPage extends ConsumerWidget {
                 onTap: () => pushMobileRootPage(
                   context,
                   OnlinePlaylistDetailPage(
-                    playlist: _playlistFromEntry(playlist),
+                    playlist: _playlistFromEntry(
+                      playlist,
+                      ref.read(appModeProvider).hostId ?? 'netease',
+                    ),
                     origin: playlist.isCreatedBy(uid)
                         ? OnlinePlaylistOrigin.created
                         : OnlinePlaylistOrigin.collected,
@@ -736,17 +750,20 @@ class _ShareMessageBubble extends ConsumerWidget {
             .load(
               <rust.UiTrack>[track],
               0,
-              source: onlineSourceLabel('netease'),
+              source: onlineSourceLabel(
+                ref.read(appModeProvider).hostId ?? 'netease',
+              ),
             );
       }
       return;
     }
     if (message.kind == 'playlist') {
+      final source = ref.read(appModeProvider).hostId ?? 'netease';
       pushMobileRootPage(
         context,
         OnlinePlaylistDetailPage(
           playlist: rust_online.UiOnlinePlaylist(
-            source: 'netease',
+            source: source,
             id: message.targetId,
             name: message.shareName,
             coverUrl: message.shareCoverUrl,
@@ -766,7 +783,7 @@ class _ShareMessageBubble extends ConsumerWidget {
         context,
         OnlineAlbumDetailPage(
           album: rust_online.UiOnlineAlbum(
-            source: 'netease',
+            source: ref.read(appModeProvider).hostId ?? 'netease',
             id: message.targetId,
             name: message.shareName,
             coverUrl: message.shareCoverUrl,
@@ -946,7 +963,7 @@ class _UserSection extends StatelessWidget {
   }
 }
 
-class _UserPlaylistRow extends StatelessWidget {
+class _UserPlaylistRow extends ConsumerWidget {
   const _UserPlaylistRow({
     required this.playlists,
     required this.uid,
@@ -958,7 +975,7 @@ class _UserPlaylistRow extends StatelessWidget {
   final VoidCallback onMore;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SizedBox(
       height: 184,
       child: ListView.separated(
@@ -974,7 +991,10 @@ class _UserPlaylistRow extends StatelessWidget {
               onTap: () => pushMobileRootPage(
                 context,
                 OnlinePlaylistDetailPage(
-                  playlist: _playlistFromEntry(playlist),
+                  playlist: _playlistFromEntry(
+                    playlist,
+                    ref.read(appModeProvider).hostId ?? 'netease',
+                  ),
                   origin: playlist.isCreatedBy(uid)
                       ? OnlinePlaylistOrigin.created
                       : OnlinePlaylistOrigin.collected,
@@ -1051,9 +1071,12 @@ class _UserPlaylistCard extends StatelessWidget {
   }
 }
 
-rust_online.UiOnlinePlaylist _playlistFromEntry(OnlineUserPlaylistEntry entry) {
+rust_online.UiOnlinePlaylist _playlistFromEntry(
+  OnlineUserPlaylistEntry entry,
+  String source,
+) {
   return rust_online.UiOnlinePlaylist(
-    source: 'netease',
+    source: source,
     id: entry.id,
     name: entry.name,
     coverUrl: entry.coverUrl,

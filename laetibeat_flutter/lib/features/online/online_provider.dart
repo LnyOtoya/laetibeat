@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:laetibeat/src/rust/api/online.dart' as rust_online;
 import 'package:laetibeat/src/rust/api/simple.dart' as rust;
 
+import '../../app/app_mode.dart';
 import 'online_settings.dart';
 
 const int onlineSearchPageSize = 10;
@@ -51,31 +52,53 @@ class OnlineActions {
     return onlineSendPrivateMessage(_ref, userId: userId, message: message);
   }
 
-  Future<void> setNeteasePlaylistTrack({
+  Future<void> setOnlinePlaylistTrack({
+    required String source,
     required String playlistId,
     required String trackId,
     required bool add,
   }) {
-    return onlineSetNeteasePlaylistTrack(
+    return onlineSetPlaylistTrack(
       _ref,
+      source: source,
       playlistId: playlistId,
       trackId: trackId,
       add: add,
     );
   }
 
-  Future<String> createNeteasePlaylist({
+  Future<void> setNeteasePlaylistTrack({
+    required String playlistId,
+    required String trackId,
+    required bool add,
+  }) {
+    return setOnlinePlaylistTrack(
+      source: 'netease',
+      playlistId: playlistId,
+      trackId: trackId,
+      add: add,
+    );
+  }
+
+  Future<String> createOnlinePlaylist({
+    required String source,
     required String name,
     List<String> trackIds = const <String>[],
   }) async {
-    final id = await onlineCreateNeteasePlaylist(
+    final id = await onlineCreatePlaylist(
       _ref,
+      source: source,
       name: name,
       trackIds: trackIds,
     );
     _ref.invalidate(onlineCreatedPlaylistsPageProvider);
     return id;
   }
+
+  Future<String> createNeteasePlaylist({
+    required String name,
+    List<String> trackIds = const <String>[],
+  }) => createOnlinePlaylist(source: 'netease', name: name, trackIds: trackIds);
 
   Future<void> renameNeteasePlaylist({
     required String playlistId,
@@ -687,6 +710,183 @@ class OnlineUserLevel {
   }
 }
 
+class OnlineMusicGeneReportEntry {
+  const OnlineMusicGeneReportEntry({required this.month, required this.num});
+
+  final int month;
+  final int num;
+
+  factory OnlineMusicGeneReportEntry.fromJson(Map<String, dynamic> json) {
+    return OnlineMusicGeneReportEntry(
+      month: _asInt(json['month']),
+      num: _asInt(json['num']),
+    );
+  }
+}
+
+class OnlineMusicGeneItem {
+  const OnlineMusicGeneItem({
+    required this.title,
+    required this.value,
+    required this.pic,
+    required this.subtitle,
+  });
+
+  final String title;
+  final String value;
+  final String pic;
+  final String subtitle;
+
+  factory OnlineMusicGeneItem.fromJson(Map<String, dynamic> json) {
+    return OnlineMusicGeneItem(
+      title: json['title'] as String? ?? '',
+      value: json['value']?.toString() ?? '',
+      pic: json['pic'] as String? ?? '',
+      subtitle: json['subtitle'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineMusicGeneCard {
+  const OnlineMusicGeneCard({
+    required this.showType,
+    required this.kind,
+    required this.title,
+    required this.keyword,
+    required this.slogan,
+    required this.pic,
+    required this.value,
+    required this.items,
+  });
+
+  final int showType;
+  final String kind;
+  final String title;
+  final String keyword;
+  final String slogan;
+  final String pic;
+  final String value;
+  final List<OnlineMusicGeneItem> items;
+
+  factory OnlineMusicGeneCard.fromJson(Map<String, dynamic> json) {
+    final items = json['items'];
+    return OnlineMusicGeneCard(
+      showType: _asInt(json['show_type']),
+      kind: json['kind'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      keyword: json['keyword'] as String? ?? '',
+      slogan: json['slogan'] as String? ?? '',
+      pic: json['pic'] as String? ?? '',
+      value: json['value'] as String? ?? '',
+      items: items is List
+          ? items
+                .whereType<Map>()
+                .map(
+                  (item) => OnlineMusicGeneItem.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineMusicGeneItem>[],
+    );
+  }
+}
+
+class OnlineMusicGeneInterpretation {
+  const OnlineMusicGeneInterpretation({
+    required this.title,
+    required this.content,
+  });
+
+  final String title;
+  final String content;
+
+  factory OnlineMusicGeneInterpretation.fromJson(Map<String, dynamic> json) {
+    return OnlineMusicGeneInterpretation(
+      title: json['title'] as String? ?? '',
+      content: json['content'] as String? ?? '',
+    );
+  }
+}
+
+class OnlineMusicGene {
+  const OnlineMusicGene({
+    required this.nickname,
+    required this.avatarUrl,
+    required this.signature,
+    required this.currentMonth,
+    required this.monthlyReport,
+    required this.mainDescription,
+    required this.tags,
+    required this.interpretations,
+    required this.cards,
+  });
+
+  final String nickname;
+  final String avatarUrl;
+  final String signature;
+  final int currentMonth;
+  final List<OnlineMusicGeneReportEntry> monthlyReport;
+  final String mainDescription;
+  final List<String> tags;
+  final List<OnlineMusicGeneInterpretation> interpretations;
+  final List<OnlineMusicGeneCard> cards;
+
+  factory OnlineMusicGene.fromJson(Map<String, dynamic> json) {
+    List<T> mapList<T>(Object? value, T Function(Map<String, dynamic>) build) {
+      return value is List
+          ? value
+                .whereType<Map>()
+                .map((item) => build(Map<String, dynamic>.from(item)))
+                .toList(growable: false)
+          : <T>[];
+    }
+
+    return OnlineMusicGene(
+      nickname: json['nickname'] as String? ?? '',
+      avatarUrl: json['avatar_url'] as String? ?? '',
+      signature: json['signature'] as String? ?? '',
+      currentMonth: _asInt(json['current_month']),
+      monthlyReport: mapList(
+        json['monthly_report'],
+        OnlineMusicGeneReportEntry.fromJson,
+      ),
+      mainDescription: json['main_description'] as String? ?? '',
+      tags: json['tags'] is List
+          ? (json['tags'] as List)
+                .map((item) => item.toString())
+                .where((item) => item.isNotEmpty)
+                .toList(growable: false)
+          : const <String>[],
+      interpretations: mapList(
+        json['interpretation_cards'],
+        OnlineMusicGeneInterpretation.fromJson,
+      ),
+      cards: mapList(json['cards'], OnlineMusicGeneCard.fromJson),
+    );
+  }
+}
+
+class OnlineProfileBadge {
+  const OnlineProfileBadge({
+    required this.title,
+    required this.iconUrl,
+    this.level = 0,
+  });
+
+  final String title;
+  final String iconUrl;
+  final int level;
+
+  factory OnlineProfileBadge.fromJson(Map<String, dynamic> json) {
+    return OnlineProfileBadge(
+      title: (json['title'] ?? json['name'] ?? '').toString(),
+      iconUrl: (json['icon_url'] ?? json['iconUrl'] ?? '').toString(),
+      level: _asInt(json['level']),
+    );
+  }
+}
+
 class OnlineUserProfile {
   const OnlineUserProfile({
     required this.uid,
@@ -701,6 +901,14 @@ class OnlineUserProfile {
     required this.createDays,
     required this.vipType,
     required this.memberships,
+    this.accountType = '',
+    this.gender = '',
+    this.constellation = '',
+    this.location = '',
+    this.certifications = const <OnlineProfileBadge>[],
+    this.medals = const <OnlineProfileBadge>[],
+    this.medalTotal = 0,
+    this.decorations = const <String>[],
   });
 
   final int uid;
@@ -715,6 +923,14 @@ class OnlineUserProfile {
   final int createDays;
   final int vipType;
   final List<OnlineMembership> memberships;
+  final String accountType;
+  final String gender;
+  final String constellation;
+  final String location;
+  final List<OnlineProfileBadge> certifications;
+  final List<OnlineProfileBadge> medals;
+  final int medalTotal;
+  final List<String> decorations;
 
   int get listenHours => listenSeconds ~/ 3600;
   List<OnlineMembership> get activeMemberships =>
@@ -722,6 +938,19 @@ class OnlineUserProfile {
 
   factory OnlineUserProfile.fromJson(Map<String, dynamic> json) {
     final memberships = json['memberships'];
+    List<OnlineProfileBadge> badgeList(Object? value) {
+      return value is List
+          ? value
+                .whereType<Map>()
+                .map(
+                  (item) => OnlineProfileBadge.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList(growable: false)
+          : const <OnlineProfileBadge>[];
+    }
+
     return OnlineUserProfile(
       uid: _asInt(json['uid']),
       nickname: json['nickname'] as String? ?? '',
@@ -744,6 +973,19 @@ class OnlineUserProfile {
                 )
                 .toList(growable: false)
           : const <OnlineMembership>[],
+      accountType: json['account_type'] as String? ?? '',
+      gender: json['gender'] as String? ?? '',
+      constellation: json['constellation'] as String? ?? '',
+      location: json['location'] as String? ?? '',
+      certifications: badgeList(json['certifications']),
+      medals: badgeList(json['medals']),
+      medalTotal: _asInt(json['medal_total']),
+      decorations: json['decorations'] is List
+          ? (json['decorations'] as List)
+                .map((item) => item.toString())
+                .where((item) => item.isNotEmpty)
+                .toList(growable: false)
+          : const <String>[],
     );
   }
 }
@@ -828,10 +1070,15 @@ class OnlineArtistPage {
 }
 
 class OnlineFollowUserPage {
-  const OnlineFollowUserPage({required this.users, required this.hasMore});
+  const OnlineFollowUserPage({
+    required this.users,
+    required this.hasMore,
+    this.total,
+  });
 
   final List<OnlineFollowUser> users;
   final bool hasMore;
+  final int? total;
 }
 
 class OnlineArtistIdentity {
@@ -866,6 +1113,9 @@ class OnlineUserDetail {
     required this.listenSongs,
     required this.followed,
     required this.followTime,
+    this.friends = 0,
+    this.gender = '',
+    this.constellation = '',
   });
 
   final String id;
@@ -884,6 +1134,9 @@ class OnlineUserDetail {
   final int listenSongs;
   final bool followed;
   final int followTime;
+  final int friends;
+  final String gender;
+  final String constellation;
 
   bool get isArtistAccount => userType != 0 || authStatus != 0;
 
@@ -905,6 +1158,9 @@ class OnlineUserDetail {
       listenSongs: _asInt(json['listen_songs']),
       followed: json['followed'] as bool? ?? false,
       followTime: _asInt(json['follow_time']),
+      friends: _asInt(json['friends']),
+      gender: json['gender'] as String? ?? '',
+      constellation: json['constellation'] as String? ?? '',
     );
   }
 }
@@ -1038,6 +1294,13 @@ class OnlineArtistDetail {
     required this.albumCount,
     required this.trackCount,
     required this.mvCount,
+    this.foreignName = '',
+    this.genres = const <String>[],
+    this.area = '',
+    this.birthday = '',
+    this.debut = '',
+    this.instrument = '',
+    this.photos = const <String>[],
   });
 
   final String id;
@@ -1054,6 +1317,13 @@ class OnlineArtistDetail {
   final int albumCount;
   final int trackCount;
   final int mvCount;
+  final String foreignName;
+  final List<String> genres;
+  final String area;
+  final String birthday;
+  final String debut;
+  final String instrument;
+  final List<String> photos;
 
   factory OnlineArtistDetail.fromJson(Map<String, dynamic> json) {
     List<String> stringList(Object? value) {
@@ -1087,6 +1357,13 @@ class OnlineArtistDetail {
       albumCount: _asInt(json['album_count']),
       trackCount: _asInt(json['track_count']),
       mvCount: _asInt(json['mv_count']),
+      foreignName: json['foreign_name'] as String? ?? '',
+      genres: stringList(json['genres']),
+      area: json['area'] as String? ?? '',
+      birthday: json['birthday'] as String? ?? '',
+      debut: json['debut'] as String? ?? '',
+      instrument: json['instrument'] as String? ?? '',
+      photos: stringList(json['photos']),
     );
   }
 }
@@ -1208,7 +1485,7 @@ rust.UiTrack onlineTrackFromJson(Map<String, dynamic> json) {
     durationSeconds: BigInt.from(duration),
     path: '',
     source: source,
-    sourceId: 'netease',
+    sourceId: source,
     coverId: json['cover'] as String?,
     sourceExtraJson: extra is Map
         ? jsonEncode(Map<String, dynamic>.from(extra))
@@ -1355,7 +1632,7 @@ final onlineUserProfileProvider = FutureProvider<OnlineUserProfile>((
   }
   final token = await ref.watch(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
@@ -1547,6 +1824,11 @@ final onlineUserLevelProvider = FutureProvider<OnlineUserLevel>((ref) async {
   return OnlineUserLevel.fromJson(data);
 });
 
+final onlineMusicGeneProvider = FutureProvider<OnlineMusicGene>((ref) async {
+  final data = await _onlineGetData(ref, '/api/v1/user/music-gene');
+  return OnlineMusicGene.fromJson(data);
+});
+
 Future<Map<String, dynamic>> _onlineGetData(
   Ref ref,
   String path, [
@@ -1558,7 +1840,7 @@ Future<Map<String, dynamic>> _onlineGetData(
   }
   final token = await ref.watch(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
@@ -1599,7 +1881,7 @@ Future<void> _onlinePostFollowMutation(
   }
   final token = await ref.read(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
@@ -1675,8 +1957,9 @@ Future<void> onlineSendPrivateMessage(
   ref.invalidate(onlinePrivateHistoryProvider(userId));
 }
 
-Future<void> onlineSetNeteasePlaylistTrack(
+Future<void> onlineSetPlaylistTrack(
   Ref ref, {
+  required String source,
   required String playlistId,
   required String trackId,
   required bool add,
@@ -1687,13 +1970,14 @@ Future<void> onlineSetNeteasePlaylistTrack(
   }
   final token = await ref.read(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
     final request = await client.postUrl(
       Uri.parse('$baseUrl/api/v1/playlist/tracks').replace(
         queryParameters: <String, String>{
+          'source': source,
           'playlist_id': playlistId,
           'track_id': trackId,
           'add': add.toString(),
@@ -1710,6 +1994,7 @@ Future<void> onlineSetNeteasePlaylistTrack(
     if (decoded is! Map || decoded['code'] != 200) {
       throw StateError(decoded is Map ? '${decoded['msg']}' : '歌单操作失败');
     }
+    await onlineClearCache(ref);
     ref.invalidate(onlinePlaylistTracksPageProvider);
     ref.invalidate(onlinePlaylistMetaProvider);
   } finally {
@@ -1717,8 +2002,9 @@ Future<void> onlineSetNeteasePlaylistTrack(
   }
 }
 
-Future<String> onlineCreateNeteasePlaylist(
+Future<String> onlineCreatePlaylist(
   Ref ref, {
+  required String source,
   required String name,
   required List<String> trackIds,
 }) async {
@@ -1728,11 +2014,11 @@ Future<String> onlineCreateNeteasePlaylist(
   }
   final token = await ref.read(onlineTokenProvider.future);
   if (token == null || token.isEmpty) {
-    throw StateError('请先登录网易云账号');
+    throw StateError('请先登录在线账号');
   }
   final client = HttpClient();
   try {
-    final query = <String, String>{'name': name};
+    final query = <String, String>{'source': source, 'name': name};
     if (trackIds.isNotEmpty) query['track_ids'] = trackIds.join(',');
     final request = await client.postUrl(
       Uri.parse(
@@ -1769,6 +2055,7 @@ Future<void> onlineRenameNeteasePlaylist(
     <String, String>{'id': playlistId, 'name': name},
     failureLabel: '修改歌单失败',
   );
+  await onlineClearCache(ref);
   ref.invalidate(onlineCreatedPlaylistsPageProvider);
   ref.invalidate(onlinePlaylistMetaProvider);
 }
@@ -1785,6 +2072,7 @@ Future<void> onlineUpdateNeteasePlaylist(
     <String, String>{'id': playlistId, 'name': name, 'desc': description},
     failureLabel: '修改歌单失败',
   );
+  await onlineClearCache(ref);
   ref.invalidate(onlineCreatedPlaylistsPageProvider);
   ref.invalidate(onlinePlaylistMetaProvider);
 }
@@ -1799,6 +2087,7 @@ Future<void> onlineDeleteNeteasePlaylist(
     <String, String>{'id': playlistId},
     failureLabel: '删除歌单失败',
   );
+  await onlineClearCache(ref);
   ref.invalidate(onlineCreatedPlaylistsPageProvider);
   ref.invalidate(onlineCollectedPlaylistsPageProvider);
   ref.invalidate(onlinePlaylistTracksPageProvider);
@@ -2142,6 +2431,7 @@ final onlineFollowedUsersPageProvider =
                   .toList(growable: false)
             : const <OnlineFollowUser>[],
         hasMore: data['has_more'] as bool? ?? false,
+        total: data['total'] == null ? null : _asInt(data['total']),
       );
     });
 
@@ -2230,16 +2520,20 @@ final onlineHomeRecommendedPlaylistsProvider =
       final feed = await ref.watch(
         onlineHomeFeedProvider((source: source)).future,
       );
+      List<rust_online.UiOnlineHomeItem> best =
+          const <rust_online.UiOnlineHomeItem>[];
       for (final block in feed.blocks) {
-        if ((block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
-                block.title.contains('推荐歌单')) &&
-            block.items.isNotEmpty) {
-          return block.items
-              .where((item) => item.kind != 'song')
-              .toList(growable: false);
-        }
+        final isPlaylistBlock =
+            block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
+            block.title.contains('推荐歌单') ||
+            block.code.startsWith('qq_home_');
+        if (!isPlaylistBlock) continue;
+        final items = block.items
+            .where((item) => item.kind != 'song')
+            .toList(growable: false);
+        if (items.length > best.length) best = items;
       }
-      return const <rust_online.UiOnlineHomeItem>[];
+      return best;
     });
 
 final onlinePlatformStatusesProvider =
@@ -2439,10 +2733,11 @@ final onlineDailySongsProvider = FutureProvider<List<rust.UiTrack>>((
     throw StateError('当前模式 sidecar 未启动');
   }
   final token = await ref.watch(onlineTokenProvider.future);
+  final source = ref.watch(appModeProvider).hostId ?? 'netease';
   return rust_online.onlineDailySongs(
     baseUrl: baseUrl,
     token: token,
-    source: 'netease',
+    source: source,
     refresh: false,
   );
 });
@@ -2451,7 +2746,7 @@ final onlineNeteaseRecentSongsProvider =
     FutureProvider.autoDispose<List<rust.UiTrack>>((ref) async {
       final baseUrl = ref.watch(onlineBaseUrlProvider);
       if (baseUrl.isEmpty) {
-        throw StateError('网易云 sidecar 未启动');
+        throw StateError('在线音源 sidecar 未启动');
       }
       final token = await ref.watch(onlineTokenProvider.future);
       return rust_online.onlineRecentSongs(
@@ -2490,7 +2785,7 @@ final onlineNeteaseRecentPlaylistsProvider =
 
 rust_online.UiOnlineAlbum _onlineAlbumFromJson(Map<String, dynamic> map) {
   return rust_online.UiOnlineAlbum(
-    source: 'netease',
+    source: map['source'] as String? ?? 'netease',
     id: map['id']?.toString() ?? '',
     name: map['name'] as String? ?? '',
     coverUrl: map['cover'] as String?,
@@ -2583,10 +2878,11 @@ final onlinePersonalFmPreviewProvider = FutureProvider<List<rust.UiTrack>>((
     throw StateError('当前模式 sidecar 未启动');
   }
   final token = await ref.watch(onlineTokenProvider.future);
+  final source = ref.watch(appModeProvider).hostId ?? 'netease';
   return rust_online.onlinePersonalFm(
     baseUrl: baseUrl,
     token: token,
-    source: 'netease',
+    source: source,
     mode: null,
     submode: null,
     limit: 4,

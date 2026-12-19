@@ -59,6 +59,13 @@ class DesktopStorageSettingsPage extends ConsumerWidget {
                   supportingText: formatCacheBytes(snapshot.lx.totalBytes),
                   leading: const Icon(M3EIcons.extension),
                 ),
+                M3EListItem(
+                  headline: l10n.cacheOnline,
+                  supportingText:
+                      '${formatCacheBytes(snapshot.onlineBytes)} · '
+                      '${l10n.cacheOnlineLimit(kOnlineCacheLimitMb)}',
+                  leading: const Icon(M3EIcons.cloud),
+                ),
                 SizedBox(height: theme.spacing.lg),
                 M3EListItem(
                   headline: l10n.cacheLimit,
@@ -77,6 +84,11 @@ class DesktopStorageSettingsPage extends ConsumerWidget {
                       label: Text(l10n.cacheClean),
                       style: M3EButtonStyle.tonal,
                       onPressed: () => _clearCache(context, ref),
+                    ),
+                    M3EButton(
+                      label: Text(l10n.clearOnlineCache),
+                      style: M3EButtonStyle.text,
+                      onPressed: () => _clearOnlineCache(context, ref),
                     ),
                     M3EButton(
                       label: Text(l10n.cacheRescan),
@@ -118,6 +130,24 @@ class DesktopStorageSettingsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     try {
       await ref.read(cacheActionsProvider).clearAllCaches();
+      ref.invalidate(cacheUsageProvider);
+      if (context.mounted) {
+        M3ESnackbar.show(context, message: l10n.cacheCleared);
+      }
+    } catch (error) {
+      if (context.mounted) {
+        M3ESnackbar.show(
+          context,
+          message: l10n.cacheClearFailed(error.toString()),
+        );
+      }
+    }
+  }
+
+  Future<void> _clearOnlineCache(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref.read(cacheActionsProvider).clearOnlineCaches();
       ref.invalidate(cacheUsageProvider);
       if (context.mounted) {
         M3ESnackbar.show(context, message: l10n.cacheCleared);

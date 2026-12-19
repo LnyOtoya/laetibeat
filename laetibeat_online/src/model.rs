@@ -314,7 +314,7 @@ pub struct OnlineHomeItem {
 }
 
 impl OnlineHomeFeed {
-    pub fn from_api(feed: ApiHomeFeed) -> Self {
+    pub fn from_api(feed: ApiHomeFeed, source: &str) -> Self {
         Self {
             cursor: feed.cursor,
             blocks: feed
@@ -343,7 +343,7 @@ impl OnlineHomeFeed {
                             track_count: item.track_count.max(0) as u32,
                             action: item.action,
                             source: if item.source.trim().is_empty() {
-                                "netease".to_string()
+                                source.to_string()
                             } else {
                                 item.source
                             },

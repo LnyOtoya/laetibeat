@@ -75,7 +75,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -45107885;
+  int get rustContentHash => -667745266;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -184,6 +184,13 @@ abstract class RustLibApi extends BaseApi {
     required String sourceListId,
   });
 
+  Future<bool> crateApiOnlineOnlineAlbumFavoriteStatus({
+    required String baseUrl,
+    String? token,
+    required String source,
+    required String albumId,
+  });
+
   Future<List<UiTrack>> crateApiOnlineOnlineAlbumTracks({
     required String baseUrl,
     String? token,
@@ -193,9 +200,10 @@ abstract class RustLibApi extends BaseApi {
     int? offset,
   });
 
-  Future<String> crateApiOnlineOnlineCreateNeteasePlaylist({
+  Future<String> crateApiOnlineOnlineCreatePlaylist({
     required String baseUrl,
     String? token,
+    required String source,
     required String name,
     required List<String> trackIds,
   });
@@ -236,6 +244,12 @@ abstract class RustLibApi extends BaseApi {
     int? count,
   });
 
+  Future<List<String>> crateApiOnlineOnlineLikedSongIds({
+    required String baseUrl,
+    String? token,
+    required String source,
+  });
+
   Future<void> crateApiOnlineOnlineLogout({
     required String baseUrl,
     String? token,
@@ -247,23 +261,6 @@ abstract class RustLibApi extends BaseApi {
     String? token,
     required String source,
     required String trackId,
-  });
-
-  Future<bool> crateApiOnlineOnlineNeteaseAlbumFavoriteStatus({
-    required String baseUrl,
-    String? token,
-    required String albumId,
-  });
-
-  Future<List<String>> crateApiOnlineOnlineNeteaseLikedSongIds({
-    required String baseUrl,
-    String? token,
-  });
-
-  Future<bool> crateApiOnlineOnlineNeteasePlaylistFavoriteStatus({
-    required String baseUrl,
-    String? token,
-    required String playlistId,
   });
 
   Future<List<UiTrack>> crateApiOnlineOnlinePersonalFm({
@@ -278,6 +275,13 @@ abstract class RustLibApi extends BaseApi {
   Future<List<UiOnlinePlatformStatus>> crateApiOnlineOnlinePlatformStatuses({
     required String baseUrl,
     String? token,
+  });
+
+  Future<bool> crateApiOnlineOnlinePlaylistFavoriteStatus({
+    required String baseUrl,
+    String? token,
+    required String source,
+    required String playlistId,
   });
 
   Future<List<UiTrack>> crateApiOnlineOnlinePlaylistTracks({
@@ -371,23 +375,26 @@ abstract class RustLibApi extends BaseApi {
     int? offset,
   });
 
-  Future<void> crateApiOnlineOnlineSetNeteaseAlbumFavorite({
+  Future<void> crateApiOnlineOnlineSetAlbumFavorite({
     required String baseUrl,
     String? token,
+    required String source,
     required String albumId,
     required bool collected,
   });
 
-  Future<void> crateApiOnlineOnlineSetNeteasePlaylistFavorite({
+  Future<void> crateApiOnlineOnlineSetPlaylistFavorite({
     required String baseUrl,
     String? token,
+    required String source,
     required String playlistId,
     required bool collected,
   });
 
-  Future<void> crateApiOnlineOnlineSetNeteaseSongLiked({
+  Future<void> crateApiOnlineOnlineSetSongLiked({
     required String baseUrl,
     String? token,
+    required String source,
     required String trackId,
     required bool liked,
   });
@@ -1583,6 +1590,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<bool> crateApiOnlineOnlineAlbumFavoriteStatus({
+    required String baseUrl,
+    String? token,
+    required String source,
+    required String albumId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(baseUrl, serializer);
+          sse_encode_opt_String(token, serializer);
+          sse_encode_String(source, serializer);
+          sse_encode_String(albumId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 27,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiOnlineOnlineAlbumFavoriteStatusConstMeta,
+        argValues: [baseUrl, token, source, albumId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOnlineOnlineAlbumFavoriteStatusConstMeta =>
+      const TaskConstMeta(
+        debugName: "online_album_favorite_status",
+        argNames: ["baseUrl", "token", "source", "albumId"],
+      );
+
+  @override
   Future<List<UiTrack>> crateApiOnlineOnlineAlbumTracks({
     required String baseUrl,
     String? token,
@@ -1604,7 +1650,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 28,
             port: port_,
           );
         },
@@ -1626,9 +1672,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<String> crateApiOnlineOnlineCreateNeteasePlaylist({
+  Future<String> crateApiOnlineOnlineCreatePlaylist({
     required String baseUrl,
     String? token,
+    required String source,
     required String name,
     required List<String> trackIds,
   }) {
@@ -1638,12 +1685,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(baseUrl, serializer);
           sse_encode_opt_String(token, serializer);
+          sse_encode_String(source, serializer);
           sse_encode_String(name, serializer);
           sse_encode_list_String(trackIds, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1651,17 +1699,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_String,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiOnlineOnlineCreateNeteasePlaylistConstMeta,
-        argValues: [baseUrl, token, name, trackIds],
+        constMeta: kCrateApiOnlineOnlineCreatePlaylistConstMeta,
+        argValues: [baseUrl, token, source, name, trackIds],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiOnlineOnlineCreateNeteasePlaylistConstMeta =>
+  TaskConstMeta get kCrateApiOnlineOnlineCreatePlaylistConstMeta =>
       const TaskConstMeta(
-        debugName: "online_create_netease_playlist",
-        argNames: ["baseUrl", "token", "name", "trackIds"],
+        debugName: "online_create_playlist",
+        argNames: ["baseUrl", "token", "source", "name", "trackIds"],
       );
 
   @override
@@ -1682,7 +1730,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 30,
             port: port_,
           );
         },
@@ -1717,7 +1765,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1757,7 +1805,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1796,7 +1844,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1839,7 +1887,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 33,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1868,6 +1916,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<String>> crateApiOnlineOnlineLikedSongIds({
+    required String baseUrl,
+    String? token,
+    required String source,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(baseUrl, serializer);
+          sse_encode_opt_String(token, serializer);
+          sse_encode_String(source, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 35,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiOnlineOnlineLikedSongIdsConstMeta,
+        argValues: [baseUrl, token, source],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOnlineOnlineLikedSongIdsConstMeta =>
+      const TaskConstMeta(
+        debugName: "online_liked_song_ids",
+        argNames: ["baseUrl", "token", "source"],
+      );
+
+  @override
   Future<void> crateApiOnlineOnlineLogout({
     required String baseUrl,
     String? token,
@@ -1883,7 +1968,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1921,7 +2006,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1940,116 +2025,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     debugName: "online_lyric",
     argNames: ["baseUrl", "token", "source", "trackId"],
   );
-
-  @override
-  Future<bool> crateApiOnlineOnlineNeteaseAlbumFavoriteStatus({
-    required String baseUrl,
-    String? token,
-    required String albumId,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(baseUrl, serializer);
-          sse_encode_opt_String(token, serializer);
-          sse_encode_String(albumId, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 36,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_bool,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiOnlineOnlineNeteaseAlbumFavoriteStatusConstMeta,
-        argValues: [baseUrl, token, albumId],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiOnlineOnlineNeteaseAlbumFavoriteStatusConstMeta =>
-      const TaskConstMeta(
-        debugName: "online_netease_album_favorite_status",
-        argNames: ["baseUrl", "token", "albumId"],
-      );
-
-  @override
-  Future<List<String>> crateApiOnlineOnlineNeteaseLikedSongIds({
-    required String baseUrl,
-    String? token,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(baseUrl, serializer);
-          sse_encode_opt_String(token, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 37,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_list_String,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiOnlineOnlineNeteaseLikedSongIdsConstMeta,
-        argValues: [baseUrl, token],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiOnlineOnlineNeteaseLikedSongIdsConstMeta =>
-      const TaskConstMeta(
-        debugName: "online_netease_liked_song_ids",
-        argNames: ["baseUrl", "token"],
-      );
-
-  @override
-  Future<bool> crateApiOnlineOnlineNeteasePlaylistFavoriteStatus({
-    required String baseUrl,
-    String? token,
-    required String playlistId,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(baseUrl, serializer);
-          sse_encode_opt_String(token, serializer);
-          sse_encode_String(playlistId, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 38,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_bool,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiOnlineOnlineNeteasePlaylistFavoriteStatusConstMeta,
-        argValues: [baseUrl, token, playlistId],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta
-  get kCrateApiOnlineOnlineNeteasePlaylistFavoriteStatusConstMeta =>
-      const TaskConstMeta(
-        debugName: "online_netease_playlist_favorite_status",
-        argNames: ["baseUrl", "token", "playlistId"],
-      );
 
   @override
   Future<List<UiTrack>> crateApiOnlineOnlinePersonalFm({
@@ -2073,7 +2048,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 39,
+            funcId: 38,
             port: port_,
           );
         },
@@ -2108,7 +2083,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 40,
+            funcId: 39,
             port: port_,
           );
         },
@@ -2127,6 +2102,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "online_platform_statuses",
         argNames: ["baseUrl", "token"],
+      );
+
+  @override
+  Future<bool> crateApiOnlineOnlinePlaylistFavoriteStatus({
+    required String baseUrl,
+    String? token,
+    required String source,
+    required String playlistId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(baseUrl, serializer);
+          sse_encode_opt_String(token, serializer);
+          sse_encode_String(source, serializer);
+          sse_encode_String(playlistId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 40,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiOnlineOnlinePlaylistFavoriteStatusConstMeta,
+        argValues: [baseUrl, token, source, playlistId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOnlineOnlinePlaylistFavoriteStatusConstMeta =>
+      const TaskConstMeta(
+        debugName: "online_playlist_favorite_status",
+        argNames: ["baseUrl", "token", "source", "playlistId"],
       );
 
   @override
@@ -2619,9 +2633,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<void> crateApiOnlineOnlineSetNeteaseAlbumFavorite({
+  Future<void> crateApiOnlineOnlineSetAlbumFavorite({
     required String baseUrl,
     String? token,
+    required String source,
     required String albumId,
     required bool collected,
   }) {
@@ -2631,6 +2646,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(baseUrl, serializer);
           sse_encode_opt_String(token, serializer);
+          sse_encode_String(source, serializer);
           sse_encode_String(albumId, serializer);
           sse_encode_bool(collected, serializer);
           pdeCallFfi(
@@ -2644,23 +2660,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiOnlineOnlineSetNeteaseAlbumFavoriteConstMeta,
-        argValues: [baseUrl, token, albumId, collected],
+        constMeta: kCrateApiOnlineOnlineSetAlbumFavoriteConstMeta,
+        argValues: [baseUrl, token, source, albumId, collected],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiOnlineOnlineSetNeteaseAlbumFavoriteConstMeta =>
+  TaskConstMeta get kCrateApiOnlineOnlineSetAlbumFavoriteConstMeta =>
       const TaskConstMeta(
-        debugName: "online_set_netease_album_favorite",
-        argNames: ["baseUrl", "token", "albumId", "collected"],
+        debugName: "online_set_album_favorite",
+        argNames: ["baseUrl", "token", "source", "albumId", "collected"],
       );
 
   @override
-  Future<void> crateApiOnlineOnlineSetNeteasePlaylistFavorite({
+  Future<void> crateApiOnlineOnlineSetPlaylistFavorite({
     required String baseUrl,
     String? token,
+    required String source,
     required String playlistId,
     required bool collected,
   }) {
@@ -2670,6 +2687,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(baseUrl, serializer);
           sse_encode_opt_String(token, serializer);
+          sse_encode_String(source, serializer);
           sse_encode_String(playlistId, serializer);
           sse_encode_bool(collected, serializer);
           pdeCallFfi(
@@ -2683,23 +2701,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiOnlineOnlineSetNeteasePlaylistFavoriteConstMeta,
-        argValues: [baseUrl, token, playlistId, collected],
+        constMeta: kCrateApiOnlineOnlineSetPlaylistFavoriteConstMeta,
+        argValues: [baseUrl, token, source, playlistId, collected],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiOnlineOnlineSetNeteasePlaylistFavoriteConstMeta =>
+  TaskConstMeta get kCrateApiOnlineOnlineSetPlaylistFavoriteConstMeta =>
       const TaskConstMeta(
-        debugName: "online_set_netease_playlist_favorite",
-        argNames: ["baseUrl", "token", "playlistId", "collected"],
+        debugName: "online_set_playlist_favorite",
+        argNames: ["baseUrl", "token", "source", "playlistId", "collected"],
       );
 
   @override
-  Future<void> crateApiOnlineOnlineSetNeteaseSongLiked({
+  Future<void> crateApiOnlineOnlineSetSongLiked({
     required String baseUrl,
     String? token,
+    required String source,
     required String trackId,
     required bool liked,
   }) {
@@ -2709,6 +2728,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(baseUrl, serializer);
           sse_encode_opt_String(token, serializer);
+          sse_encode_String(source, serializer);
           sse_encode_String(trackId, serializer);
           sse_encode_bool(liked, serializer);
           pdeCallFfi(
@@ -2722,17 +2742,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiOnlineOnlineSetNeteaseSongLikedConstMeta,
-        argValues: [baseUrl, token, trackId, liked],
+        constMeta: kCrateApiOnlineOnlineSetSongLikedConstMeta,
+        argValues: [baseUrl, token, source, trackId, liked],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiOnlineOnlineSetNeteaseSongLikedConstMeta =>
+  TaskConstMeta get kCrateApiOnlineOnlineSetSongLikedConstMeta =>
       const TaskConstMeta(
-        debugName: "online_set_netease_song_liked",
-        argNames: ["baseUrl", "token", "trackId", "liked"],
+        debugName: "online_set_song_liked",
+        argNames: ["baseUrl", "token", "source", "trackId", "liked"],
       );
 
   @override

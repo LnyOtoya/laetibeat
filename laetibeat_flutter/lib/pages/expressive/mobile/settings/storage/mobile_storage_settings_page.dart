@@ -181,6 +181,12 @@ class _CacheBodyState extends ConsumerState<_CacheBody>
             icon: M3EIcons.extension,
             usage: usage.lx,
           ),
+          const SizedBox(height: 20),
+          _OnlineCacheSection(
+            usageBytes: usage.onlineBytes,
+            entries: usage.onlineEntries,
+            onClear: () => _clearOnlineCache(context),
+          ),
           const SizedBox(height: 28),
           _TotalCacheLimitCard(
             selectedMb: limits.totalMb,
@@ -203,6 +209,17 @@ class _CacheBodyState extends ConsumerState<_CacheBody>
     final l10n = AppLocalizations.of(context);
     try {
       await ref.read(cacheActionsProvider).clearAllCaches();
+      await _refresh();
+      if (context.mounted) _showMessage(context, l10n.cacheCleared);
+    } catch (error) {
+      if (context.mounted) _showMessage(context, error.toString());
+    }
+  }
+
+  Future<void> _clearOnlineCache(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await ref.read(cacheActionsProvider).clearOnlineCaches();
       await _refresh();
       if (context.mounted) _showMessage(context, l10n.cacheCleared);
     } catch (error) {
@@ -385,6 +402,81 @@ class _FreeSpaceCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _OnlineCacheSection extends StatelessWidget {
+  const _OnlineCacheSection({
+    required this.usageBytes,
+    required this.entries,
+    required this.onClear,
+  });
+
+  final int usageBytes;
+  final int entries;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final scheme = theme.colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8, bottom: 8),
+          child: Row(
+            children: <Widget>[
+              M3EShapeContainer.square(
+                width: 28,
+                height: 28,
+                color: scheme.primaryContainer,
+                child: Icon(
+                  M3EIcons.cloud,
+                  size: 16,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.cacheOnline,
+                  style: theme.typeScale.titleSmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Text(
+                formatCacheBytes(usageBytes),
+                style: theme.typeScale.labelSmall.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        M3ECard(
+          variant: M3ECardVariant.filled,
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(24),
+          padding: EdgeInsets.zero,
+          expanded: true,
+          elevation: 0,
+          child: M3EListItem(
+            headline: l10n.cacheOnlineLimit(kOnlineCacheLimitMb),
+            supportingText: l10n.cacheOnlineFiles(entries),
+            leading: Icon(M3EIcons.cloud, color: scheme.primary),
+            trailing: M3EButton(
+              label: Text(l10n.cacheClean),
+              style: M3EButtonStyle.text,
+              onPressed: onClear,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -980,6 +980,30 @@ abstract class AppLocalizations {
   /// **'LX'**
   String get cacheLx;
 
+  /// No description provided for @cacheOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online API cache'**
+  String get cacheOnline;
+
+  /// No description provided for @cacheOnlineLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {mb} MB per source'**
+  String cacheOnlineLimit(int mb);
+
+  /// No description provided for @cacheOnlineFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cached responses'**
+  String cacheOnlineFiles(int count);
+
+  /// No description provided for @clearOnlineCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear online cache'**
+  String get clearOnlineCache;
+
   /// No description provided for @cacheNetease.
   ///
   /// In en, this message translates to:

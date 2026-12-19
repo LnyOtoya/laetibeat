@@ -5,6 +5,7 @@ members = [
     "laetibeat_online",
     "laetibeat_flutter/rust",
     "laetibeat_lx",
+    "laetibeat_host_cache",
     "laetibeat_qq_host",
     "laetibeat_netease_host"
 ]

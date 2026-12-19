@@ -8,6 +8,7 @@ import '../../../../app/app_mode.dart';
 import '../../../../skins/expressive/design/design.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../features/online/online_provider.dart';
+import '../../../../features/stats/local_listen_footprint_provider.dart';
 import '../mobile_navigation.dart';
 import '../routes.dart';
 import '../../../../features/library/library_refresh.dart';
@@ -17,6 +18,7 @@ import 'online/online_detail_pages.dart';
 import 'online/online_fans_page.dart';
 import 'online/online_follows_page.dart';
 import 'online/online_level_page.dart';
+import 'online/online_music_gene_page.dart';
 import 'subsonic_songs_page.dart';
 import 'online/online_widgets.dart';
 import '../stats/online_listen_footprint_page.dart';
@@ -167,15 +169,16 @@ class MobileLibraryPage extends ConsumerWidget {
       page: OnlineAlbumCollectionPage(),
     );
 
+    final onlineMode = appMode.usesOnlineHost;
     final segments = switch (appMode) {
       AppMode.subsonic => subsonicSegments,
-      AppMode.netease => const <_LibrarySegment>[],
-      AppMode.local || AppMode.qq => localSegments,
+      AppMode.netease || AppMode.qq => const <_LibrarySegment>[],
+      AppMode.local => localSegments,
     };
     final sectionTitle = switch (appMode) {
       AppMode.subsonic => '私服音乐',
-      AppMode.local || AppMode.qq => '本地音乐',
-      AppMode.netease => '我的音乐',
+      AppMode.local => '本地音乐',
+      AppMode.netease || AppMode.qq => '我的音乐',
     };
     final sectionKey = ValueKey<String>('library_group_${appMode.id}');
 
@@ -215,11 +218,11 @@ class MobileLibraryPage extends ConsumerWidget {
       controller: ref.watch(mobileLibraryScrollControllerProvider),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(
-        top: appMode == AppMode.netease ? AppSpacing.xl : AppSpacing.sm,
+        top: onlineMode ? AppSpacing.xl : AppSpacing.sm,
         bottom: AppSpacing.lg + bottomInset,
       ),
       children: <Widget>[
-        if (appMode == AppMode.netease) ...<Widget>[
+        if (onlineMode) ...<Widget>[
           const _OnlineUserProfileCard(),
           const SizedBox(height: AppSpacing.xl),
           _OnlineLibraryQuickRow(
@@ -255,7 +258,7 @@ class MobileLibraryPage extends ConsumerWidget {
         backgroundColor: scheme.surfaceContainerHigh,
         actionsBuilder: (bool _) => mobileTabBarActions(context),
       ),
-      body: appMode == AppMode.netease
+      body: onlineMode
           ? m3e_core.M3EPullToRefreshIndicator(
               onRefresh: () => _refreshOnlineLibrary(ref),
               onError: (Object error, StackTrace stack) {
@@ -473,87 +476,142 @@ class _ProfileSurface extends StatelessWidget {
   }
 }
 
-class _OnlineUserProfileContent extends StatelessWidget {
+class _OnlineUserProfileContent extends ConsumerWidget {
   const _OnlineUserProfileContent({required this.profile});
 
   final OnlineUserProfile profile;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
+    final mode = ref.watch(appModeProvider);
+    final source = mode.hostId ?? 'netease';
+    final isQq = source == 'qq';
     final activeMemberships = profile.activeMemberships;
     final chips = activeMemberships.isEmpty
-        ? <Widget>[const M3EChip(label: '普通用户', type: M3EChipType.assist)]
+        ? <Widget>[
+            M3EChip(
+              label: isQq && profile.accountType.trim().isNotEmpty
+                  ? profile.accountType.trim()
+                  : '普通用户',
+              type: M3EChipType.assist,
+            ),
+          ]
         : <Widget>[
             for (final membership in activeMemberships)
-              M3EChip(label: membership.label, type: M3EChipType.assist),
+              _membershipChip(membership),
           ];
+    final localListenSeconds = isQq
+        ? ref.watch(localListenTotalSecondsProvider('qq')).value
+        : null;
+    final listenSeconds = localListenSeconds ?? profile.listenSeconds;
+    final listenLabel = _formatListenTime(listenSeconds);
+    final signature = profile.signature.trim();
     final bodySmall = theme.typeScale.bodySmall;
     final textScaler = MediaQuery.textScalerOf(context);
     final signatureLineHeight =
-        textScaler.scale(bodySmall?.fontSize ?? 12) *
-        (bodySmall?.height ?? 1.4);
+        textScaler.scale(bodySmall.fontSize ?? 12) * (bodySmall.height ?? 1.4);
 
-    return _ProfileSurface(
+    final displayName = profile.nickname.isEmpty
+        ? '${onlineSourceLabel(source)}用户'
+        : profile.nickname;
+    final nicknameStyle = theme.typeScale.titleLarge.copyWith(
+      fontWeight: FontWeight.w700,
+      color: scheme.primary,
+    );
+    final surface = _ProfileSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SizedBox(
-                width: 96,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: chips,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    M3EShapeContainer.cookie12Sided(
-                      width: 80,
-                      height: 80,
-                      child: OnlineCover(url: profile.avatarUrl, size: 80),
-                    ),
-                  ],
+          if (isQq)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const SizedBox(width: 80 + AppSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: nicknameStyle,
+                          ),
+                          ...chips,
+                        ],
+                      ),
+                      if (signature.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          signature,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodySmall.copyWith(color: scheme.onSurface),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      profile.nickname.isEmpty ? '网易云用户' : profile.nickname,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typeScale.titleLarge.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: scheme.primary,
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  width: 96,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: chips,
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: signatureLineHeight * 3,
+                      const SizedBox(height: AppSpacing.sm),
+                      M3EShapeContainer.cookie12Sided(
+                        width: 80,
+                        height: 80,
+                        child: OnlineCover(url: profile.avatarUrl, size: 80),
                       ),
-                      child: Text(
-                        profile.signature.trim().isEmpty
-                            ? ' '
-                            : profile.signature,
-                        maxLines: 3,
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        displayName,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: bodySmall?.copyWith(color: scheme.onSurface),
+                        style: nicknameStyle,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.xs),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: signatureLineHeight * 3,
+                        ),
+                        child: Text(
+                          signature.isEmpty ? ' ' : signature,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: bodySmall.copyWith(color: scheme.onSurface),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: AppSpacing.md),
           M3EButtonGroup(
             type: M3EButtonGroupType.connected,
@@ -574,17 +632,24 @@ class _OnlineUserProfileContent extends StatelessWidget {
                 tooltip: '粉丝',
                 semanticLabel: '${profile.followeds} 粉丝',
               ),
-              M3EButtonGroupAction(
-                icon: const Icon(M3EIcons.star),
-                label: Text('${profile.level}'),
-                tooltip: '等级',
-                semanticLabel: '等级 ${profile.level}',
-              ),
+              if (isQq)
+                const M3EButtonGroupAction(
+                  icon: Icon(M3EIcons.fingerprint),
+                  tooltip: '音乐基因',
+                  semanticLabel: '音乐基因',
+                )
+              else
+                M3EButtonGroupAction(
+                  icon: const Icon(M3EIcons.star),
+                  label: Text('${profile.level}'),
+                  tooltip: '等级',
+                  semanticLabel: '等级 ${profile.level}',
+                ),
               M3EButtonGroupAction(
                 icon: const Icon(M3EIcons.bar_chart),
-                label: Text('${profile.listenHours}'),
+                label: Text(listenLabel),
                 tooltip: '听歌时长',
-                semanticLabel: '${profile.listenHours} 小时',
+                semanticLabel: _formatListenTimeSemantic(listenSeconds),
               ),
             ],
             onSelectedIndexChanged: (int? index) {
@@ -608,7 +673,9 @@ class _OnlineUserProfileContent extends StatelessWidget {
                 case 2:
                   pushMobileRootPage(
                     context,
-                    const OnlineLevelPage(),
+                    isQq
+                        ? const OnlineMusicGenePage()
+                        : const OnlineLevelPage(),
                     name: MobileRoutes.libraryArtists,
                   );
                 case 3:
@@ -623,6 +690,22 @@ class _OnlineUserProfileContent extends StatelessWidget {
         ],
       ),
     );
+    if (!isQq) return surface;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Padding(padding: const EdgeInsets.only(top: 36), child: surface),
+        Positioned(
+          left: AppSpacing.lg,
+          top: 0,
+          child: M3EShapeContainer.cookie12Sided(
+            width: 80,
+            height: 80,
+            child: OnlineCover(url: profile.avatarUrl, size: 80),
+          ),
+        ),
+      ],
+    );
   }
 
   static String _compactCount(int value) {
@@ -634,6 +717,27 @@ class _OnlineUserProfileContent extends StatelessWidget {
     }
     return '$value';
   }
+}
+
+Widget _membershipChip(OnlineMembership membership) {
+  final chip = M3EChip(label: membership.label, type: M3EChipType.assist);
+  if (membership.expiresAt <= 0) return chip;
+  final expires = DateTime.fromMillisecondsSinceEpoch(membership.expiresAt);
+  final date =
+      '${expires.year}-${expires.month.toString().padLeft(2, '0')}-${expires.day.toString().padLeft(2, '0')}';
+  return Tooltip(message: '到期时间 $date', child: chip);
+}
+
+String _formatListenTime(int seconds) {
+  if (seconds >= 3600) return '${seconds ~/ 3600}';
+  if (seconds >= 60) return '${seconds ~/ 60}分';
+  return '$seconds秒';
+}
+
+String _formatListenTimeSemantic(int seconds) {
+  if (seconds >= 3600) return '${seconds ~/ 3600} 小时';
+  if (seconds >= 60) return '${seconds ~/ 60} 分钟';
+  return '$seconds 秒';
 }
 
 class _LibrarySegment {

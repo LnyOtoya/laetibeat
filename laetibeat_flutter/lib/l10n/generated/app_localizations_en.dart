@@ -474,6 +474,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cacheLx => 'LX';
 
   @override
+  String get cacheOnline => 'Online API cache';
+
+  @override
+  String cacheOnlineLimit(int mb) {
+    return 'Up to $mb MB per source';
+  }
+
+  @override
+  String cacheOnlineFiles(int count) {
+    return '$count cached responses';
+  }
+
+  @override
+  String get clearOnlineCache => 'Clear online cache';
+
+  @override
   String get cacheNetease => 'NetEase';
 
   @override

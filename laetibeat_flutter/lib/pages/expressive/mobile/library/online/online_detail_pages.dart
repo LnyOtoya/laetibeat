@@ -60,9 +60,18 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
         : (playlist.creator?.trim() ?? '');
     final creatorId = meta?.creatorId ?? '';
     final creatorAvatar = meta?.creatorAvatarUrl;
-    final isNetease = playlist.source == 'netease';
-    final isFavorite = isNetease
-        ? ref.watch(onlineNeteasePlaylistFavoriteProvider(playlist.id)).value ??
+    final isOnlineSource =
+        playlist.source == 'netease' || playlist.source == 'qq';
+    final isVirtualShelfPlaylist = playlist.id.startsWith('songshelf:');
+    final isFavorite = isOnlineSource && !isVirtualShelfPlaylist
+        ? ref
+                  .watch(
+                    onlinePlaylistFavoriteProvider((
+                      source: playlist.source,
+                      id: playlist.id,
+                    )),
+                  )
+                  .value ??
               false
         : false;
     final description = (playlist.description ?? '').trim();
@@ -82,14 +91,14 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
       loadPage: loadPage,
       playlistId: playlist.id,
       shareResourceType: 'playlist',
-      shareResourceId: playlist.id,
+      shareResourceId: isVirtualShelfPlaylist ? null : playlist.id,
       origin: origin,
       playlistStyle: true,
       showCreatorHeader: true,
       ownedByViewer: ownedByViewer,
       creatorName: effectiveCreator.isNotEmpty
           ? effectiveCreator
-          : (isCreated ? '我' : '网易云用户'),
+          : (isCreated ? '我' : '${onlineSourceLabel(playlist.source)}用户'),
       creatorAvatarUrl: creatorAvatar,
       onCreatorTap: creatorId.isEmpty
           ? null
@@ -105,13 +114,13 @@ class OnlinePlaylistDetailPage extends ConsumerWidget {
       trackCount: playlist.trackCount,
       playCount: playlist.playCount.toInt(),
       isFavorite: isFavorite,
-      onFavorite: isNetease && !isCreated
+      onFavorite: isOnlineSource && !isCreated && !isVirtualShelfPlaylist
           ? () => unawaited(
               _runFavoriteAction(
                 context,
                 () => ref
                     .read(libraryFavoriteActionsProvider)
-                    .toggleNeteasePlaylist(playlist.id),
+                    .toggleOnlinePlaylist(playlist.source, playlist.id),
               ),
             )
           : null,
@@ -171,9 +180,17 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
         ? _formatReleaseDate(meta.publishTime)
         : null;
     final description = meta?.description.trim() ?? '';
-    final isNetease = album.source == 'netease';
-    final isFavorite = isNetease
-        ? ref.watch(onlineNeteaseAlbumFavoriteProvider(album.id)).value ?? false
+    final isOnlineSource = album.source == 'netease' || album.source == 'qq';
+    final isFavorite = isOnlineSource
+        ? ref
+                  .watch(
+                    onlineAlbumFavoriteProvider((
+                      source: album.source,
+                      id: album.id,
+                    )),
+                  )
+                  .value ??
+              false
         : false;
     return OnlineTracksScaffold(
       title: album.name,
@@ -196,13 +213,13 @@ class OnlineAlbumDetailPage extends ConsumerWidget {
       companyName: meta?.company,
       trackCount: album.trackCount,
       isFavorite: isFavorite,
-      onFavorite: isNetease
+      onFavorite: isOnlineSource
           ? () => unawaited(
               _runFavoriteAction(
                 context,
                 () => ref
                     .read(libraryFavoriteActionsProvider)
-                    .toggleNeteaseAlbum(album.id),
+                    .toggleOnlineAlbum(album.source, album.id),
               ),
             )
           : null,
@@ -952,7 +969,7 @@ class OnlineLikedSongsPage extends ConsumerWidget {
             ? profile!.nickname
             : (playlist.creator?.trim().isNotEmpty == true
                   ? playlist.creator!
-                  : '网易云用户');
+                  : '${onlineSourceLabel(playlist.source)}用户');
         return OnlineTracksScaffold(
           title: '我喜欢的音乐',
           subtitle: '',
@@ -961,7 +978,10 @@ class OnlineLikedSongsPage extends ConsumerWidget {
           loadPage: loadPage,
           likedStyle: true,
           shareResourceType: 'playlist',
-          shareResourceId: playlist.id,
+          shareResourceId:
+              playlist.source == 'qq' && playlist.id == 'liked'
+              ? null
+              : playlist.id,
           showCreatorHeader: true,
           creatorName: creatorName,
           creatorAvatarUrl: profile?.avatarUrl,
@@ -1189,9 +1209,13 @@ class _SaveToPlaylistDialogState extends ConsumerState<_SaveToPlaylistDialog> {
 }
 
 class _PlaylistShareOptions extends StatelessWidget {
-  const _PlaylistShareOptions({required this.name});
+  const _PlaylistShareOptions({
+    required this.name,
+    required this.allowPrivateMessage,
+  });
 
   final String name;
+  final bool allowPrivateMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -1212,13 +1236,15 @@ class _PlaylistShareOptions extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          _ShareOption(
-            icon: M3EIcons.chat_bubble_outline,
-            title: '私信发送',
-            subtitle: '发送给关注的网易云用户',
-            onTap: () =>
-                Navigator.of(context).pop(_PlaylistShareAction.privateMessage),
-          ),
+          if (allowPrivateMessage)
+            _ShareOption(
+              icon: M3EIcons.chat_bubble_outline,
+              title: '私信发送',
+              subtitle: '发送给关注的网易云用户',
+              onTap: () => Navigator.of(
+                context,
+              ).pop(_PlaylistShareAction.privateMessage),
+            ),
           _ShareOption(
             icon: M3EIcons.link,
             title: '复制链接',
@@ -1655,7 +1681,10 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       dialog: M3EDialog(
         title: '分享$label',
         icon: const Icon(M3EIcons.share),
-        content: _PlaylistShareOptions(name: widget.title),
+        content: _PlaylistShareOptions(
+          name: widget.title,
+          allowPrivateMessage: widget.source == 'netease',
+        ),
         actions: <Widget>[
           M3EButton(
             label: const Text('取消'),
@@ -1665,7 +1694,11 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       ),
     );
     if (!mounted || action == null) return;
-    final link = 'https://music.163.com/$resourceType?id=$resourceId';
+    final link = widget.source == 'qq'
+        ? (resourceType == 'album'
+              ? 'https://y.qq.com/n/ryqq/albumDetail/$resourceId'
+              : 'https://y.qq.com/n/ryqq/playlist/$resourceId')
+        : 'https://music.163.com/$resourceType?id=$resourceId';
     final text = '分享$label：${widget.title}\n$link';
     switch (action) {
       case _PlaylistShareAction.copyLink:
@@ -1782,7 +1815,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     final pageBackground = headerColor;
 
     if (widget.likedStyle) {
-      ref.listen<AsyncValue<Set<String>>>(onlineNeteaseLikedSongIdsProvider, (
+      ref.listen<AsyncValue<Set<String>>>(onlineLikedSongIdsProvider, (
         AsyncValue<Set<String>>? previous,
         AsyncValue<Set<String>> next,
       ) {
@@ -1853,7 +1886,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     ref.invalidate(onlinePlaylistTracksPageProvider);
     ref.invalidate(onlineAlbumTracksPageProvider);
     ref.invalidate(onlineLikedPlaylistProvider);
-    ref.invalidate(onlineNeteaseLikedSongIdsProvider);
+    ref.invalidate(onlineLikedSongIdsProvider);
     if (!mounted) return;
     setState(() {
       _items.clear();
@@ -1961,7 +1994,8 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       for (final track in tracks) {
         await ref
             .read(onlineActionsProvider)
-            .setNeteasePlaylistTrack(
+            .setOnlinePlaylistTrack(
+              source: widget.source,
               playlistId: widget.playlistId!,
               trackId: _favoriteTrackId(track.id),
               add: false,
@@ -2028,7 +2062,11 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     await _runSelectionSave((trackIds) async {
       await ref
           .read(onlineActionsProvider)
-          .createNeteasePlaylist(name: name.trim(), trackIds: trackIds);
+          .createOnlinePlaylist(
+            source: widget.source,
+            name: name.trim(),
+            trackIds: trackIds,
+          );
     }, '已新建歌单并加入 ${_selectedTrackIds.length} 首歌曲');
   }
 
@@ -2037,7 +2075,11 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       for (final trackId in trackIds) {
         await ref
             .read(libraryFavoriteActionsProvider)
-            .setNeteaseSong(trackId, liked: true);
+            .setOnlineSong(
+              source: widget.source,
+              trackId: trackId,
+              liked: true,
+            );
       }
     }, '已加入我喜欢的音乐');
   }
@@ -2049,7 +2091,8 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       for (final trackId in trackIds) {
         await ref
             .read(onlineActionsProvider)
-            .setNeteasePlaylistTrack(
+            .setOnlinePlaylistTrack(
+              source: playlist.source,
               playlistId: playlist.id,
               trackId: trackId,
               add: true,
@@ -2146,7 +2189,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     }
 
     final likedIds = _canFavorite
-        ? ref.watch(onlineNeteaseLikedSongIdsProvider).value ?? const <String>{}
+        ? ref.watch(onlineLikedSongIdsProvider).value ?? const <String>{}
         : const <String>{};
     final listColor = widget.likedStyle
         ? scheme.surfaceContainerHigh
@@ -2431,10 +2474,11 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     );
   }
 
-  bool get _canFavorite => widget.source == 'netease';
+  bool get _canFavorite =>
+      widget.source == 'netease' || widget.source == 'qq';
 
   bool get _canModifyPlaylist =>
-      widget.source == 'netease' &&
+      (widget.source == 'netease' || widget.source == 'qq') &&
       widget.origin == OnlinePlaylistOrigin.created &&
       (widget.playlistId?.isNotEmpty ?? false);
 
@@ -2446,7 +2490,7 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     final track = _items[index];
 
     if (direction == DismissDirection.startToEnd) {
-      final likedIds = await ref.read(onlineNeteaseLikedSongIdsProvider.future);
+      final likedIds = await ref.read(onlineLikedSongIdsProvider.future);
       final wasLiked = _isTrackLiked(track.id, likedIds);
       await _setTrackFavorite(track, liked: !wasLiked);
       return false;
@@ -2460,7 +2504,8 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     try {
       await ref
           .read(onlineActionsProvider)
-          .setNeteasePlaylistTrack(
+          .setOnlinePlaylistTrack(
+            source: widget.source,
             playlistId: widget.playlistId!,
             trackId: track.id,
             add: false,
@@ -2479,9 +2524,9 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
   }
 
   String _favoriteTrackId(String trackId) {
-    const neteasePrefix = 'netease:';
-    return widget.source == 'netease' && trackId.startsWith(neteasePrefix)
-        ? trackId.substring(neteasePrefix.length)
+    final prefix = '${widget.source}:';
+    return trackId.startsWith(prefix)
+        ? trackId.substring(prefix.length)
         : trackId;
   }
 
@@ -2500,7 +2545,11 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
       final favoriteId = _favoriteTrackId(track.id);
       await ref
           .read(libraryFavoriteActionsProvider)
-          .setNeteaseSong(favoriteId, liked: liked);
+          .setOnlineSong(
+        source: widget.source,
+        trackId: favoriteId,
+        liked: liked,
+      );
       if (!mounted) return;
       setState(() => _favoriteOverrides[favoriteId] = liked);
       if (allowUndo) {
@@ -2524,7 +2573,8 @@ class OnlineTracksScaffoldState extends ConsumerState<OnlineTracksScaffold> {
     try {
       await ref
           .read(onlineActionsProvider)
-          .setNeteasePlaylistTrack(
+          .setOnlinePlaylistTrack(
+            source: widget.source,
             playlistId: widget.playlistId!,
             trackId: track.id,
             add: true,

@@ -12,6 +12,7 @@ import '../../../../shared/layout/app_bottom_inset.dart';
 import '../../../../src/rust/api/online.dart' as rust_online;
 import '../../../../src/rust/api/simple.dart' as rust;
 import '../../../../features/player/player_provider.dart';
+import '../../../../features/library/favorites_provider.dart';
 import '../../../../features/online/online_provider.dart';
 import '../../../../features/online/online_settings.dart';
 import '../library/online/online_detail_pages.dart';
@@ -38,14 +39,6 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
     final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
     if (!mode.usesOnlineHost) return const SizedBox.shrink();
 
-    // 网易云首页已接入；QQ 待接对应首页接口。
-    if (mode != AppMode.netease) {
-      return _Unavailable(
-        bottomInset: bottomInset,
-        message: '${mode.label} 首页推荐即将接入',
-      );
-    }
-
     final source = mode.hostId ?? 'netease';
     final statuses = ref.watch(onlinePlatformStatusesProvider);
 
@@ -65,13 +58,19 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           return _LoginRequired(bottomInset: bottomInset, source: source);
         }
 
-        final nickname = ref
-            .watch(
-              onlineUserPlaylistsProvider((source: source, page: 1, limit: 10)),
-            )
-            .value
-            ?.firstOrNull
-            ?.creator;
+        final nickname = source == 'qq'
+            ? null
+            : ref
+                  .watch(
+                    onlineUserPlaylistsProvider((
+                      source: source,
+                      page: 1,
+                      limit: 10,
+                    )),
+                  )
+                  .value
+                  ?.firstOrNull
+                  ?.creator;
         final feed = ref.watch(onlineHomeFeedProvider((source: source)));
 
         return feed.when(
@@ -82,7 +81,8 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           ),
           error: (Object error, StackTrace? stack) {
             // Cookie 过期时 host 会返回 401；直接回到登录提示，不展示错误页。
-            if (error.toString().contains('需要登录在线音源')) {
+            if (error.toString().contains('需要登录在线音源') ||
+                error.toString().contains('HTTP 401')) {
               return _LoginRequired(bottomInset: bottomInset, source: source);
             }
             return _Unavailable(
@@ -93,9 +93,63 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
           },
           data: (rust_online.UiOnlineHomeFeed value) {
             final sections = _visibleSections(value.blocks);
-            final recommendedPlaylistBlock = sections
+            final isQq = source == 'qq';
+            final dailyBlock = isQq
+                ? sections
+                      .where(
+                        (block) =>
+                            block.items.any((item) => item.kind == 'daily'),
+                      )
+                      .firstOrNull
+                : null;
+            final millionBlock = isQq
+                ? sections
+                      .where((block) => block.title.contains('百万收藏'))
+                      .firstOrNull
+                : null;
+            final roamBlock = isQq
+                ? sections
+                      .where((block) => block.title.contains('歌手漫游'))
+                      .firstOrNull
+                : null;
+            final curatedBlockCodes = <String?>{
+              millionBlock?.code,
+              roamBlock?.code,
+            };
+            final qqFeedBlocks = isQq
+                ? sections
+                      .where(
+                        (block) =>
+                            block.code != dailyBlock?.code &&
+                            !curatedBlockCodes.contains(block.code),
+                      )
+                      .toList(growable: false)
+                : const <rust_online.UiOnlineHomeBlock>[];
+            final qqSongShelfBlocks = qqFeedBlocks
+                .where(_isSongShelfBlock)
+                .toList(growable: false);
+            final qqNewSongBlocks = qqFeedBlocks
+                .where(_isNewSongRecommendBlock)
+                .toList(growable: false);
+            final qqExclusiveBlocks = qqFeedBlocks
+                .where(_isExclusiveStreamBlock)
+                .toList(growable: false);
+            final qqOtherBlocks = qqFeedBlocks
+                .where(
+                  (block) =>
+                      !_isSongShelfBlock(block) &&
+                      !_isNewSongRecommendBlock(block) &&
+                      !_isExclusiveStreamBlock(block),
+                )
+                .toList(growable: false);
+            final playlistBlocks = sections
                 .where(_isRecommendedPlaylistBlock)
-                .firstOrNull;
+                .toList(growable: false);
+            final recommendedPlaylistBlock = playlistBlocks.isEmpty
+                ? null
+                : playlistBlocks.reduce(
+                    (a, b) => a.items.length >= b.items.length ? a : b,
+                  );
             return m3e_core.M3EPullToRefreshIndicator(
               onRefresh: _refreshFeed,
               onError: (Object error, StackTrace stack) {
@@ -115,28 +169,83 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
                   bottom: AppSpacing.xxl + bottomInset,
                 ),
                 children: <Widget>[
-                  const _DailyRecommendationGrid(),
-                  const SizedBox(height: AppSpacing.xl),
-                  if (recommendedPlaylistBlock != null) ...<Widget>[
-                    _RecommendedPlaylistSection(
-                      block: recommendedPlaylistBlock,
-                      onOpen: () => _openBlock(
-                        context,
-                        title: recommendedPlaylistBlock.title,
-                        block: recommendedPlaylistBlock,
+                  if (isQq) ...<Widget>[
+                    const _DailyRecommendationGrid(),
+                    for (final block in qqSongShelfBlocks.take(1)) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _QqSongShelfSection(block: block),
+                    ],
+                    for (final block in qqNewSongBlocks) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _QqNewSongRowSection(
+                        block: block,
+                        onOpenAll: () =>
+                            _openHomeCard(context, block.items.first),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: AppSpacing.xl),
+                    _QqCuratedRecommendationSection(
+                      millionPlaylistId:
+                          millionBlock?.items.firstOrNull?.id ?? '211111',
+                      roamPlaylistId:
+                          roamBlock?.items.firstOrNull?.id ?? '211192',
+                    ),
+                    for (final block in qqSongShelfBlocks.skip(1)) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _QqSongShelfSection(block: block),
+                    ],
+                    for (final block in qqExclusiveBlocks) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _RecommendedPlaylistSection(
+                        block: block,
+                        subtitle: null,
+                        showAction: block.items.length > 1,
+                        onOpen: () => _openBlock(
+                          context,
+                          title: block.title,
+                          block: block,
+                        ),
+                      ),
+                    ],
+                    for (final block in qqOtherBlocks) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _RecommendedPlaylistSection(
+                        block: block,
+                        subtitle: null,
+                        showAction: block.items.length > 1,
+                        onOpen: () => _openBlock(
+                          context,
+                          title: block.title,
+                          block: block,
+                        ),
+                      ),
+                    ],
+                  ] else ...<Widget>[
+                    const _DailyRecommendationGrid(),
+                    if (recommendedPlaylistBlock != null) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xl),
+                      _RecommendedPlaylistSection(
+                        block: recommendedPlaylistBlock,
+                        onOpen: () => _openBlock(
+                          context,
+                          title: recommendedPlaylistBlock.title,
+                          block: recommendedPlaylistBlock,
+                        ),
+                      ),
+                    ],
                   ],
-                  _usePrivateFmRadio
-                      ? const _PrivateFmRadioSection()
-                      : const _PrivateFmSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
-                  const SizedBox(height: AppSpacing.xl),
-                  const _SeedRecommendationSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  _PersonalizedRecommendSection(source: source),
+                  if (!isQq) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    source == 'netease' && _usePrivateFmRadio
+                        ? const _PrivateFmRadioSection()
+                        : const _PrivateFmSection(),
+                    const SizedBox(height: AppSpacing.xl),
+                    _RadarHomeSection(nickname: nickname, onOpen: _openRadar),
+                    const SizedBox(height: AppSpacing.xl),
+                    const _SeedRecommendationSection(),
+                    const SizedBox(height: AppSpacing.xl),
+                    _PersonalizedRecommendSection(source: source),
+                  ],
                   const SizedBox(height: AppSpacing.xl),
                   _TopListsSection(source: source),
                 ],
@@ -182,7 +291,9 @@ class _OnlineHomeContentState extends ConsumerState<OnlineHomeContent> {
 
   static bool _isRecommendedPlaylistBlock(rust_online.UiOnlineHomeBlock block) {
     return block.code == 'HOMEPAGE_BLOCK_PLAYLIST_RCMD' ||
-        block.title.contains('推荐歌单');
+        block.title.contains('推荐歌单') ||
+        (block.code.startsWith('qq_home_') &&
+            block.items.any((item) => item.kind != 'song'));
   }
 
   Future<void> _refresh() async {
@@ -304,26 +415,27 @@ final _seedRecommendationProvider =
       }
       final token = await ref.watch(onlineTokenProvider.future);
 
+      final source = ref.watch(appModeProvider).hostId ?? 'netease';
       final current = ref.read(playerProvider).current;
       rust.UiTrack? seed;
-      if (current != null && current.source == 'netease') {
+      if (current != null && current.source == source) {
         seed = current;
       } else {
         final daily = await ref.watch(onlineDailySongsProvider.future);
         seed = daily.firstOrNull;
       }
       if (seed == null) {
-        throw StateError('需要先播放一首网易云歌曲或登录后使用');
+        throw StateError('需要先播放一首在线歌曲或登录后使用');
       }
 
       final List<rust.UiTrack> tracks;
       switch (mode) {
-        case _SeedRecommendationMode.heart:
+        case _SeedRecommendationMode.heart when source == 'netease':
           String? playlistId;
           try {
             final playlists = await ref.watch(
               onlineUserPlaylistsProvider((
-                source: 'netease',
+                source: source,
                 page: 1,
                 limit: 10,
               )).future,
@@ -336,16 +448,17 @@ final _seedRecommendationProvider =
           tracks = await rust_online.onlineIntelligence(
             baseUrl: baseUrl,
             token: token,
-            source: 'netease',
+            source: source,
             trackId: onlinePlatformId(seed),
             playlistId: playlistId,
             count: 10,
           );
+        case _SeedRecommendationMode.heart:
         case _SeedRecommendationMode.similar:
           tracks = await rust_online.onlineSimilarSongs(
             baseUrl: baseUrl,
             token: token,
-            source: 'netease',
+            source: source,
             trackId: onlinePlatformId(seed),
             limit: 30,
           );
@@ -488,10 +601,11 @@ final _privateFmModeSongsProvider =
         throw StateError('当前模式 sidecar 未启动');
       }
       final token = await ref.watch(onlineTokenProvider.future);
+      final source = ref.watch(appModeProvider).hostId ?? 'netease';
       return rust_online.onlinePersonalFm(
         baseUrl: baseUrl,
         token: token,
-        source: 'netease',
+        source: source,
         mode: selection.mode,
         submode: selection.submode,
         limit: 10,
@@ -525,6 +639,7 @@ class _DailyRecommendationGridState
   Widget build(BuildContext context) {
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
     final daily = ref.watch(onlineDailySongsProvider);
+    final isQq = ref.watch(appModeProvider).hostId == 'qq';
 
     return daily.when(
       loading: () => _DailyGridSkeleton(gutter: gutter),
@@ -572,7 +687,7 @@ class _DailyRecommendationGridState
                   padding: EdgeInsets.symmetric(horizontal: gutter),
                   child: AppSectionHeader(
                     title: '今日推荐',
-                    subtitle: '您可能会喜欢的歌曲',
+                    subtitle: isQq ? '每日30首' : '您可能会喜欢的歌曲',
                     titleColorRole: AppColorRole.primary,
                     trailing: _SectionAction(
                       label: '全部',
@@ -1031,8 +1146,9 @@ rust_online.UiOnlineHomeItem _radarItemFromPlaylist(
 
 rust.UiTrack _trackFromHomeItem(rust_online.UiOnlineHomeItem item) {
   final seconds = item.durationSeconds.toInt();
+  final source = item.source.isEmpty ? 'netease' : item.source;
   return rust.UiTrack(
-    id: 'netease:${item.id}',
+    id: '$source:${item.id}',
     title: item.title,
     artist: item.artists,
     album: item.album,
@@ -1042,12 +1158,12 @@ rust.UiTrack _trackFromHomeItem(rust_online.UiOnlineHomeItem item) {
     duration: '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
     durationSeconds: item.durationSeconds,
     path: '',
-    source: item.source.isEmpty ? 'netease' : item.source,
-    sourceId: 'netease',
+    source: source,
+    sourceId: source,
     coverId: item.coverUrl,
     sourceExtraJson: jsonEncode(<String, String>{
       'platformId': item.id,
-      'source': item.source.isEmpty ? 'netease' : item.source,
+      'source': source,
     }),
   );
 }
@@ -1055,6 +1171,12 @@ rust.UiTrack _trackFromHomeItem(rust_online.UiOnlineHomeItem item) {
 void _openHomeCard(BuildContext context, rust_online.UiOnlineHomeItem item) {
   if (item.id.isEmpty) return;
   switch (item.kind) {
+    case 'daily':
+      pushMobileRootPage(
+        context,
+        const OnlineDailyPage(),
+        name: MobileRoutes.onlineDaily,
+      );
     case 'list':
       pushMobileRootPage(
         context,
@@ -1232,7 +1354,7 @@ class _PrivateFmRadioSectionState
                       return _PrivateFmRadioMessage(
                         icon: M3EIcons.auto_awesome,
                         title: '还没有私人 FM 内容',
-                        message: '播放一些网易云歌曲后再试',
+                        message: '播放一些歌曲后再试',
                         onRetry: _refresh,
                       );
                     }
@@ -1496,12 +1618,14 @@ class _RadioSongCard extends StatelessWidget {
     required this.quoteTitle,
     required this.track,
     required this.onPlay,
+    this.wrapQuoteTitle = true,
   });
 
   final String quoteLabel;
   final String quoteTitle;
   final rust.UiTrack track;
   final VoidCallback onPlay;
+  final bool wrapQuoteTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -1546,7 +1670,7 @@ class _RadioSongCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                '《$quoteTitle》',
+                wrapQuoteTitle ? '《$quoteTitle》' : quoteTitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.typeScale.titleMedium.copyWith(
@@ -1596,6 +1720,494 @@ class _RadioSongCard extends StatelessWidget {
               onPressed: onPlay,
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+enum _QqCuratedTab {
+  million('百万收藏', '平台用户常听的人气好歌都在这里'),
+  roam('歌手漫游', '为你推荐的专属歌手歌单');
+
+  const _QqCuratedTab(this.label, this.quote);
+
+  final String label;
+  final String quote;
+}
+
+/// QQ 首页「为你推荐」：复用网易云为你推荐的卡片样式，
+/// 在百万收藏与歌手漫游两个精选歌单之间切换。
+class _QqCuratedRecommendationSection extends ConsumerStatefulWidget {
+  const _QqCuratedRecommendationSection({
+    required this.millionPlaylistId,
+    required this.roamPlaylistId,
+  });
+
+  final String millionPlaylistId;
+  final String roamPlaylistId;
+
+  @override
+  ConsumerState<_QqCuratedRecommendationSection> createState() =>
+      _QqCuratedRecommendationSectionState();
+}
+
+class _QqCuratedRecommendationSectionState
+    extends ConsumerState<_QqCuratedRecommendationSection> {
+  _QqCuratedTab _tab = _QqCuratedTab.million;
+
+  String get _playlistId => switch (_tab) {
+    _QqCuratedTab.million => widget.millionPlaylistId,
+    _QqCuratedTab.roam => widget.roamPlaylistId,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+    final key = (source: 'qq', id: _playlistId, limit: 100, offset: 0);
+    final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: const AppSectionHeader(
+            title: '为你推荐',
+            titleColorRole: AppColorRole.primary,
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: SizedBox(
+            width: double.infinity,
+            child: AppSurface(
+              level: AppSurfaceLevel.container,
+              borderRadius: AppRadii.xlAll,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: m3e_core.M3EToggleButtonGroup(
+                      type: m3e_core.M3EButtonGroupType.connected,
+                      shape: m3e_core.M3EButtonShape.square,
+                      size: m3e_core.M3EButtonSize.sm,
+                      style: m3e_core.M3EButtonStyle.tonal,
+                      selectedIndex: _tab.index,
+                      semanticLabel: '为你推荐歌单',
+                      onSelectedIndexChanged: (int? index) {
+                        if (index == null || index == _tab.index) return;
+                        setState(() => _tab = _QqCuratedTab.values[index]);
+                      },
+                      actions: <m3e_core.M3EToggleButtonGroupAction>[
+                        for (final tab in _QqCuratedTab.values)
+                          m3e_core.M3EToggleButtonGroupAction(
+                            label: Text(tab.label),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  tracksAsync.when(
+                    loading: () => SizedBox(
+                      height: 196,
+                      child: Center(
+                        child: M3ELoadingIndicator(
+                          variant: M3ELoadingIndicatorVariant.contained,
+                          color: scheme.primary,
+                          containerColor: scheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
+                    error: (Object error, StackTrace? stack) =>
+                        _SeedRecommendationMessage(
+                          icon: M3EIcons.auto_awesome,
+                          title: '暂时无法获取推荐',
+                          message: '检查网络或登录状态后重试',
+                          onRetry: () => ref.invalidate(
+                            onlinePlaylistTracksPageProvider(key),
+                          ),
+                        ),
+                    data: (List<rust.UiTrack> tracks) {
+                      if (tracks.isEmpty) {
+                        return _SeedRecommendationMessage(
+                          icon: M3EIcons.auto_awesome,
+                          title: '暂时没有推荐内容',
+                          message: '稍后再试',
+                          onRetry: () => ref.invalidate(
+                            onlinePlaylistTracksPageProvider(key),
+                          ),
+                        );
+                      }
+                      return _RadioSongCard(
+                        quoteLabel: _tab.label,
+                        quoteTitle: _tab.quote,
+                        wrapQuoteTitle: false,
+                        track: tracks.first,
+                        onPlay: () => ref
+                            .read(playerProvider.notifier)
+                            .load(tracks, 0, source: _tab.label),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+bool _isExclusiveStreamBlock(rust_online.UiOnlineHomeBlock block) {
+  return block.title.contains('专属乐流') || block.code == 'qq_home_315';
+}
+
+bool _isNewSongRecommendBlock(rust_online.UiOnlineHomeBlock block) {
+  return block.items.isNotEmpty &&
+      (block.title.trim() == '新歌推荐' || block.items.first.id == '211207');
+}
+
+/// QQ「新歌推荐」：横向一排歌曲（pixelCircle 封面），右上角「全部」进入歌单详情。
+class _QqNewSongRowSection extends ConsumerWidget {
+  const _QqNewSongRowSection({required this.block, required this.onOpenAll});
+
+  final rust_online.UiOnlineHomeBlock block;
+  final VoidCallback onOpenAll;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = block.items.first;
+    final key = (source: 'qq', id: item.id, limit: 100, offset: 0);
+    final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
+    final baseTheme = M3ETheme.of(context);
+    final scheme = baseTheme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: AppSectionHeader(
+            title: block.title,
+            titleColorRole: AppColorRole.primary,
+            trailing: _SectionAction(label: '全部', onPressed: onOpenAll),
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        tracksAsync.when(
+          loading: () => SizedBox(
+            height: 170,
+            child: Center(
+              child: M3ELoadingIndicator(
+                variant: M3ELoadingIndicatorVariant.contained,
+                color: scheme.primary,
+                containerColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+          error: (Object error, StackTrace? stack) => Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: gutter,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '加载失败：$error',
+                    style: baseTheme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                M3EButton(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.sm,
+                  label: const Text('重试'),
+                  onPressed: () =>
+                      ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                ),
+              ],
+            ),
+          ),
+          data: (List<rust.UiTrack> tracks) {
+            if (tracks.isEmpty) return const SizedBox.shrink();
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (
+                    var index = 0;
+                    index < tracks.length;
+                    index++
+                  ) ...<Widget>[
+                    if (index > 0) const SizedBox(width: AppSpacing.md),
+                    _QqNewSongTile(
+                      track: tracks[index],
+                      onTap: () => ref
+                          .read(playerProvider.notifier)
+                          .load(tracks, index, source: block.title),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _QqNewSongTile extends StatelessWidget {
+  const _QqNewSongTile({required this.track, required this.onTap});
+
+  final rust.UiTrack track;
+  final VoidCallback onTap;
+
+  static const double _coverSize = 104;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      width: _coverSize,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: AppRadii.mdAll,
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              m3e_core.M3EContainer.pixelCircle(
+                width: _coverSize,
+                height: _coverSize,
+                color: scheme.surfaceContainerHighest,
+                child: OnlineCover(
+                  url: track.coverId,
+                  size: _coverSize,
+                  borderRadius: BorderRadius.zero,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.bodyMedium.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                track.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typeScale.bodySmall.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+bool _isSongShelfBlock(rust_online.UiOnlineHomeBlock block) {
+  return block.items.isNotEmpty &&
+      block.items.first.id.startsWith('songshelf:');
+}
+
+/// QQ 场景歌曲楼层：横向滑动的歌曲列，每列 3 首，默认展示一列并露出下一列。
+class _QqSongShelfSection extends ConsumerWidget {
+  const _QqSongShelfSection({required this.block});
+
+  final rust_online.UiOnlineHomeBlock block;
+
+  Future<void> _toggleFavorite(
+    BuildContext context,
+    WidgetRef ref,
+    rust.UiTrack track,
+  ) async {
+    try {
+      await ref
+          .read(libraryFavoriteActionsProvider)
+          .toggleOnlineSong(onlinePlatformId(track), source: 'qq');
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('更新喜欢失败：$error')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = block.items.first;
+    final key = (source: 'qq', id: item.id, limit: 100, offset: 0);
+    final tracksAsync = ref.watch(onlinePlaylistTracksPageProvider(key));
+    final likedIds =
+        ref.watch(onlineLikedSongIdsProvider).value ?? const <String>{};
+    final baseTheme = M3ETheme.of(context);
+    final scheme = baseTheme.colorScheme;
+    final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: AppSectionHeader(
+            title: block.title,
+            titleColorRole: AppColorRole.primary,
+            padding: AppInsets.sectionHeader,
+          ),
+        ),
+        tracksAsync.when(
+          loading: () => SizedBox(
+            height: 196,
+            child: Center(
+              child: M3ELoadingIndicator(
+                variant: M3ELoadingIndicatorVariant.contained,
+                color: scheme.primary,
+                containerColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+          error: (Object error, StackTrace? stack) => Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: gutter,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '加载失败：$error',
+                    style: baseTheme.typeScale.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                M3EButton(
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.sm,
+                  label: const Text('重试'),
+                  onPressed: () =>
+                      ref.invalidate(onlinePlaylistTracksPageProvider(key)),
+                ),
+              ],
+            ),
+          ),
+          data: (List<rust.UiTrack> tracks) {
+            if (tracks.isEmpty) return const SizedBox.shrink();
+            final columns = <List<(int, rust.UiTrack)>>[];
+            for (var index = 0; index < tracks.length; index++) {
+              if (index % 3 == 0) {
+                columns.add(<(int, rust.UiTrack)>[]);
+              }
+              columns.last.add((index, tracks[index]));
+            }
+            return LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                const peek = 40.0;
+                final columnWidth = math.max(
+                  220.0,
+                  constraints.maxWidth - gutter * 2 - peek,
+                );
+                final compactListTheme = baseTheme.listTheme.copyWith(
+                  item: baseTheme.listTheme.item.copyWith(
+                    verticalPadding: 6,
+                    twoLineHeight: 64,
+                    minHeight: 64,
+                    horizontalPadding: 10,
+                    gap: 8,
+                  ),
+                );
+                return M3ETheme(
+                  data: baseTheme.copyWith(listTheme: compactListTheme),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: gutter),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (final column in columns)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              right: AppSpacing.md,
+                            ),
+                            child: SizedBox(
+                              width: columnWidth,
+                              child: M3EList(
+                                itemCount: column.length,
+                                onTap: (int row) {
+                                  final (trackIndex, _) = column[row];
+                                  ref
+                                      .read(playerProvider.notifier)
+                                      .load(
+                                        tracks,
+                                        trackIndex,
+                                        source: block.title,
+                                      );
+                                },
+                                itemBuilder: (BuildContext context, int row) {
+                                  final (_, track) = column[row];
+                                  final trackId = onlinePlatformId(track);
+                                  final isLiked = likedIds.contains(trackId);
+                                  return M3EListItem(
+                                    headline: track.title,
+                                    supportingText: track.artist,
+                                    leading: OnlineCover(
+                                      url: track.coverId,
+                                      size: 52,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    trailing: M3EIconButton(
+                                      variant: M3EIconButtonVariant.standard,
+                                      size: M3EIconButtonSize.sm,
+                                      icon: const Icon(
+                                        M3EIcons.favorite_border,
+                                        size: 20,
+                                      ),
+                                      selectedIcon: const Icon(
+                                        M3EIcons.favorite,
+                                        size: 20,
+                                      ),
+                                      isSelected: isLiked,
+                                      tooltip: isLiked ? '取消喜欢' : '添加到我喜欢',
+                                      onPressed: () =>
+                                          _toggleFavorite(context, ref, track),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
         ),
       ],
     );
@@ -1683,7 +2295,7 @@ class _SeedRecommendationSectionState
 
   Future<void> _refresh() async {
     await ref.read(onlineActionsProvider).clearCache();
-    ref.invalidate(_seedRecommendationProvider(_mode));
+    ref.invalidate(_seedRecommendationProvider);
   }
 
   void _selectMode(_SeedRecommendationMode mode) {
@@ -1699,7 +2311,11 @@ class _SeedRecommendationSectionState
     final theme = M3ETheme.of(context);
     final scheme = theme.colorScheme;
     final gutter = AppLayout.gutterFor(MediaQuery.sizeOf(context).width);
-    final previewAsync = ref.watch(_seedRecommendationProvider(_mode));
+    final source = ref.watch(appModeProvider).hostId ?? 'netease';
+    final effectiveMode = source == 'netease'
+        ? _mode
+        : _SeedRecommendationMode.similar;
+    final previewAsync = ref.watch(_seedRecommendationProvider(effectiveMode));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1733,28 +2349,30 @@ class _SeedRecommendationSectionState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: m3e_core.M3EToggleButtonGroup(
-                      type: m3e_core.M3EButtonGroupType.connected,
-                      shape: m3e_core.M3EButtonShape.square,
-                      size: m3e_core.M3EButtonSize.sm,
-                      style: m3e_core.M3EButtonStyle.tonal,
-                      selectedIndex: _mode.index,
-                      semanticLabel: '为你推荐算法',
-                      onSelectedIndexChanged: (int? index) {
-                        if (index == null) return;
-                        _selectMode(_SeedRecommendationMode.values[index]);
-                      },
-                      actions: <m3e_core.M3EToggleButtonGroupAction>[
-                        for (final mode in _SeedRecommendationMode.values)
-                          m3e_core.M3EToggleButtonGroupAction(
-                            label: Text(mode.label),
-                          ),
-                      ],
+                  if (source == 'netease')
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: m3e_core.M3EToggleButtonGroup(
+                        type: m3e_core.M3EButtonGroupType.connected,
+                        shape: m3e_core.M3EButtonShape.square,
+                        size: m3e_core.M3EButtonSize.sm,
+                        style: m3e_core.M3EButtonStyle.tonal,
+                        selectedIndex: _mode.index,
+                        semanticLabel: '为你推荐算法',
+                        onSelectedIndexChanged: (int? index) {
+                          if (index == null) return;
+                          _selectMode(_SeedRecommendationMode.values[index]);
+                        },
+                        actions: <m3e_core.M3EToggleButtonGroupAction>[
+                          for (final mode in _SeedRecommendationMode.values)
+                            m3e_core.M3EToggleButtonGroupAction(
+                              label: Text(mode.label),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
+                  if (source == 'netease')
+                    const SizedBox(height: AppSpacing.lg),
                   previewAsync.when(
                     loading: () => SizedBox(
                       height: 196,
@@ -1771,7 +2389,7 @@ class _SeedRecommendationSectionState
                           icon: M3EIcons.auto_awesome,
                           title: '暂时无法获取推荐',
                           message: error.toString().contains('需要先播放')
-                              ? '先播放一首网易云歌曲再试'
+                              ? '先播放一首歌曲再试'
                               : '检查网络或登录状态后重试',
                           onRetry: _refresh,
                         ),
@@ -1908,7 +2526,7 @@ class _PrivateFmSection extends ConsumerWidget {
                 ),
                 child: AppEmptyState(
                   title: '暂时无法获取私人 FM',
-                  message: '检查网易云登录状态后再试',
+                  message: '检查登录状态后再试',
                   icon: M3EIcons.auto_awesome,
                 ),
               ),
@@ -1921,7 +2539,7 @@ class _PrivateFmSection extends ConsumerWidget {
                     ),
                     child: AppEmptyState(
                       title: '还没有私人 FM 内容',
-                      message: '播放一些网易云歌曲后再试',
+                      message: '播放一些歌曲后再试',
                       icon: M3EIcons.auto_awesome,
                     ),
                   );
@@ -2326,11 +2944,15 @@ class _TopListTile extends StatelessWidget {
 class _RecommendedPlaylistSection extends StatelessWidget {
   const _RecommendedPlaylistSection({
     required this.block,
-    required this.onOpen,
+    this.onOpen,
+    this.subtitle = '根据你的最近聆听精选',
+    this.showAction = true,
   });
 
   final rust_online.UiOnlineHomeBlock block;
-  final VoidCallback onOpen;
+  final VoidCallback? onOpen;
+  final String? subtitle;
+  final bool showAction;
 
   @override
   Widget build(BuildContext context) {
@@ -2348,9 +2970,11 @@ class _RecommendedPlaylistSection extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: gutter),
           child: AppSectionHeader(
             title: title,
-            subtitle: '根据你的最近聆听精选',
+            subtitle: subtitle,
             titleColorRole: AppColorRole.primary,
-            trailing: _SectionAction(label: '全部', onPressed: onOpen),
+            trailing: showAction && onOpen != null
+                ? _SectionAction(label: '全部', onPressed: onOpen!)
+                : null,
             padding: AppInsets.sectionHeader,
           ),
         ),
@@ -2662,6 +3286,12 @@ class _OnlineHomeBlockPageState extends ConsumerState<OnlineHomeBlockPage> {
   void _openItem(BuildContext context, rust_online.UiOnlineHomeItem item) {
     if (item.id.isEmpty) return;
     switch (item.kind) {
+      case 'daily':
+        pushMobileRootPage(
+          context,
+          const OnlineDailyPage(),
+          name: MobileRoutes.onlineDaily,
+        );
       case 'list':
         pushMobileRootPage(
           context,
@@ -2717,7 +3347,8 @@ class _LoginRequired extends ConsumerWidget {
         padding: EdgeInsets.only(bottom: bottomInset),
         child: AppEmptyState(
           title: '登录后查看首页推荐',
-          message: '网易云首页推荐基于你的账号内容，请先登录网易云账号。',
+          message:
+              '${onlineSourceLabel(source)}首页推荐基于你的账号内容，请先登录${onlineSourceLabel(source)}账号。',
           icon: M3EIcons.lock,
           action: M3EButton(
             style: M3EButtonStyle.filled,

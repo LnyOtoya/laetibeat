@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../skins/expressive/design/design.dart';
 import '../../../../../features/player/player_provider.dart';
+import '../../../../../app/app_mode.dart';
 import '../../../../../features/online/online_provider.dart';
 import '../../mobile_navigation.dart';
 import '../../routes.dart';
@@ -119,7 +120,13 @@ class _OnlineArtistDetailPageState
     if (tracks.isEmpty) return;
     ref
         .read(playerProvider.notifier)
-        .load(tracks, index, source: onlineSourceLabel('netease'));
+        .load(
+          tracks,
+          index,
+          source: onlineSourceLabel(
+            ref.read(appModeProvider).hostId ?? 'netease',
+          ),
+        );
   }
 
   @override
@@ -140,6 +147,7 @@ class _OnlineArtistDetailPageState
         ? detail!.name
         : (widget.fallbackName ?? '歌手');
     final cover = detail?.coverUrl ?? widget.fallbackCover;
+    final photos = detail?.photos ?? const <String>[];
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -154,7 +162,9 @@ class _OnlineArtistDetailPageState
               coverUrl: cover,
               follow: followAsync.value,
               followBusy: _followBusy,
-              onFollow: followAsync.value == null
+              onFollow:
+                  followAsync.value == null ||
+                      ref.watch(appModeProvider) == AppMode.qq
                   ? null
                   : () => _toggleFollow(followAsync.value!),
               scheme: scheme,
@@ -180,6 +190,10 @@ class _OnlineArtistDetailPageState
           SliverToBoxAdapter(
             child: _buildWiki(wikiAsync, scheme, theme, title),
           ),
+          if (photos.isNotEmpty)
+            SliverToBoxAdapter(
+              child: _buildPhotos(photos, title, scheme, theme),
+            ),
           if (similarAsync.value?.isNotEmpty == true)
             SliverToBoxAdapter(
               child: _buildSimilar(similarAsync.value!, scheme, theme),
@@ -301,7 +315,7 @@ class _OnlineArtistDetailPageState
       context,
       OnlineAlbumDetailPage(
         album: rust_online.UiOnlineAlbum(
-          source: 'netease',
+          source: ref.read(appModeProvider).hostId ?? 'netease',
           id: album.id,
           name: album.name,
           coverUrl: album.coverUrl,
@@ -365,6 +379,51 @@ class _OnlineArtistDetailPageState
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildPhotos(
+    List<String> photos,
+    String artistName,
+    M3EColorScheme scheme,
+    M3EThemeData theme,
+  ) {
+    final preview = photos.take(8).toList(growable: false);
+    return _Section(
+      title: '相册',
+      action: M3EButton(
+        style: M3EButtonStyle.tonal,
+        shape: M3EButtonShape.round,
+        onPressed: () => pushMobileRootPage(
+          context,
+          OnlineArtistPhotosPage(artistName: artistName, photos: photos),
+          name: MobileRoutes.libraryArtists,
+        ),
+        child: const Text('查看全部'),
+      ),
+      child: SizedBox(
+        height: 132,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: preview.length,
+          separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+          itemBuilder: (BuildContext context, int index) => GestureDetector(
+            onTap: () => pushMobileRootPage(
+              context,
+              OnlineArtistPhotosPage(
+                artistName: artistName,
+                photos: photos,
+                initialIndex: index,
+              ),
+              name: MobileRoutes.libraryArtists,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.lg),
+              child: OnlineCover(url: preview[index], size: 132),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -453,7 +512,12 @@ class _ArtistHeader extends StatelessWidget {
     final name = detail?.name.trim().isNotEmpty == true
         ? detail!.name
         : fallbackName;
-    final alias = detail?.aliases.join(' / ') ?? '';
+    final alias = <String>[
+      ...?detail?.transNames,
+      if ((detail?.foreignName.trim() ?? '').isNotEmpty)
+        detail!.foreignName.trim(),
+      ...?detail?.aliases,
+    ].join(' / ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pageGutter,
@@ -543,6 +607,42 @@ class _ArtistHeader extends StatelessWidget {
                 _StatChip(
                   icon: M3EIcons.album,
                   label: '${detail!.albumCount} 专辑 · ${detail!.trackCount} 歌曲',
+                  scheme: scheme,
+                ),
+              if (detail != null && detail!.area.trim().isNotEmpty)
+                _StatChip(
+                  icon: M3EIcons.location_on,
+                  label: detail!.area.trim(),
+                  scheme: scheme,
+                ),
+              if (detail != null && detail!.birthday.trim().isNotEmpty)
+                _StatChip(
+                  icon: M3EIcons.cake,
+                  label: detail!.birthday.trim(),
+                  scheme: scheme,
+                ),
+              if (detail != null && detail!.debut.trim().isNotEmpty)
+                _StatChip(
+                  icon: M3EIcons.schedule,
+                  label: '出道 ${detail!.debut.trim()}',
+                  scheme: scheme,
+                ),
+              if (detail != null && detail!.genres.isNotEmpty)
+                _StatChip(
+                  icon: M3EIcons.music_note,
+                  label: detail!.genres.join(' / '),
+                  scheme: scheme,
+                ),
+              if (detail != null && detail!.identities.isNotEmpty)
+                _StatChip(
+                  icon: M3EIcons.workspace_premium,
+                  label: detail!.identities.join(' / '),
+                  scheme: scheme,
+                ),
+              if (detail != null && detail!.instrument.trim().isNotEmpty)
+                _StatChip(
+                  icon: M3EIcons.library_music,
+                  label: detail!.instrument.trim(),
                   scheme: scheme,
                 ),
             ],
@@ -738,7 +838,7 @@ class _OnlineArtistAlbumsPageState
       context,
       OnlineAlbumDetailPage(
         album: rust_online.UiOnlineAlbum(
-          source: 'netease',
+          source: ref.read(appModeProvider).hostId ?? 'netease',
           id: album.id,
           name: album.name,
           coverUrl: album.coverUrl,
@@ -1049,7 +1149,9 @@ class _OnlineArtistSongsPageState extends ConsumerState<OnlineArtistSongsPage> {
                             .load(
                               _tracks,
                               index,
-                              source: onlineSourceLabel('netease'),
+                              source: onlineSourceLabel(
+                                ref.read(appModeProvider).hostId ?? 'netease',
+                              ),
                             );
                       },
                       decoration: _artistTrackDecoration(scheme),
@@ -1107,6 +1209,7 @@ class OnlineArtistWikiPage extends ConsumerWidget {
         ? detail!.name
         : artistName;
     final transNames = detail?.transNames ?? const <String>[];
+    final foreignName = detail?.foreignName.trim() ?? '';
     final aliases = detail?.aliases ?? const <String>[];
     final tags = detail?.identifyTags ?? const <String>[];
     final identities =
@@ -1126,9 +1229,18 @@ class OnlineArtistWikiPage extends ConsumerWidget {
     final infoRows = <(String, String)>[
       ('艺人名', name),
       if (transNames.isNotEmpty) ('译名', transNames.join(' / ')),
+      if (foreignName.isNotEmpty) ('外文名', foreignName),
       if (aliases.isNotEmpty) ('别名', aliases.join(' / ')),
       if (identityText.isNotEmpty) ('音乐身份', identityText),
       if (tags.isNotEmpty) ('入驻标签', tags.join(' / ')),
+      if ((detail?.area.trim() ?? '').isNotEmpty) ('地区', detail!.area.trim()),
+      if ((detail?.birthday.trim() ?? '').isNotEmpty)
+        ('生日', detail!.birthday.trim()),
+      if ((detail?.debut.trim() ?? '').isNotEmpty)
+        ('出道时间', detail!.debut.trim()),
+      if (detail?.genres.isNotEmpty == true) ('流派', detail!.genres.join(' / ')),
+      if ((detail?.instrument.trim() ?? '').isNotEmpty)
+        ('擅长乐器', detail!.instrument.trim()),
       if (workText.isNotEmpty) ('作品', workText),
     ];
 
@@ -1171,10 +1283,15 @@ class OnlineArtistWikiPage extends ConsumerWidget {
                         ),
                       ),
                       if (transNames.isNotEmpty ||
+                          foreignName.isNotEmpty ||
                           aliases.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
-                          [...transNames, ...aliases].join(' / '),
+                          [
+                            ...transNames,
+                            if (foreignName.isNotEmpty) foreignName,
+                            ...aliases,
+                          ].join(' / '),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.typeScale.bodyMedium.copyWith(
@@ -1250,6 +1367,88 @@ class OnlineArtistWikiPage extends ConsumerWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class OnlineArtistPhotosPage extends StatefulWidget {
+  const OnlineArtistPhotosPage({
+    super.key,
+    required this.artistName,
+    required this.photos,
+    this.initialIndex = 0,
+  });
+
+  final String artistName;
+  final List<String> photos;
+  final int initialIndex;
+
+  @override
+  State<OnlineArtistPhotosPage> createState() => _OnlineArtistPhotosPageState();
+}
+
+class _OnlineArtistPhotosPageState extends State<OnlineArtistPhotosPage> {
+  late final PageController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialIndex.clamp(
+      0,
+      widget.photos.isEmpty ? 0 : widget.photos.length - 1,
+    );
+    _controller = PageController(initialPage: initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = M3ETheme.of(context);
+    final scheme = theme.colorScheme;
+    final bottomInset = AppBottomInsetScope.bottomInsetOf(context);
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      appBar: AppPageBar.settings(title: '${widget.artistName} 相册'),
+      body: Column(
+        children: <Widget>[
+          Expanded(
+            child: PageView.builder(
+              controller: _controller,
+              itemCount: widget.photos.length,
+              itemBuilder: (BuildContext context, int index) {
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Center(
+                    child: LayoutBuilder(
+                      builder:
+                          (BuildContext context, BoxConstraints constraints) {
+                            final size =
+                                constraints.maxWidth < constraints.maxHeight
+                                ? constraints.maxWidth
+                                : constraints.maxHeight;
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(AppRadii.xl),
+                              child: OnlineCover(
+                                url: widget.photos[index],
+                                size: size,
+                                borderRadius: BorderRadius.zero,
+                              ),
+                            );
+                          },
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          SizedBox(height: 16 + bottomInset),
         ],
       ),
     );
