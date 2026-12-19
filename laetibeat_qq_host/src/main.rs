@@ -709,17 +709,16 @@ fn parse_bool(value: Option<&str>) -> bool {
 }
 
 async fn home_feed(State(state): State<SharedState>) -> ApiResult {
-    let paged = state.client.recommend().get_home_feed(1, 0, 0, Vec::new());
-    let shelves = match paged.collect(Some(1)).await {
+    let shelves = match fetch_home_shelves(&state.client).await {
         Ok(shelves) => shelves,
-        Err(error) => {
-            tracing::warn!("QQ home feed unavailable: {error}");
+        Err(_) => {
+            tracing::warn!("QQ home feed unavailable");
             Vec::new()
         }
     };
     let mut blocks = Vec::new();
     let mut song_shelf_index = 0usize;
-    for shelf in shelves.into_iter().flat_map(|page| page.shelves) {
+    for shelf in shelves {
         // 场景化歌曲推荐楼层（例如「打破舒适圈惊喜不断」「心动的歌曲推荐」，
         // 每个楼层 12 个 niche × 3 首 = 36 首）。先按歌单形式暴露为虚拟歌单，
         // 详情接口再解析数字歌曲 ID。
@@ -813,16 +812,8 @@ async fn home_feed(State(state): State<SharedState>) -> ApiResult {
         if items.is_empty() {
             continue;
         }
-        let title = [shelf.title_content.trim(), shelf.title_template.trim()]
-            .into_iter()
-            .find(|value| !value.is_empty())
-            .or_else(|| Some(niche_title.trim()).filter(|value| !value.is_empty()))
-            .unwrap_or("");
-        let title = if title.is_empty() {
-            "推荐".to_string()
-        } else {
-            title.to_string()
-        };
+        let _ = niche_title;
+        let title = shelf_title(&shelf);
         blocks.push(json!({
             "code": format!("qq_home_{}", shelf.id),
             "showType": "1",
@@ -845,7 +836,9 @@ fn shelf_is_song_shelf(shelf: &RecommendShelf) -> bool {
             }
         }
     }
-    total > 0 && song_cards * 2 >= total
+    // 场景歌曲楼层固定为 12 个 niche × 3 首 = 36 首纯歌曲卡，
+    // 排除混有歌单卡的其他楼层（例如「专属乐流」）。
+    total >= 30 && song_cards == total
 }
 
 fn shelf_title(shelf: &RecommendShelf) -> String {
@@ -896,19 +889,60 @@ fn shelf_cover(shelf: &RecommendShelf) -> String {
         .unwrap_or_default()
 }
 
+async fn fetch_home_shelves(
+    client: &Client,
+) -> Result<Vec<RecommendShelf>, (StatusCode, Json<Value>)> {
+    let mut all = Vec::new();
+    let mut seen = HashSet::new();
+    let mut v_cache: Vec<String> = Vec::new();
+    let mut s_num = 0i64;
+    for page in 1..=4 {
+        let response = client
+            .recommend()
+            .get_home_feed(
+                page,
+                if page == 1 { 0 } else { 1 },
+                s_num,
+                v_cache.clone(),
+            )
+            .await
+            .map_err(upstream_error)?;
+        let raw_count = response.shelves.len();
+        if raw_count == 0 {
+            break;
+        }
+        s_num += raw_count as i64;
+        let mut added = 0usize;
+        for shelf in response.shelves {
+            let cards: usize = shelf.niches.iter().map(|niche| niche.cards.len()).sum();
+            let signature = format!(
+                "{}|{}|{}|{}",
+                shelf.id, shelf.title_template, shelf.title_content, cards
+            );
+            if !seen.insert(signature) {
+                continue;
+            }
+            let id_text = shelf.id.to_string();
+            if !v_cache.contains(&id_text) {
+                v_cache.push(id_text);
+            }
+            all.push(shelf);
+            added += 1;
+        }
+        if added == 0 {
+            break;
+        }
+    }
+    Ok(all)
+}
+
 async fn fetch_song_shelf(
     client: &Client,
     index: usize,
 ) -> Result<Option<RecommendShelf>, (StatusCode, Json<Value>)> {
-    let pages = client
-        .recommend()
-        .get_home_feed(1, 0, 0, Vec::new())
-        .collect(Some(1))
-        .await
-        .map_err(upstream_error)?;
-    Ok(pages
+    Ok(fetch_home_shelves(client)
+        .await?
         .into_iter()
-        .flat_map(|page| page.shelves)
         .filter(shelf_is_song_shelf)
         .nth(index))
 }
@@ -943,7 +977,6 @@ async fn resolve_songs_by_numeric_ids(
 fn is_daily30_card(card: &Value) -> bool {
     first_i64(card, &["type"]) == Some(500)
         && first_i64(card, &["subtype"]) == Some(510)
-        && feed_string_at(card, &["id"]).is_some_and(|id| id == "0")
 }
 
 fn map_daily_card(card: &Value) -> Value {
