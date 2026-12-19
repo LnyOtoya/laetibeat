@@ -585,11 +585,14 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                       Wrap(
                         spacing: AppSpacing.sm,
                         runSpacing: AppSpacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           if (gender.isNotEmpty && gender != '未知')
                             _ProfileMetaBlock(
                               label: gender,
                               kind: M3EShapeKind.pill,
+                              width: 72,
+                              height: 36,
                               background: scheme.secondaryContainer,
                               foreground: scheme.onSecondaryContainer,
                             ),
@@ -597,6 +600,8 @@ class _OnlineUserProfileContent extends ConsumerWidget {
                             _ProfileMetaBlock(
                               label: constellation,
                               kind: M3EShapeKind.cookie4Sided,
+                              width: 52,
+                              height: 52,
                               background: scheme.tertiaryContainer,
                               foreground: scheme.onTertiaryContainer,
                             ),
@@ -745,38 +750,43 @@ class _ProfileMetaBlock extends StatelessWidget {
   const _ProfileMetaBlock({
     required this.label,
     required this.kind,
+    required this.width,
+    required this.height,
     required this.background,
     required this.foreground,
   });
 
   final String label;
   final M3EShapeKind kind;
+  final double width;
+  final double height;
   final Color background;
   final Color foreground;
 
   @override
   Widget build(BuildContext context) {
     final theme = M3ETheme.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 56, minHeight: 40),
+    // Material Shapes 的轮廓按容器宽高非等比缩放；这里按各 shape 的
+    // 自然比例给固定尺寸，避免文字块把 cookie/pill 拉扁。
+    return SizedBox(
+      width: width,
+      height: height,
       child: M3EShapeContainer(
         kind: kind,
         color: background,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: theme.typeScale.bodyMedium.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w600,
-                height: 1.2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: theme.typeScale.bodyMedium.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
               ),
             ),
           ),
