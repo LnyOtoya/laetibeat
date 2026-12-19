@@ -485,7 +485,6 @@ class _OnlineUserProfileContent extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final mode = ref.watch(appModeProvider);
     final source = mode.hostId ?? 'netease';
-    final isNetease = source == 'netease';
     final activeMemberships = profile.activeMemberships;
     final chips = activeMemberships.isEmpty
         ? <Widget>[const M3EChip(label: '普通用户', type: M3EChipType.assist)]
@@ -588,9 +587,9 @@ class _OnlineUserProfileContent extends ConsumerWidget {
               ),
               M3EButtonGroupAction(
                 icon: const Icon(M3EIcons.bar_chart),
-                label: Text(isNetease ? '${profile.listenHours}' : '听歌足迹'),
-                tooltip: '听歌足迹',
-                semanticLabel: isNetease ? '${profile.listenHours} 小时' : '听歌足迹',
+                label: Text('${profile.listenHours}'),
+                tooltip: '听歌时长',
+                semanticLabel: '${profile.listenHours} 小时',
               ),
             ],
             onSelectedIndexChanged: (int? index) {
